@@ -1,0 +1,99 @@
+# G4W · Generic Agent for WeChat
+
+> **把微信变成你的长期协作 AI 工作入口**：支持长期记忆检索、后台 Worker 异步执行、定时提醒与主动 Check-in、本地知识库摄取与可选向量检索。
+
+---
+
+## ✨ 核心特性
+
+- **微信通道与可靠投递（`G4W/wechat/`）**：消息接收、命令路由、Outbox 回复合并与重传、媒体 AES-128-ECB 加解密。
+- **Conductor + Worker 分层执行（`G4W/agents/`）**：即时对话由 Conductor 编排，耗时研究/代码/文档任务派发给后台 Worker 异步执行并自动回传结果。
+- **定时调度与主动联系（`G4W/core/scheduler.py`, `G4W/memory/checkin.py`）**：支持一次性与周期性定时任务（`ScheduledStore` + `EventStore` 幂等去重队列）、专注监督与区间主动 Check-in。
+- **长期记忆与日记时间线（`G4W/memory/`, `G4W/core/records.py`）**：基于上下文与 L4 语义挖掘维护长期事实，自动分类生成日/周/月时间线与日记归档。
+- **本地知识库与向量检索（`G4W/knowledge/`, `G4W/memory/vector/`）**：支持 Markdown / TXT / PDF 质量门禁提取、标题/页码分块、HNSW 混合检索与确定性离线 Hash Embedding（可无缝切换 OpenAI / ARK 兼容接口）。
+
+---
+
+## 🏗️ 系统架构
+
+```mermaid
+flowchart TB
+    USER["WeChat User"] -->|"Message / Command"| CHANNEL["WeixinChannel & Outbox"]
+    CHANNEL --> SERVICE["G4WService (EventLoop · Scheduler · State)"]
+    SERVICE --> CONDUCTOR["Conductor (Context · Tool Routing)"]
+    CONDUCTOR -->|"Long Tasks"| WORKER["Background Worker"]
+    SERVICE --> FEATURES["Reminders · Diary · Timeline · Check-in"]
+    CONDUCTOR --> MEMORY["Long-Term Memory & SOPs"]
+    CONDUCTOR --> KB["Knowledge Store & Ingest"]
+    MEMORY -.-> VECTOR["Vector Index (Hash / OpenAI / ARK)"]
+    KB -.-> VECTOR
+```
+
+---
+
+## 🚀 快速开始
+
+### 1. 环境准备
+
+要求 Python >= 3.11：
+
+```bash
+python -m venv .venv
+# Windows: .venv\Scripts\activate
+# Linux/macOS: source .venv/bin/activate
+
+pip install numpy requests pytest
+```
+
+### 2. 配置环境变量
+
+复制 `.env.example` 为 `.env`，按需填写模型供应商与运行参数（仓库内不含任何硬编码密钥或个人账号信息）：
+
+```bash
+cp .env.example .env
+```
+
+常用配置项：
+- `G4W_WORKSPACE_ROOT`：工作区根目录（默认自动推导）
+- `G4W_CONDUCTOR_MODEL` / `G4W_WORKER_MODEL`：主控与后台 Worker 模型名称
+- `EMBEDDING_PROVIDER`：`hash`（默认离线确定性向量）或 `openai` / `ark`
+- `G4W_VECTOR_RETRIEVAL`：`1` 启用向量检索，`0` 一键回退
+
+### 3. 运行离线单元测试
+
+```bash
+pytest -v
+```
+
+测试套件全部离线运行（不依赖外部网络或微信真实登录），覆盖存储原子写、事件去重、定时调度、日记分类、知识库质量门禁与分块、确定性向量编码、int8 量化、AES 加解密及远程异常不静默降级等 **17 项核心验证**。
+
+---
+
+## 📁 目录结构
+
+```text
+generic-wechat-agent/
+├── G4W/
+│   ├── agents/             # Conductor、Worker 调度与回合日志
+│   ├── assets/             # 时间线仪表盘静态资源
+│   ├── cli/                # CLI 入口与监控工具
+│   ├── core/               # 配置加载、原子存储、事件队列、定时调度与日记时间线
+│   ├── features/           # 主动监督、位置感知、时间线发布等扩展能力
+│   ├── knowledge/          # 知识库质量门禁、分块摄取与检索存储
+│   ├── memory/             # 长期记忆维护、SOP 模板与向量索引引擎
+│   ├── templates/          # 初始化模板与提示词契约
+│   ├── tools/              # 存储观测等辅助工具
+│   └── wechat/             # 微信协议适配、AES 加解密与 Outbox 投递
+├── tools/                  # 向量环境注入与索引辅助脚本
+├── tests/test_core.py      # 17 项离线 Mock 单元测试
+├── .env.example            # 环境变量配置模板
+├── pyproject.toml
+├── LICENSE                 # MIT License
+└── .github/workflows/ci.yml
+```
+
+---
+
+## 📄 开源协议
+
+本项目基于 [MIT License](LICENSE) 开源。

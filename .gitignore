@@ -1,0 +1,17 @@
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+.env
+.venv/
+venv/
+dist/
+build/
+*.egg-info/
+runtime/G4W-data/
+runtime/G4W-vector-index/
+*.db
+*.sqlite
+*.log
+.DS_Store
+.idea/
