@@ -4,6 +4,7 @@ __pycache__/
 .pytest_cache/
 .env
 .venv/
+.venv-ci/
 venv/
 dist/
 build/
