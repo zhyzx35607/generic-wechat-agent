@@ -11,7 +11,7 @@ from __future__ import annotations
 import json
 import re
 from dataclasses import dataclass, field
-from typing import Any, Iterable
+from typing import Any
 
 
 # --- Speech-act / structure patterns (role & protocol morphology, not topic keywords) ---
@@ -78,12 +78,12 @@ _META_FORMAT_TEACH = re.compile(
 )
 
 _USER_LINE_IN_TRANSCRIPT = re.compile(
-    rf"(?im)^[ \t]*[【\[]?"
-    rf"(?:"
-    rf"\d{{1,2}}[-/月]\d{{1,2}}(?:\s+\d{{1,2}}[:：]\d{{2}})?|"
-    rf"20\d{{2}}[-/]\d{{1,2}}[-/]\d{{1,2}}(?:[ T]\d{{1,2}}[:：]\d{{2}}(?::\d{{2}})?)?"
-    rf")?"
-    rf"[\]】]?\s*[\[【(（]?\s*(?:user|User|主人|用户|人类|Human)\s*[\]】)）]?\s*[:：]?\s*(.*)$"
+    r"(?im)^[ \t]*[【\[]?"
+    r"(?:"
+    r"\d{1,2}[-/月]\d{1,2}(?:\s+\d{1,2}[:：]\d{2})?|"
+    r"20\d{2}[-/]\d{1,2}[-/]\d{1,2}(?:[ T]\d{1,2}[:：]\d{2}(?::\d{2})?)?"
+    r")?"
+    r"[\]】]?\s*[\[【(（]?\s*(?:user|User|主人|用户|人类|Human)\s*[\]】)）]?\s*[:：]?\s*(.*)$"
 )
 _USER_CONTENT_LOOSE = re.compile(
     r"(?im)^(?:user|User|主人|用户)\s*[:：]\s*(.+)$"

@@ -150,7 +150,7 @@ def set_vector(on: bool) -> int:
 
 def interactive() -> int:
     if not ENV_FILE.is_file():
-        print(f"[G4W] .env missing. Run 3_env_for_G4W.bat first.")
+        print("[G4W] .env missing. Run 3_env_for_G4W.bat first.")
         print(f"  expected: {ENV_FILE}")
         return 1
     while True:
@@ -251,7 +251,7 @@ def main() -> int:
         args.vector = False
 
     if not ENV_FILE.is_file() and args.action not in ("show",):
-        print(f"[G4W] .env missing. Run 3_env_for_G4W.bat first.")
+        print("[G4W] .env missing. Run 3_env_for_G4W.bat first.")
         print(f"  expected: {ENV_FILE}")
         return 1
 

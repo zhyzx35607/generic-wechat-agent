@@ -32,7 +32,6 @@ import os
 import sys
 import hashlib
 import base64
-import tempfile
 import shutil
 import uuid
 import datetime
@@ -800,7 +799,6 @@ def generate_index_html(entries: List[Dict], stats: Dict, mirror_root: str) -> s
     # CSP hashes cover the exact text node of the executable script, including
     # the newlines immediately inside the <script> element.
     script_open = '<script>\n'
-    script_close = '\n</script>'
     script_start = html.rfind(script_open)
     if script_start < 0:
         raise RuntimeError('application script marker missing')
@@ -932,7 +930,7 @@ def main():
     mirror_root = sys.argv[1]
     output_dir = sys.argv[2] if len(sys.argv) > 2 else os.path.join(mirror_root, 'browse')
     
-    print(f"B0 Index Generator")
+    print("B0 Index Generator")
     print(f"  Mirror root : {mirror_root}")
     print(f"  Output dir  : {output_dir}")
     print()

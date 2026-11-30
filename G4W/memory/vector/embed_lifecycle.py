@@ -584,8 +584,6 @@ def _build_launch_command(
     if discovery.get("launch_cmd"):
         return ([str(discovery["launch_cmd"])], None, True)
 
-    root = Path(discovery.get("root") or embedding_root())
-    port = int(cfg.get("port") or _cfg_port(cfg))
     model_dirs = discovery.get("model_dirs") or []
     model_dir = ""
     for md in model_dirs:
@@ -600,7 +598,6 @@ def _build_launch_command(
     vpy = discovery.get("venv_python")
     server_py = discovery.get("server_py")
     if vpy and server_py:
-        env_prefix_ok = True  # caller sets env
         argv = [str(vpy), str(server_py)]
         # port/model via env in Popen
         return (argv, None, False)

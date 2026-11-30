@@ -218,7 +218,8 @@ def bind_legacy_user(state_dir: Path, new_sender_id: str, legacy_sender_id: str)
         merged_blocks, seen = [], set()
         for block in blocks + current_blocks:
             if block not in seen:
-                seen.add(block); merged_blocks.append(block)
+                seen.add(block)
+                merged_blocks.append(block)
         transcript_target.write_text(
             f"# G4W Transcript\nsender: {new_sender_id}\nlegacy-sender: {legacy_sender_id}\n\n" + "\n\n".join(merged_blocks) + "\n",
             encoding="utf-8",

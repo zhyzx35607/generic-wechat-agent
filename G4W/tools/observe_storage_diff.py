@@ -8,15 +8,13 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
-import os
 import re
 import sqlite3
 import sys
 import traceback
-from collections import defaultdict
 from datetime import datetime, timezone, timedelta
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Set, Tuple
+from typing import Any, Dict, List, Optional, Tuple
 
 MESSAGE_ID_MARKER = "G4W:message_id="
 HEADER_RE = re.compile(r"^\[([^\]]+)\] (User|Assistant):\n", re.MULTILINE)
@@ -499,7 +497,7 @@ def report_to_md(report: Dict[str, Any]) -> str:
     p = m.get("pass") or {}
     c = m.get("counts") or {}
     lines = [
-        f"# observe_storage_diff report",
+        "# observe_storage_diff report",
         "",
         f"- generated_at: `{report.get('generated_at')}`",
         f"- sender: `{report.get('sender_id')}`",
@@ -529,12 +527,12 @@ def report_to_md(report: Dict[str, Any]) -> str:
         f"- PACKAGE_CUTOVER_READY: **{p.get('PACKAGE_CUTOVER_READY')}** (never auto without auth)",
         "",
         "## Dual state",
-        f"```json",
+        "```json",
         json.dumps(report.get("dual_state_summary"), ensure_ascii=False, indent=2),
         "```",
         "",
         "## Samples (truncated)",
-        f"```json",
+        "```json",
         json.dumps(m.get("samples"), ensure_ascii=False, indent=2),
         "```",
         "",

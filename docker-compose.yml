@@ -1,0 +1,13 @@
+services:
+  g4w:
+    build: .
+    ports:
+      - "127.0.0.1:${G4W_PORT:-8765}:8765"
+    environment:
+      G4W_WEB_TOKEN: "${G4W_WEB_TOKEN:?Set G4W_WEB_TOKEN before launching the console}"
+      G4W_WEBHOOK_TOKEN: "${G4W_WEBHOOK_TOKEN:-}"
+    volumes:
+      - state:/var/lib/g4w
+    init: true
+volumes:
+  state:

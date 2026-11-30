@@ -11,7 +11,7 @@ import shutil
 from dataclasses import asdict, dataclass, field
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any, Iterable, Optional
+from typing import Any, Optional
 
 NAME_RE = re.compile(r"l4compress-(\d{8})-(\d{6})")
 CONFIRM_TOKEN = "ROTATE-BACKUPS"

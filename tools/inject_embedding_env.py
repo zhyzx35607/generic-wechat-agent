@@ -5,7 +5,6 @@ Used by start_G4W_ga.bat so embedding.py (os.environ only) sees config.
 """
 from __future__ import annotations
 
-import sys
 from pathlib import Path
 
 PORTABLE_ROOT = Path(__file__).resolve().parents[1]

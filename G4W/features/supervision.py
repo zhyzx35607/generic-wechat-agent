@@ -122,7 +122,8 @@ class SelfControlService:
                     self.dida.create_focus(session["task"], float(session.get("focusStartedAt") or now), now, int(session.get("focusMinutes") or self.default_focus_minutes))
                 session["didaSynced"] = True
             except Exception as error:
-                session["didaSynced"] = False; sync_error = str(error)
+                session["didaSynced"] = False
+                sync_error = str(error)
             self._chain(state, sender_id, "execution", True)
             session.update({"state": "completed", "completedAt": now, "syncError": sync_error, "updatedAt": now})
             self._event(state, sender_id, "focus_completed", {"syncError": sync_error})
@@ -153,9 +154,11 @@ class SelfControlService:
         for sender_id, session in state.get("sessions", {}).items():
             event_type = ""
             if session.get("state") == "scheduled" and float(session.get("scheduledStart", 0)) <= now:
-                session["state"] = "awaiting_start"; event_type = "start_due"
+                session["state"] = "awaiting_start"
+                event_type = "start_due"
             elif session.get("state") == "active" and float(session.get("focusEndsAt", 0)) <= now:
-                session["state"] = "awaiting_completion"; event_type = "focus_due"
+                session["state"] = "awaiting_completion"
+                event_type = "focus_due"
             if event_type:
                 session["updatedAt"] = now
                 self._event(state, sender_id, event_type, {})
@@ -169,7 +172,8 @@ class SelfControlService:
         def update(state):
             session = state.get("sessions", {}).get(sender_id)
             if session:
-                session["workerId"] = worker_id; session["updatedAt"] = time.time()
+                session["workerId"] = worker_id
+                session["updatedAt"] = time.time()
         self.store.update(update)
 
     def status(self, sender_id: str) -> dict:
@@ -195,9 +199,12 @@ class SelfControlService:
         chains = state.setdefault("chains", {}).setdefault(sender_id, {})
         chain = chains.setdefault(name, {"count": 0, "best": 0, "successes": 0, "failures": 0})
         if success:
-            chain["count"] += 1; chain["best"] = max(chain["best"], chain["count"]); chain["successes"] += 1
+            chain["count"] += 1
+            chain["best"] = max(chain["best"], chain["count"])
+            chain["successes"] += 1
         else:
-            chain["count"] = 0; chain["failures"] += 1
+            chain["count"] = 0
+            chain["failures"] += 1
         chain["updatedAt"] = time.time()
 
     @staticmethod
@@ -230,18 +237,22 @@ def _parse_json_output(text: str):
 
 
 def _as_array(value):
-    if isinstance(value, list): return value
+    if isinstance(value, list):
+        return value
     if isinstance(value, dict):
         for key in ("tasks", "projects", "data", "items", "list"):
-            if isinstance(value.get(key), list): return value[key]
+            if isinstance(value.get(key), list):
+                return value[key]
     return []
 
 
 def _normalize_task(value):
-    if not isinstance(value, dict): return None
+    if not isinstance(value, dict):
+        return None
     task_id = str(value.get("id") or value.get("taskId") or "").strip()
     title = str(value.get("title") or "").strip()
-    if not task_id or not title: return None
+    if not task_id or not title:
+        return None
     return {"id": task_id, "title": title, "projectId": str(value.get("projectId") or value.get("project") or value.get("project_id") or INBOX_PROJECT_ID), "dueDate": str(value.get("dueDate") or value.get("due_date") or ""), "priority": int(value.get("priority") or 0), "status": int(value.get("status") or 0)}
 
 

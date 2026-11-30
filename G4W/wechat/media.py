@@ -149,7 +149,7 @@ class MediaSender:
 
 
 def send_weixin_file(channel, sender_id: str, path: Path, context_token: str = "", delivery_id: str = "") -> dict:
-    account = channel.resolve_account()
+    channel.resolve_account()
     token = context_token or channel.runtime.read().get("contextTokens", {}).get(sender_id, "")
     if not token:
         raise ValueError(f"missing context_token for {sender_id}")
@@ -269,12 +269,18 @@ def _content_type_from_extension(value: str) -> str:
 
 
 def _detect_extension(data: bytes) -> str:
-    if data.startswith(b"\x89PNG\r\n\x1a\n"): return ".png"
-    if data.startswith(b"\xff\xd8\xff"): return ".jpg"
-    if data.startswith(b"GIF8"): return ".gif"
-    if data.startswith(b"RIFF") and data[8:12] == b"WEBP": return ".webp"
-    if data[4:8] == b"ftyp": return ".mp4"
-    if data.startswith(b"%PDF-"): return ".pdf"
+    if data.startswith(b"\x89PNG\r\n\x1a\n"):
+        return ".png"
+    if data.startswith(b"\xff\xd8\xff"):
+        return ".jpg"
+    if data.startswith(b"GIF8"):
+        return ".gif"
+    if data.startswith(b"RIFF") and data[8:12] == b"WEBP":
+        return ".webp"
+    if data[4:8] == b"ftyp":
+        return ".mp4"
+    if data.startswith(b"%PDF-"):
+        return ".pdf"
     return ""
 
 

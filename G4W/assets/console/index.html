@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <title>G4W · Personal Assistant</title>
+  <link rel="icon" href="/assets/icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/assets/console.css">
+  <script src="/assets/console.js" defer></script>
+</head>
+<body>
+<header class="topbar"><a class="brand" href="/"><span class="brand-mark">G</span> G4W <span class="muted">PERSONAL RUNTIME</span></a><div class="connection"><span class="pulse"></span><span id="connection">Connecting…</span></div></header>
+<main class="layout">
+  <form id="auth-form" class="auth-form" hidden><label for="auth-token">Console access token</label><input id="auth-token" type="password" autocomplete="current-password" required><button class="secondary" type="submit">Unlock console</button></form>
+  <section class="chat-panel panel"><div class="panel-heading"><div><span class="eyebrow">YOUR ASSISTANT</span><h1>WebChat</h1></div><span class="mode" id="mode">LOCAL MODE</span></div>
+    <div id="messages" class="messages" aria-live="polite" aria-label="Conversation"><article class="message assistant"><div class="avatar">G</div><div><span class="speaker">G4W</span><p>Hi. Your memory and knowledge stay on this device. Ask me something, or save a fact with <code>/remember</code>.</p></div></article></div>
+    <form id="chat-form" class="composer"><label class="sr-only" for="chat-input">Message</label><textarea id="chat-input" name="text" maxlength="16000" rows="2" placeholder="Ask something or type /help…" required></textarea><button id="send" class="primary" type="submit">Send ↗</button><div class="composer-note">Private local session <kbd>Enter</kbd> to send · <kbd>Shift + Enter</kbd> for a new line</div></form>
+  </section>
+  <aside class="sidebar">
+    <section class="panel compact"><div class="panel-heading"><div><span class="eyebrow">LONG-TERM MEMORY</span><h2>Current facts</h2></div><span class="count" id="fact-count">0</span></div><div id="facts" class="fact-list empty">No saved facts yet.</div>
+      <form id="memory-form" class="stack-form"><input name="subject" maxlength="1000" aria-label="Subject" placeholder="Subject" required><input name="predicate" maxlength="1000" aria-label="Attribute" placeholder="Attribute (e.g. city)" required><input name="object" maxlength="1000" aria-label="Value" placeholder="Current value" required><button type="submit" class="secondary">Save fact</button></form>
+      <form id="erase-form" class="erase-form"><input name="topic" maxlength="1000" aria-label="Topic to erase" placeholder="Topic to erase" required><button type="submit" class="danger">Request erase</button></form><div id="approval" class="approval" hidden></div><div id="history" class="history"></div>
+    </section>
+    <section class="panel compact"><div class="panel-heading"><div><span class="eyebrow">KNOWLEDGE BASE</span><h2>Search sources</h2></div></div><form id="search-form" class="search-box"><input name="query" maxlength="1000" aria-label="Search documents" placeholder="Search indexed documents…" required><button aria-label="Search" type="submit">⌕</button></form><div id="search-results" class="results empty">Ingested text is chunked and indexed locally.</div><details class="ingest"><summary>Ingest a text note</summary><form id="ingest-form" class="stack-form"><input name="name" maxlength="200" aria-label="Document name" placeholder="Document name" required><textarea name="text" maxlength="500000" aria-label="Document text" placeholder="Paste text to index…" rows="4" required></textarea><button type="submit" class="secondary">Add to knowledge</button></form></details></section>
+    <section class="panel compact"><div class="panel-heading"><div><span class="eyebrow">AUTOMATION</span><h2>Worker workflows</h2></div></div><form id="research-form" class="search-box"><input name="query" maxlength="1000" aria-label="Research topic" placeholder="Search → analyze → archive…" required><button aria-label="Start workflow" type="submit">↗</button></form><div id="workflow-list" class="results empty">No recent workflows.</div></section>
+    <section class="panel compact"><div class="panel-heading"><div><span class="eyebrow">TIMELINE</span><h2>Evolution &amp; activity</h2></div><span class="count" id="event-count">0</span></div><div id="timeline" class="timeline empty">The event stream will appear here.</div><details><summary>Security audit</summary><div id="audit" class="audit"></div></details></section>
+    <section class="panel compact"><div class="panel-heading"><div><span class="eyebrow">REMINDERS</span><h2>Upcoming</h2></div></div><form id="reminder-form" class="stack-form"><input name="content" maxlength="1000" aria-label="Reminder text" placeholder="What should I remind you?" required><input name="due_at" type="datetime-local" aria-label="Reminder time" required><button type="submit" class="secondary">Schedule reminder</button></form><div id="reminders" class="results empty"></div></section>
+  </aside>
+</main><footer>G4W · Your memory. Your device. <span>Long-term facts supersede older values; workflows record each step.</span></footer><dialog id="toast" aria-live="polite"></dialog>
+</body></html>

@@ -326,10 +326,8 @@ def apply_deletes(
     """
     if isinstance(plan, dict):
         candidates = list(plan.get("candidates") or [])
-        root = str(plan.get("root", ""))
     else:
         candidates = list(plan.candidates)
-        root = plan.root
 
     if confirm != force_confirm:
         return ApplyResult(

@@ -6,7 +6,6 @@ current embedding/runtime config so ``/vector status`` can prompt rebuild.
 from __future__ import annotations
 
 import json
-import time
 from pathlib import Path
 from typing import Any, Dict, Optional, Tuple, Union
 

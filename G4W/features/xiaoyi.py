@@ -3,7 +3,6 @@ import time
 import urllib.error
 import urllib.parse
 import urllib.request
-import uuid
 from pathlib import Path
 
 from ..core.storage import JsonStore, safe_segment

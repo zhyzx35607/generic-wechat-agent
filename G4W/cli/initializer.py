@@ -246,7 +246,7 @@ def configure_env(values: dict[str, str]) -> dict:
 def interactive_env() -> dict:
     current = _read_env_file(ENV_FILE)
     print(f"G4W ENV 将写入：{ENV_FILE}")
-    print(f"运行路径会根据启动脚本位置动态推导，整包移动后无需修改 ENV。")
+    print("运行路径会根据启动脚本位置动态推导，整包移动后无需修改 ENV。")
     user_name = input(f"用户名 [{current.get('G4W_USER_NAME', '')}]：").strip() or current.get("G4W_USER_NAME", "")
     user_identity = input(f"用户身份/日常称呼 [{current.get('G4W_USER_IDENTITY', '')}]：").strip() or current.get("G4W_USER_IDENTITY", "")
     print("用户性别：0: male；1: female；2: neutral")

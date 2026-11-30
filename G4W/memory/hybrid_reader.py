@@ -249,10 +249,10 @@ class HybridMainReader:
         if not q or not self._docs:
             return []
         v = _mock_vector(q, self._docs)
-        l = _bm25(q, self._docs)
+        lexical = _bm25(q, self._docs)
         # Overfetch then drop near-zero fuse scores so CAS filler cannot
         # drown the vector path (mock cosine on unrelated CJK runs ≈ 0).
-        ranked = _fuse(v, l, alpha=0.6)[: max(k * 4, 12)]
+        ranked = _fuse(v, lexical, alpha=0.6)[: max(k * 4, 12)]
         min_score = 0.02
         hits: List[Hit] = []
         for cid, score in ranked:
@@ -308,7 +308,7 @@ class HybridMainReader:
                 f"{body}\n"
             )
             if used + len(block) > self.max_section_chars:
-                lines.append(f"(truncated remaining hits for length budget)")
+                lines.append("(truncated remaining hits for length budget)")
                 break
             lines.append(block)
             used += len(block)

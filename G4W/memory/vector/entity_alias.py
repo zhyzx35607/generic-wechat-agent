@@ -6,7 +6,7 @@ W1 owns this module; hybrid_query consumers land in T2-W2.
 from __future__ import annotations
 
 import re
-from typing import Dict, Iterable, List, Optional, Sequence, Tuple
+from typing import Dict, Iterable, List, Sequence, Tuple
 
 # Cap slots so embed text does not spam
 MAX_ALIASES = 8

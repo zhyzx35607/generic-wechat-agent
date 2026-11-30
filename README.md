@@ -42,10 +42,33 @@ python -m venv .venv
 # Windows: .venv\Scripts\activate
 # Linux/macOS: source .venv/bin/activate
 
-pip install numpy requests pytest
+pip install -e '.[dev]'
 ```
 
-### 2. 配置环境变量
+### 2. 启动 WebChat 或终端演示
+
+```bash
+python -m G4W web
+python -m G4W cli
+```
+
+浏览器打开 `http://localhost:8765`。WebChat、CLI 和 Webhook 使用同一个个人工作区。
+默认离线运行，通过 `--use-model` 启用已配置的模型。可在聊天输入 `/help` 查看命令，
+例如 `/remember me | current_city | Example City` 和 `/recall me`。
+控制台可查看事实演化、分块检索、提醒、DAG 任务和工具审核记录，并可审批主题擦除。
+Webhook 默认关闭，设置 `G4W_WEBHOOK_TOKEN` 后通过 `POST /webhook/messages` 接收带 Bearer 令牌的消息。
+
+Docker Compose 将控制台端口发布到本机并使用持久卷：
+
+```bash
+export G4W_WEB_TOKEN="$(python -c 'import secrets; print(secrets.token_urlsafe(32))')"
+docker compose up --build -d
+docker compose down --remove-orphans
+```
+
+用 `G4W_WEB_TOKEN` 登录控制台。仅绑定回环地址的本地 Python 服务可省略该令牌。
+
+### 3. 配置环境变量
 
 复制 `.env.example` 为 `.env`，按需填写模型供应商与运行参数（仓库内不含任何硬编码密钥或个人账号信息）：
 
@@ -59,13 +82,16 @@ cp .env.example .env
 - `EMBEDDING_PROVIDER`：`hash`（默认离线确定性向量）或 `openai` / `ark`
 - `G4W_VECTOR_RETRIEVAL`：`1` 启用向量检索，`0` 一键回退
 
-### 3. 运行离线单元测试
+### 4. 运行离线单元测试
 
 ```bash
+ruff check .
+python tools/check_public_tree.py
 pytest -v
+python -m benchmarks.long_horizon_eval --check
 ```
 
-测试套件全部离线运行（不依赖外部网络或微信真实登录），覆盖存储原子写、事件去重、定时调度、日记分类、知识库质量门禁与分块、确定性向量编码、int8 量化、AES 加解密及远程异常不静默降级等 **17 项核心验证**。
+测试套件全部离线运行（不依赖外部网络或微信真实登录），覆盖存储原子写、事件去重、定时调度、日记分类、知识库质量门禁与分块、确定性向量编码、int8 量化、AES 加解密及远程异常处理，也覆盖时序记忆、DAG 恢复、工具权限、提醒和本地通道。虚拟 30 天基准报告见 [长周期仿真](docs/long-horizon-benchmark.md)。
 
 ---
 
@@ -85,7 +111,7 @@ generic-wechat-agent/
 │   ├── tools/              # 存储观测等辅助工具
 │   └── wechat/             # 微信协议适配、AES 加解密与 Outbox 投递
 ├── tools/                  # 向量环境注入与索引辅助脚本
-├── tests/test_core.py      # 17 项离线 Mock 单元测试
+├── tests/                 # 离线测试
 ├── .env.example            # 环境变量配置模板
 ├── pyproject.toml
 ├── LICENSE                 # MIT License

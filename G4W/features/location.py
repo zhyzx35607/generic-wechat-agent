@@ -114,7 +114,11 @@ class LocationService:
                     return self._reply(400, {"ok": False, "error": str(error)})
             def _reply(self, status, value):
                 data = json.dumps(value, ensure_ascii=False).encode("utf-8")
-                self.send_response(status); self.send_header("content-type", "application/json; charset=utf-8"); self.send_header("content-length", str(len(data))); self.end_headers(); self.wfile.write(data)
+                self.send_response(status)
+                self.send_header("content-type", "application/json; charset=utf-8")
+                self.send_header("content-length", str(len(data)))
+                self.end_headers()
+                self.wfile.write(data)
             def log_message(self, format, *args):
                 return
 
@@ -125,7 +129,9 @@ class LocationService:
 
     def close_server(self):
         if self.server:
-            self.server.shutdown(); self.server.server_close(); self.server = None
+            self.server.shutdown()
+            self.server.server_close()
+            self.server = None
 
     def _known_place(self, point: dict) -> str:
         nearest = None

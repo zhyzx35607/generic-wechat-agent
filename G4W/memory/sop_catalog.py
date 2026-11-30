@@ -260,19 +260,26 @@ class SopCatalog:
                 if not term:
                     continue
                 if term == key:
-                    score += 30; reasons.append("index-key")
+                    score += 30
+                    reasons.append("index-key")
                 elif term in key:
-                    score += 12; reasons.append("key")
+                    score += 12
+                    reasons.append("key")
                 if term in aliases:
-                    score += 16; reasons.append("alias")
+                    score += 16
+                    reasons.append("alias")
                 if term in title:
-                    score += 10; reasons.append("title")
+                    score += 10
+                    reasons.append("title")
                 if term in relative:
-                    score += 7; reasons.append("path")
+                    score += 7
+                    reasons.append("path")
                 if term in description:
-                    score += 5; reasons.append("description")
+                    score += 5
+                    reasons.append("description")
                 if term in text:
-                    score += 2; reasons.append("content")
+                    score += 2
+                    reasons.append("content")
             if score or not terms:
                 scored.append((score, item, list(dict.fromkeys(reasons))))
         scored.sort(key=lambda value: (-value[0], value[1]["key"].lower(), value[1]["relativePath"].lower()))

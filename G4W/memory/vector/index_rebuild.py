@@ -15,15 +15,14 @@ import threading
 import time
 import traceback
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Tuple, Union
+from typing import Any, Dict, Optional, Tuple
 
 import numpy as np
 
-from .embedding import embed_batch, resolve_dim, _resolve_model, _resolve_base_url, resolve_provider
+from .embedding import embed_batch, resolve_dim
 from .hnsw_index import create_index
 from .index_meta import (
     current_embedding_fingerprint,
-    load_index_meta,
     patch_meta_fields,
     read_meta_dict,
 )

@@ -300,7 +300,7 @@ class CommandRouter:
             if mode == "status":
                 return self.service.turn_progress.status_text(binding_key)
             if mode in ("on", "off"):
-                state = self.service.turn_progress.set(binding_key, mode == "on")
+                self.service.turn_progress.set(binding_key, mode == "on")
                 return self.service.turn_progress.status_text(binding_key)
             return "用法：/turn status | /turn on | /turn off"
         if name == "input":

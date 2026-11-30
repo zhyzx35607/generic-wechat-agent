@@ -21,4 +21,4 @@ GA_APP_DIR = RUNTIME_DIR / "app"
 if str(GA_APP_DIR) not in sys.path:
     sys.path.insert(0, str(GA_APP_DIR))
 
-__version__ = "0.1.0"
+__version__ = "2.0.0"

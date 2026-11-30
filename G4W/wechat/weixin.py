@@ -1,6 +1,5 @@
 import base64
 import json
-import os
 import random
 import socket
 import time
@@ -85,8 +84,10 @@ class WeixinChannel:
             f"<div class='qr'>{svg}</div><p>请使用微信扫描二维码，保持登录命令运行。</p><p><a href=\"{escaped}\">{escaped}</a></p></main></html>",
             encoding="utf-8",
         )
-        try: webbrowser.open(page.as_uri())
-        except Exception: pass
+        try:
+            webbrowser.open(page.as_uri())
+        except Exception:
+            pass
         print(f"[G4W] login page: {page}")
         deadline = time.time() + 480
         while time.time() < deadline:
@@ -265,10 +266,12 @@ class WeixinChannel:
         for item in items:
             if int(item.get("type", 0)) == 1:
                 text = str((item.get("text_item") or {}).get("text") or "").strip()
-                if text: break
+                if text:
+                    break
             if int(item.get("type", 0)) == 3:
                 text = str((item.get("voice_item") or {}).get("text") or "").strip()
-                if text: break
+                if text:
+                    break
         attachments = extract_attachments(items)
         if not text and not attachments:
             return None

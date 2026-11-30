@@ -7,7 +7,6 @@ from pathlib import Path
 
 from ..core.config import Config
 from ..memory.migration import bind_legacy_user, migrate_legacy
-from ..core.service import G4WService
 
 
 def _read_pid(path: Path) -> int:
@@ -91,12 +90,31 @@ def stop_service(config: Config) -> dict:
 
 def main():
     parser = argparse.ArgumentParser(prog="python -m G4W")
-    parser.add_argument("command", choices=("start", "stop", "monitor", "login", "accounts", "doctor", "prepare", "key", "init-env", "sync-runtime-paths", "migrate", "bind-legacy", "export-public-sops"), nargs="?", default="start")
+    parser.add_argument("command", choices=("start", "stop", "monitor", "login", "accounts", "doctor", "prepare", "key", "init-env", "sync-runtime-paths", "migrate", "bind-legacy", "export-public-sops", "web", "cli"), nargs="?", default="start")
     parser.add_argument("--source", default="")
     parser.add_argument("--target", default="")
     parser.add_argument("--sender", default="")
     parser.add_argument("--legacy-sender", default="")
+    parser.add_argument("--host", default="localhost", help="Web server listen address")
+    parser.add_argument("--port", type=int, default=8765, help="Web server port")
+    parser.add_argument("--use-model", action="store_true", help="Enable the configured Conductor for local channels")
     args = parser.parse_args()
+    if args.command == "web":
+        import uvicorn
+
+        from ..web.app import create_app
+
+        if args.host not in {"localhost", "127.0.0.1", "::1"} and not os.getenv("G4W_WEB_TOKEN"):
+            parser.error("set G4W_WEB_TOKEN before binding the web server to a non-loopback address")
+        uvicorn.run(create_app(use_model=args.use_model), host=args.host, port=args.port)
+        return
+    if args.command == "cli":
+        import asyncio
+
+        from ..channels.cli import run_cli
+
+        asyncio.run(run_cli(Config.load(), use_model=args.use_model))
+        return
     if args.command in ("prepare", "key", "init-env", "sync-runtime-paths"):
         from .initializer import interactive_env, interactive_ga_key, prepare_portable, safe_json, sync_runtime_paths
         if args.command == "prepare":
@@ -137,6 +155,8 @@ def main():
             parser.error("bind-legacy requires --sender and --legacy-sender")
         print(json.dumps(bind_legacy_user(config.state_dir, args.sender, args.legacy_sender), ensure_ascii=False, indent=2))
         return
+    from ..core.service import G4WService
+
     service = G4WService(config)
     if args.command == "login":
         print(json.dumps(service.login(), ensure_ascii=False, indent=2))
