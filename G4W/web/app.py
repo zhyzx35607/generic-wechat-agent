@@ -484,7 +484,13 @@ def create_app(
         except ValueError:
             occurred_at = None
 
-        if appointment_conversation.has_active_conversation(sender):
+        # Keep the explicit order command available even when a follower has
+        # another guided conversation in progress. Unrelated messages continue
+        # through their existing appointment, lead, FAQ, and menu routes.
+        lookup_reply = order_lookup_reply_for(text, config.state_dir)
+        if lookup_reply is not None:
+            reply = lookup_reply
+        elif appointment_conversation.has_active_conversation(sender):
             reply = appointment_conversation.respond(sender, text)
         else:
             lead_result = lead_capture.respond(
@@ -493,40 +499,38 @@ def create_app(
             if lead_result is not None:
                 reply = lead_result["reply"]
             else:
-                reply = order_lookup_reply_for(text, config.state_dir)
-                if reply is None:
-                    faq = normalize_faq(faq_store(config.state_dir).read())
-                    faq_reply, group_name = reply_for(faq, text)
-                    group = next((item for item in faq["groups"] if item["name"] == group_name), None)
-                    faq_form_id = group.get("lead_form_id") if group else None
-                    form_id, keyword = lead_capture.find_trigger(text)
-                    if faq_form_id or form_id:
+                faq = normalize_faq(faq_store(config.state_dir).read())
+                faq_reply, group_name = reply_for(faq, text)
+                group = next((item for item in faq["groups"] if item["name"] == group_name), None)
+                faq_form_id = group.get("lead_form_id") if group else None
+                form_id, keyword = lead_capture.find_trigger(text)
+                if faq_form_id or form_id:
+                    try:
+                        lead_result = lead_capture.start(
+                            sender, faq_form_id or form_id,
+                            source_menu=(f"关键词 FAQ：{group_name}" if faq_form_id else ""),
+                            source_keyword=text if faq_form_id else keyword or text,
+                            occurred_at=occurred_at, message_id=message_id,
+                        )
+                        reply = lead_result["reply"]
+                    except KeyError:
+                        reply = "此服务暂时无法提交需求，请稍后再试。"
+                else:
+                    reply = appointment_conversation.respond(sender, text)
+                    if reply is None:
+                        reply, form_id, source_menu = service_menu.respond_with_action(sender, text)
+                    if form_id:
                         try:
                             lead_result = lead_capture.start(
-                                sender, faq_form_id or form_id,
-                                source_menu=(f"关键词 FAQ：{group_name}" if faq_form_id else ""),
-                                source_keyword=text if faq_form_id else keyword or text,
+                                sender, form_id, source_menu=source_menu or "服务菜单",
+                                source_keyword=keyword or text,
                                 occurred_at=occurred_at, message_id=message_id,
                             )
                             reply = lead_result["reply"]
                         except KeyError:
                             reply = "此服务暂时无法提交需求，请稍后再试。"
-                    else:
-                        reply = appointment_conversation.respond(sender, text)
-                        if reply is None:
-                            reply, form_id, source_menu = service_menu.respond_with_action(sender, text)
-                        if form_id:
-                            try:
-                                lead_result = lead_capture.start(
-                                    sender, form_id, source_menu=source_menu or "服务菜单",
-                                    source_keyword=keyword or text,
-                                    occurred_at=occurred_at, message_id=message_id,
-                                )
-                                reply = lead_result["reply"]
-                            except KeyError:
-                                reply = "此服务暂时无法提交需求，请稍后再试。"
-                        if reply is None:
-                            reply = faq_reply
+                    if reply is None:
+                        reply = faq_reply
         if reply is None:
             message = InboundMessage(text, message_id) if message_id else InboundMessage(text)
             result = await registry.get("wechat").receive(message)

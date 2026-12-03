@@ -184,14 +184,30 @@ def test_xml_callback_order_lookup_requires_both_identifiers(tmp_path):
     with TestClient(app) as client:
         headers = {"Content-Type": "text/xml; charset=utf-8"}
 
+        assert client.put("/api/lead-capture/forms", json={
+            "forms": [{
+                "id": "consult", "name": "咨询申请", "consent_text": "请确认提交咨询。",
+                "fields": [{"key": "name", "label": "怎么称呼您", "required": True}],
+            }],
+            "keyword_triggers": [],
+        }).status_code == 200
+        assert client.put("/api/keyword-faq", json={
+            "groups": [{
+                "name": "咨询申请", "keywords": ["提交咨询"], "answer": "",
+                "lead_form_id": "consult",
+            }],
+        }).status_code == 200
+
         def callback(text: str, message_id: str) -> str:
             return content(client.post(
                 "/wechat/callback", content=wechat_xml(text, message_id=message_id), headers=headers,
             ))
 
         assert "订单号 手机尾号" in callback("查单", "lookup-help")
+        assert "请确认提交咨询" in callback("提交咨询", "lookup-lead-start")
         successful = callback("查单 A1001 4821", "lookup-success")
         assert "订单状态：已发货" in successful
         assert "物流：顺丰，运单号 SF123，包裹已到杭州分拨中心" in successful
         assert "下一步：预计明日送达" in successful
         assert "未找到匹配订单" in callback("查单 A1001 9999", "lookup-mismatch")
+        assert "怎么称呼您" in callback("同意", "lookup-lead-resume")

@@ -58,10 +58,15 @@ def _csv_text(source: str | bytes | Path) -> str:
     if isinstance(source, bytes):
         raw = source
     elif isinstance(source, Path):
-        raw = source.read_bytes()
+        with source.open("rb") as csv_file:
+            raw = csv_file.read(MAX_CSV_BYTES + 1)
     elif isinstance(source, str) and "\n" not in source and "\r" not in source:
         candidate = Path(source)
-        raw = candidate.read_bytes() if candidate.is_file() else source.encode("utf-8")
+        if candidate.is_file():
+            with candidate.open("rb") as csv_file:
+                raw = csv_file.read(MAX_CSV_BYTES + 1)
+        else:
+            raw = source.encode("utf-8")
     elif isinstance(source, str):
         raw = source.encode("utf-8")
     else:
