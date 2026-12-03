@@ -18,6 +18,14 @@
     <form id="chat-form" class="composer"><label class="sr-only" for="chat-input">Message</label><textarea id="chat-input" name="text" maxlength="16000" rows="2" placeholder="Ask something or type /help…" required></textarea><button id="send" class="primary" type="submit">Send ↗</button><div class="composer-note">Private local session <kbd>Enter</kbd> to send · <kbd>Shift + Enter</kbd> for a new line</div></form>
   </section>
   <aside class="sidebar">
+    <section class="panel compact"><div class="panel-heading"><div><span class="eyebrow">WECHAT REPLIES</span><h2>Keyword FAQ</h2></div></div>
+      <p class="faq-hint">Add topics such as 营业时间、价格、路线、联系方式. Matching answers take precedence over AI replies.</p>
+      <div id="faq-groups" class="faq-groups"></div>
+      <div class="faq-actions"><button id="faq-add" class="secondary" type="button">Add topic</button><button id="faq-save" class="primary" type="button">Save FAQ</button></div>
+      <div class="faq-file-actions"><button id="faq-export" class="secondary" type="button">Export JSON</button><button id="faq-import" class="secondary" type="button">Import JSON</button><input id="faq-file" type="file" accept="application/json,.json" hidden></div>
+      <form id="faq-preview-form" class="stack-form"><label for="faq-preview-input">Preview a customer message</label><div class="faq-preview-input"><input id="faq-preview-input" name="text" maxlength="1000" placeholder="例如：你们几点营业？" required><button class="secondary" type="submit">Preview</button></div></form>
+      <div id="faq-preview" class="faq-preview empty" aria-live="polite">Preview the answer that would match this message.</div>
+    </section>
     <section class="panel compact"><div class="panel-heading"><div><span class="eyebrow">LONG-TERM MEMORY</span><h2>Current facts</h2></div><span class="count" id="fact-count">0</span></div><div id="facts" class="fact-list empty">No saved facts yet.</div>
       <form id="memory-form" class="stack-form"><input name="subject" maxlength="1000" aria-label="Subject" placeholder="Subject" required><input name="predicate" maxlength="1000" aria-label="Attribute" placeholder="Attribute (e.g. city)" required><input name="object" maxlength="1000" aria-label="Value" placeholder="Current value" required><button type="submit" class="secondary">Save fact</button></form>
       <form id="erase-form" class="erase-form"><input name="topic" maxlength="1000" aria-label="Topic to erase" placeholder="Topic to erase" required><button type="submit" class="danger">Request erase</button></form><div id="approval" class="approval" hidden></div><div id="history" class="history"></div>

@@ -74,6 +74,107 @@
     cursor = Math.max(cursor, result.events.at(-1)?.id || 0);
   };
   const submitForm = (id, callback) => $(id).addEventListener("submit", async (event) => { event.preventDefault(); try { await callback(new FormData(event.currentTarget), event.currentTarget); } catch(error) { showError(error); } });
+  const readFaqGroups = () => [...$("faq-groups").querySelectorAll(".faq-group")].map((row) => ({
+    name: row.querySelector(".faq-name").value.trim(),
+    keywords: row.querySelector(".faq-keywords").value.split(",").map((item) => item.trim()).filter(Boolean),
+    answer: row.querySelector(".faq-answer").value.trim(),
+  }));
+  const renderFaqGroups = (groups) => {
+    const container = $("faq-groups");
+    container.replaceChildren();
+    if (!groups.length) {
+      const empty = document.createElement("p");
+      empty.className = "empty";
+      empty.textContent = "No FAQ topics yet. Add one for your hours, pricing, directions, or contact details.";
+      container.append(empty);
+    }
+    for (const [index, group] of groups.entries()) {
+      const row = document.createElement("article");
+      row.className = "faq-group";
+      const heading = document.createElement("div");
+      heading.className = "faq-group-heading";
+      const title = document.createElement("span");
+      title.textContent = group.name || "New topic";
+      const remove = document.createElement("button");
+      remove.type = "button";
+      remove.textContent = "Remove";
+      remove.addEventListener("click", () => {
+        const updated = readFaqGroups();
+        updated.splice(index, 1);
+        renderFaqGroups(updated);
+      });
+      heading.append(title, remove);
+      const addField = (labelText, className, value, placeholder, multiline = false) => {
+        const label = document.createElement("label");
+        label.append(document.createTextNode(labelText));
+        const input = document.createElement(multiline ? "textarea" : "input");
+        input.className = className;
+        input.value = value || "";
+        input.placeholder = placeholder;
+        if (multiline) input.rows = 3;
+        label.append(input);
+        row.append(label);
+        if (className === "faq-name") input.addEventListener("input", () => { title.textContent = input.value || "New topic"; });
+      };
+      row.append(heading);
+      addField("Topic name", "faq-name", group.name, "营业时间");
+      addField("Keywords, separated by commas", "faq-keywords", (group.keywords || []).join(", "), "营业时间, 几点营业");
+      addField("Reply text", "faq-answer", group.answer, "Enter the answer customers should receive.", true);
+      container.append(row);
+    }
+  };
+  const loadFaqGroups = async () => {
+    const config = await api("/api/keyword-faq");
+    renderFaqGroups(config.groups || []);
+  };
+  const saveFaqGroups = async (groups, successMessage) => {
+    if (groups.some((group) => !group.name || !group.keywords.length || !group.answer)) {
+      throw new Error("Fill in each topic name, at least one keyword, and its reply before saving.");
+    }
+    const config = await api("/api/keyword-faq", {method: "PUT", body: JSON.stringify({groups})});
+    renderFaqGroups(config.groups || []);
+    toast(successMessage);
+  };
+  $("faq-add").addEventListener("click", () => renderFaqGroups([...readFaqGroups(), {name: "", keywords: [], answer: ""}]));
+  $("faq-save").addEventListener("click", async () => {
+    try { await saveFaqGroups(readFaqGroups(), "FAQ saved"); } catch(error) { showError(error); }
+  });
+  $("faq-export").addEventListener("click", async () => {
+    try {
+      const config = await api("/api/keyword-faq");
+      const file = new Blob([JSON.stringify(config, null, 2) + "\n"], {type: "application/json"});
+      const url = URL.createObjectURL(file);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = "keyword-faq.json";
+      link.click();
+      URL.revokeObjectURL(url);
+    } catch(error) { showError(error); }
+  });
+  $("faq-import").addEventListener("click", () => $("faq-file").click());
+  $("faq-file").addEventListener("change", async (event) => {
+    try {
+      const file = event.currentTarget.files[0];
+      if (!file) return;
+      const imported = JSON.parse(await file.text());
+      if (!imported || !Array.isArray(imported.groups)) throw new Error("The FAQ file must contain a groups array.");
+      await saveFaqGroups(imported.groups, "FAQ imported and saved");
+    } catch(error) { showError(error); }
+    finally { event.currentTarget.value = ""; }
+  });
+  submitForm("faq-preview-form", async (form) => {
+    const text = String(form.get("text") || "");
+    const groups = readFaqGroups().filter((group) => group.name && group.keywords.length && group.answer);
+    const result = await api("/api/keyword-faq/preview", {
+      method: "POST",
+      body: JSON.stringify({groups, text}),
+    });
+    const preview = $("faq-preview");
+    preview.classList.remove("empty");
+    preview.textContent = "Customer: " + text + "\nG4W: " + (
+      result.matched ? result.reply : "No FAQ match. The message continues to the AI reply."
+    );
+  });
   submitForm("chat-form", async (form) => {
     const text = String(form.get("text") || "");
     if (!text.trim() || $("send").disabled) return;
@@ -211,6 +312,7 @@
         return;
       }
       await refresh();
+      await loadFaqGroups();
       $("auth-form").hidden = true;
       setConnection("Connected", true);
       void followEvents(stream.signal);

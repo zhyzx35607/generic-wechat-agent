@@ -1,9 +1,11 @@
 from __future__ import annotations
 
 import asyncio
+import hashlib
 import json
 import os
 import time
+import xml.etree.ElementTree as ET
 from contextlib import asynccontextmanager
 from datetime import time as time_of_day
 from hmac import compare_digest
@@ -12,7 +14,7 @@ from zoneinfo import ZoneInfo
 
 from fastapi import Depends, FastAPI, HTTPException, Query, Request
 from fastapi.exceptions import RequestValidationError
-from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
+from fastapi.responses import FileResponse, JSONResponse, Response, StreamingResponse
 from pydantic import BaseModel, Field
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
@@ -21,6 +23,7 @@ from ..channels.base import ChannelRegistry, InboundMessage
 from ..channels.runtime import BINDING, PersonalRuntime, configured_responder
 from ..core.config import Config
 from ..core.scheduler import QuietHours
+from ..wechat.keyword_faq import faq_store, normalize_faq, reply_for
 
 ASSETS = Path(__file__).resolve().parents[1] / "assets" / "console"
 
@@ -68,6 +71,20 @@ class ErasureInput(BaseModel):
 
 class ApprovalInput(BaseModel):
     confirm: bool = Field(strict=True)
+
+
+class KeywordFaqGroup(BaseModel):
+    name: str = Field(min_length=1, max_length=80)
+    keywords: list[str] = Field(min_length=1, max_length=24)
+    answer: str = Field(min_length=1, max_length=4000)
+
+
+class KeywordFaqInput(BaseModel):
+    groups: list[KeywordFaqGroup] = Field(default_factory=list, max_length=100)
+
+
+class KeywordFaqPreviewInput(KeywordFaqInput):
+    text: str = Field(min_length=1, max_length=4000)
 
 
 def quiet_hours_from_env() -> QuietHours | None:
@@ -259,6 +276,79 @@ def create_app(
     async def cancel(run_id: str):
         runtime.dag.cancel(run_id)
         return runtime.dag.snapshot(run_id)
+
+    @app.get("/api/keyword-faq", dependencies=web_access)
+    async def get_keyword_faq():
+        return normalize_faq(faq_store(config.state_dir).read())
+
+    @app.put("/api/keyword-faq", dependencies=web_access)
+    async def put_keyword_faq(body: KeywordFaqInput):
+        faq = normalize_faq(body.model_dump())
+        faq_store(config.state_dir).write(faq)
+        return faq
+
+    @app.post("/api/keyword-faq/preview", dependencies=web_access)
+    async def preview_keyword_faq(body: KeywordFaqPreviewInput):
+        faq = normalize_faq(body.model_dump())
+        reply, group = reply_for(faq, body.text)
+        return {"reply": reply, "matched": reply is not None, "group": group}
+
+    def callback_signature_is_valid(signature: str, timestamp: str, nonce: str) -> bool:
+        token = config.wechat_callback_token
+        if not token:
+            return True
+        expected = hashlib.sha1("".join(sorted((token, timestamp, nonce))).encode("utf-8")).hexdigest()
+        return bool(signature) and compare_digest(signature, expected)
+
+    @app.get("/wechat/callback")
+    async def verify_wechat_callback(request: Request):
+        params = request.query_params
+        timestamp = params.get("timestamp", "")
+        nonce = params.get("nonce", "")
+        if not callback_signature_is_valid(params.get("signature", ""), timestamp, nonce):
+            raise HTTPException(403, detail="Invalid WeChat callback signature.")
+        return Response(params.get("echostr", ""), media_type="text/plain; charset=utf-8")
+
+    @app.post("/wechat/callback")
+    async def wechat_callback(request: Request):
+        if request.query_params.get("encrypt_type", "").lower() == "aes":
+            raise HTTPException(400, detail="Configure the WeChat account to use plaintext message mode.")
+        params = request.query_params
+        if not callback_signature_is_valid(
+            params.get("signature", ""), params.get("timestamp", ""), params.get("nonce", "")
+        ):
+            raise HTTPException(403, detail="Invalid WeChat callback signature.")
+        try:
+            message_xml = ET.fromstring(await request.body())
+        except ET.ParseError as exc:
+            raise HTTPException(400, detail="Invalid WeChat XML message.") from exc
+        if message_xml.tag != "xml":
+            raise HTTPException(400, detail="Invalid WeChat XML message.")
+        if (message_xml.findtext("MsgType") or "").strip().lower() != "text":
+            return Response("success", media_type="text/plain; charset=utf-8")
+
+        sender = (message_xml.findtext("FromUserName") or "").strip()
+        recipient = (message_xml.findtext("ToUserName") or "").strip()
+        text = (message_xml.findtext("Content") or "").strip()
+        message_id = (message_xml.findtext("MsgId") or "").strip()
+        if not sender or not text:
+            raise HTTPException(400, detail="WeChat text messages require a sender and content.")
+
+        # Configured FAQ answers take precedence over the shared AI responder.
+        faq = normalize_faq(faq_store(config.state_dir).read())
+        reply, _group = reply_for(faq, text)
+        if reply is None:
+            message = InboundMessage(text, message_id) if message_id else InboundMessage(text)
+            result = await registry.get("wechat").receive(message)
+            reply = result.get("reply") or "暂时无法回复，请稍后再试。"
+
+        response_xml = ET.Element("xml")
+        ET.SubElement(response_xml, "ToUserName").text = sender
+        ET.SubElement(response_xml, "FromUserName").text = recipient
+        ET.SubElement(response_xml, "CreateTime").text = str(int(time.time()))
+        ET.SubElement(response_xml, "MsgType").text = "text"
+        ET.SubElement(response_xml, "Content").text = reply
+        return Response(ET.tostring(response_xml, encoding="utf-8"), media_type="application/xml; charset=utf-8")
 
     @app.post("/webhook/messages", dependencies=webhook_access)
     async def webhook_chat(body: WebhookInput):

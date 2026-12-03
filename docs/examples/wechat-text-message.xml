@@ -1,0 +1,8 @@
+<xml>
+  <ToUserName><![CDATA[gh_demo_account]]></ToUserName>
+  <FromUserName><![CDATA[openid_demo_user]]></FromUserName>
+  <CreateTime>1700000000</CreateTime>
+  <MsgType><![CDATA[text]]></MsgType>
+  <Content><![CDATA[营业时间]]></Content>
+  <MsgId>1000000000000000001</MsgId>
+</xml>

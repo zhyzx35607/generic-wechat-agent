@@ -57,6 +57,7 @@ python -m G4W cli
 例如 `/remember me | current_city | Example City` 和 `/recall me`。
 控制台可查看事实演化、分块检索、提醒、DAG 任务和工具审核记录，并可审批主题擦除。
 Webhook 默认关闭，设置 `G4W_WEBHOOK_TOKEN` 后通过 `POST /webhook/messages` 接收带 Bearer 令牌的消息。
+官方账号关键词 FAQ 配置、回调接入与本地 XML 演示见 [关键词 FAQ 指南](docs/keyword-faq.md)。
 
 Docker Compose 将控制台端口发布到本机并使用持久卷：
 

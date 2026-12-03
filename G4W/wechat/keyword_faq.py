@@ -1,0 +1,50 @@
+"""Small file-backed keyword FAQ used by the WeChat XML callback."""
+from __future__ import annotations
+
+import re
+from pathlib import Path
+
+from ..core.storage import JsonStore
+
+
+def faq_store(state_dir: Path) -> JsonStore:
+    return JsonStore(Path(state_dir) / "keyword-faq.json", {"groups": []})
+
+
+def normalize_faq(value: dict | None) -> dict:
+    groups = []
+    for group in (value or {}).get("groups", []):
+        if not isinstance(group, dict):
+            continue
+        name = str(group.get("name") or "").strip()
+        answer = str(group.get("answer") or "").strip()
+        keywords = group.get("keywords")
+        if not name or not answer or not isinstance(keywords, list):
+            continue
+        keywords = [str(keyword).strip() for keyword in keywords if str(keyword).strip()]
+        if keywords:
+            groups.append({"name": name, "keywords": keywords, "answer": answer})
+    return {"groups": groups}
+
+
+def help_reply(faq: dict) -> str:
+    topics = [
+        f"{group['name']}（{'、'.join(group['keywords'])}）"
+        for group in faq["groups"]
+    ]
+    if not topics:
+        return "目前还没有可咨询的常见问题。"
+    return "可咨询的主题：" + "、".join(topics) + "。发送对应关键词即可查看详情。"
+
+
+def reply_for(faq: dict, text: str) -> tuple[str | None, str | None]:
+    """Return a configured reply and group name, or a help reply, if matched."""
+    normalized_text = re.sub(r"\s+", "", text).casefold()
+    if normalized_text in {"/help", "help", "faq", "菜单"} or "帮助" in normalized_text:
+        return help_reply(faq), None
+
+    for group in faq["groups"]:
+        for keyword in group["keywords"]:
+            if re.sub(r"\s+", "", keyword).casefold() in normalized_text:
+                return group["answer"], group["name"]
+    return None, None

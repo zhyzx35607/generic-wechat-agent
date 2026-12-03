@@ -81,6 +81,7 @@ class Config:
     user_gender: str = "neutral"
     bot_name: str = ""
     account_id: str = ""
+    wechat_callback_token: str = ""
     weixin_base_url: str = "https://ilinkai.weixin.qq.com"
     weixin_cdn_base_url: str = "https://novac2c.cdn.weixin.qq.com/c2c"
     bot_type: str = "3"
@@ -169,6 +170,7 @@ class Config:
             user_gender=value("G4W_USER_GENDER", "neutral") or "neutral",
             bot_name=value("G4W_BOT_NAME", ""),
             account_id=value("G4W_ACCOUNT_ID"),
+            wechat_callback_token=value("G4W_WECHAT_CALLBACK_TOKEN"),
             weixin_base_url=value("G4W_WEIXIN_BASE_URL", "https://ilinkai.weixin.qq.com"),
             weixin_cdn_base_url=value("G4W_WEIXIN_CDN_BASE_URL", "https://novac2c.cdn.weixin.qq.com/c2c"),
             bot_type=value("G4W_WEIXIN_QR_BOT_TYPE", "3"),
