@@ -105,5 +105,16 @@
       </section>
     </div>
   </section>
+  <section id="order-lookup-panel" class="panel order-lookup-panel">
+    <div class="panel-heading"><div><span class="eyebrow">CUSTOMER SELF-SERVICE</span><h2>WeChat order lookup</h2></div><span id="order-lookup-status" class="mode">No dataset published</span></div>
+    <div class="order-lookup-content">
+      <p class="order-lookup-hint">Upload a CSV and map its columns. Customers can send 查单 followed by their order number and phone-number suffix. Publishing replaces the current dataset.</p>
+      <div class="order-file-row"><label class="order-file-label" for="order-csv-file">Order CSV</label><input id="order-csv-file" type="file" accept="text/csv,.csv"><span id="order-file-name" class="order-file-name">No file selected</span></div>
+      <div id="order-mapping" class="order-mapping" hidden></div>
+      <div id="order-import-errors" class="order-import-errors" hidden></div>
+      <div id="order-preview-wrap" class="order-preview-wrap" hidden><div class="order-preview-heading"><strong>Preview</strong><span id="order-preview-count"></span></div><div id="order-preview" class="order-preview"></div></div>
+      <div class="order-publish-row"><button id="order-publish" class="primary" type="button" disabled>Publish dataset</button><span id="order-publish-note">The current lookup data stays active until you publish this CSV.</span></div>
+    </div>
+  </section>
 </main><footer>G4W · Your memory. Your device. <span>Long-term facts supersede older values; workflows record each step.</span></footer><dialog id="toast" aria-live="polite"></dialog>
 </body></html>

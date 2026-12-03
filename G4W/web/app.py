@@ -22,6 +22,9 @@ from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from generic_wechat_agent.appointment_booking.callback import AppointmentConversation
 from generic_wechat_agent.appointment_booking.store import AppointmentBookingStore
+from generic_wechat_agent.order_lookup import reply_for as order_lookup_reply_for
+from generic_wechat_agent.order_lookup import preview_csv as preview_order_csv
+from generic_wechat_agent.order_lookup import publish_csv as publish_order_csv
 from generic_wechat_agent.service_menu import ServiceMenuStore
 from generic_wechat_agent.lead_capture import LeadCaptureStore
 
@@ -30,6 +33,7 @@ from ..channels.base import ChannelRegistry, InboundMessage
 from ..channels.runtime import BINDING, PersonalRuntime, configured_responder
 from ..core.config import Config
 from ..core.scheduler import QuietHours
+from ..core.storage import JsonStore
 from ..wechat.keyword_faq import faq_store, normalize_faq, reply_for
 
 ASSETS = Path(__file__).resolve().parents[1] / "assets" / "console"
@@ -99,6 +103,11 @@ class LeadUpdateInput(BaseModel):
     status: str | None = Field(default=None, max_length=32)
     assigned_to: str | None = Field(default=None, max_length=120)
     tag: str | None = Field(default=None, max_length=80)
+
+
+class OrderLookupCsvInput(BaseModel):
+    csv_text: str = Field(min_length=1, max_length=2 * 1024 * 1024)
+    mapping: dict[str, str] = Field(default_factory=dict)
 
 
 def quiet_hours_from_env() -> QuietHours | None:
@@ -355,6 +364,21 @@ def create_app(
     async def get_lead_forms():
         return lead_capture.get_config()
 
+    @app.get("/api/order-lookup", dependencies=web_access)
+    async def get_order_lookup():
+        data = JsonStore(Path(config.state_dir) / "order-lookup.json", {"orders": []}).read()
+        orders = data.get("orders", [])
+        return {"active": bool(orders), "count": len(orders)}
+
+    @app.post("/api/order-lookup/preview", dependencies=web_access)
+    async def preview_order_lookup(body: OrderLookupCsvInput):
+        return preview_order_csv(body.csv_text, body.mapping or None)
+
+    @app.post("/api/order-lookup/publish", dependencies=web_access)
+    async def publish_order_lookup(body: OrderLookupCsvInput):
+        result = publish_order_csv(body.csv_text, body.mapping or None, config.state_dir)
+        return {"count": result["count"], "published": True}
+
     @app.put("/api/lead-capture/forms", dependencies=web_access)
     async def put_lead_forms(request: Request):
         try:
@@ -469,37 +493,40 @@ def create_app(
             if lead_result is not None:
                 reply = lead_result["reply"]
             else:
-                faq = normalize_faq(faq_store(config.state_dir).read())
-                faq_reply, group_name = reply_for(faq, text)
-                group = next((item for item in faq["groups"] if item["name"] == group_name), None)
-                faq_form_id = group.get("lead_form_id") if group else None
-                form_id, keyword = lead_capture.find_trigger(text)
-                if faq_form_id or form_id:
-                    try:
-                        lead_result = lead_capture.start(
-                            sender, faq_form_id or form_id,
-                            source_menu=(f"关键词 FAQ：{group_name}" if faq_form_id else ""),
-                            source_keyword=text if faq_form_id else keyword or text,
-                            occurred_at=occurred_at, message_id=message_id,
-                        )
-                        reply = lead_result["reply"]
-                    except KeyError:
-                        reply = "此服务暂时无法提交需求，请稍后再试。"
-                else:
-                    reply = appointment_conversation.respond(sender, text)
-                    if reply is None:
-                        reply, form_id, source_menu = service_menu.respond_with_action(sender, text)
-                    if form_id:
+                reply = order_lookup_reply_for(text, config.state_dir)
+                if reply is None:
+                    faq = normalize_faq(faq_store(config.state_dir).read())
+                    faq_reply, group_name = reply_for(faq, text)
+                    group = next((item for item in faq["groups"] if item["name"] == group_name), None)
+                    faq_form_id = group.get("lead_form_id") if group else None
+                    form_id, keyword = lead_capture.find_trigger(text)
+                    if faq_form_id or form_id:
                         try:
                             lead_result = lead_capture.start(
-                                sender, form_id, source_menu=source_menu or "服务菜单",
+                                sender, faq_form_id or form_id,
+                                source_menu=(f"关键词 FAQ：{group_name}" if faq_form_id else ""),
+                                source_keyword=text if faq_form_id else keyword or text,
                                 occurred_at=occurred_at, message_id=message_id,
                             )
                             reply = lead_result["reply"]
                         except KeyError:
                             reply = "此服务暂时无法提交需求，请稍后再试。"
-                    if reply is None:
-                        reply = faq_reply
+                    else:
+                        reply = appointment_conversation.respond(sender, text)
+                        if reply is None:
+                            reply, form_id, source_menu = service_menu.respond_with_action(sender, text)
+                        if form_id:
+                            try:
+                                lead_result = lead_capture.start(
+                                    sender, form_id, source_menu=source_menu or "服务菜单",
+                                    source_keyword=keyword or text,
+                                    occurred_at=occurred_at, message_id=message_id,
+                                )
+                                reply = lead_result["reply"]
+                            except KeyError:
+                                reply = "此服务暂时无法提交需求，请稍后再试。"
+                        if reply is None:
+                            reply = faq_reply
         if reply is None:
             message = InboundMessage(text, message_id) if message_id else InboundMessage(text)
             result = await registry.get("wechat").receive(message)

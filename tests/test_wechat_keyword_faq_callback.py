@@ -1,8 +1,10 @@
 from __future__ import annotations
 
 import xml.etree.ElementTree as ET
+from hashlib import sha1
 
 from fastapi.testclient import TestClient
+from generic_wechat_agent.order_lookup import publish_csv
 
 from G4W.channels.runtime import PersonalRuntime
 from G4W.core.config import Config
@@ -10,8 +12,9 @@ from G4W.web.app import create_app
 
 
 def wechat_xml(
-    content: str, message_type: str = "text", message_id: str = "1000000000000000001",
+    content: str, message_type: str = "text", message_id: str | None = None,
 ) -> bytes:
+    message_id = message_id or sha1(f"{message_type}:{content}".encode()).hexdigest()
     message = ET.Element("xml")
     for name, value in (
         ("ToUserName", "gh_demo_account"),
@@ -55,6 +58,15 @@ def test_xml_callback_faq_help_reload_fallback_and_existing_routes(tmp_path):
         )) == "每天 9:00-18:00"
         assert "营业时间" in content(client.post(
             "/wechat/callback", content=wechat_xml("帮助"), headers=xml_headers,
+        ))
+        assert "营业时间" in content(client.post(
+            "/wechat/callback", content=wechat_xml("/help", message_id="help-command"), headers=xml_headers,
+        ))
+        assert content(client.post(
+            "/wechat/callback", content=wechat_xml("预约", message_id="appointment-help"), headers=xml_headers,
+        )) == "目前还没有可预约的服务，请稍后再试。"
+        assert "已退出预约" in content(client.post(
+            "/wechat/callback", content=wechat_xml("0", message_id="appointment-exit"), headers=xml_headers,
         ))
         assert content(client.post(
             "/wechat/callback", content=wechat_xml("周边有没有停车场"), headers=xml_headers,
@@ -157,3 +169,29 @@ def test_xml_callback_completes_lead_and_owner_can_filter_update_and_export(tmp_
         assert "王女士" in exported.text
         assert "需要无障碍停车位" in exported.text
         assert "我同意为处理本次咨询" in exported.text
+
+
+def test_xml_callback_order_lookup_requires_both_identifiers(tmp_path):
+    config = Config(state_dir=tmp_path / "state")
+    runtime = PersonalRuntime(config.state_dir, responder=lambda text, _facts: f"AI handled: {text}")
+    publish_csv(
+        "订单号,手机尾号,订单状态,物流公司,运单号,物流信息,下一步,客服指引\n"
+        "A1001,4821,已发货,顺丰,SF123,包裹已到杭州分拨中心,预计明日送达,回复客服联系商家。\n",
+        state_dir=config.state_dir,
+    )
+    app = create_app(config=config, runtime=runtime)
+
+    with TestClient(app) as client:
+        headers = {"Content-Type": "text/xml; charset=utf-8"}
+
+        def callback(text: str, message_id: str) -> str:
+            return content(client.post(
+                "/wechat/callback", content=wechat_xml(text, message_id=message_id), headers=headers,
+            ))
+
+        assert "订单号 手机尾号" in callback("查单", "lookup-help")
+        successful = callback("查单 A1001 4821", "lookup-success")
+        assert "订单状态：已发货" in successful
+        assert "物流：顺丰，运单号 SF123，包裹已到杭州分拨中心" in successful
+        assert "下一步：预计明日送达" in successful
+        assert "未找到匹配订单" in callback("查单 A1001 9999", "lookup-mismatch")

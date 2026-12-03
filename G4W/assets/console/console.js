@@ -18,6 +18,20 @@
   let previewPath = [];
   let previewAnswer = null;
   let previewExited = false;
+  let orderCsv = "";
+  let orderMapping = {};
+  let orderPreviewSequence = 0;
+  const orderFields = [
+    {key: "order_number", label: "Order number", required: true},
+    {key: "phone_suffix", label: "Phone number suffix", required: true},
+    {key: "status", label: "Current status", required: true},
+    {key: "tracking_info", label: "Tracking information"},
+    {key: "carrier", label: "Carrier"},
+    {key: "tracking_number", label: "Tracking number"},
+    {key: "tracking_url", label: "Tracking URL"},
+    {key: "next_step", label: "Next step"},
+    {key: "support_instructions", label: "Support instructions"},
+  ];
   const tokenKey = "g4w-console-token";
   const authHeaders = () => {
     const token = sessionStorage.getItem(tokenKey);
@@ -640,6 +654,135 @@
     renderFaqGroups(config.groups || []);
     toast(successMessage);
   };
+  const renderOrderMapping = (headers) => {
+    const container = $("order-mapping");
+    container.replaceChildren();
+    for (const field of orderFields) {
+      const label = document.createElement("label");
+      label.className = "order-map-field";
+      label.append(document.createTextNode(field.label + (field.required ? " *" : "")));
+      const select = document.createElement("select");
+      select.setAttribute("aria-label", field.label + " CSV column");
+      const empty = document.createElement("option");
+      empty.value = "";
+      empty.textContent = field.required ? "Choose a column" : "Not used";
+      select.append(empty);
+      for (const header of headers) {
+        const option = document.createElement("option");
+        option.value = header;
+        option.textContent = header;
+        select.append(option);
+      }
+      select.value = orderMapping[field.key] || "";
+      select.addEventListener("change", () => {
+        if (select.value) orderMapping[field.key] = select.value;
+        else delete orderMapping[field.key];
+        previewOrderCsv().catch(showError);
+      });
+      label.append(select);
+      container.append(label);
+    }
+    container.hidden = false;
+  };
+  const renderOrderPreview = (data) => {
+    const errorBox = $("order-import-errors");
+    errorBox.replaceChildren();
+    if (data.errors?.length) {
+      errorBox.hidden = false;
+      for (const error of data.errors) {
+        const line = document.createElement("div");
+        line.textContent = error;
+        errorBox.append(line);
+      }
+    } else {
+      errorBox.hidden = true;
+    }
+    $("order-preview-wrap").hidden = false;
+    $("order-preview-count").textContent = (data.count || 0) + " order(s)";
+    const table = document.createElement("table");
+    table.className = "order-preview-table";
+    const head = document.createElement("tr");
+    for (const field of orderFields) {
+      if (field.key in orderMapping) {
+        const th = document.createElement("th");
+        th.textContent = field.label;
+        head.append(th);
+      }
+    }
+    const thead = document.createElement("thead");
+    thead.append(head);
+    const tbody = document.createElement("tbody");
+    for (const row of data.preview || []) {
+      const tr = document.createElement("tr");
+      for (const field of orderFields) {
+        if (field.key in orderMapping) {
+          const td = document.createElement("td");
+          td.textContent = row[field.key] || "";
+          tr.append(td);
+        }
+      }
+      tbody.append(tr);
+    }
+    table.append(thead, tbody);
+    $("order-preview").replaceChildren(table);
+    $("order-publish").disabled = Boolean(data.errors?.length) || !data.count;
+  };
+  const previewOrderCsv = async () => {
+    const sequence = ++orderPreviewSequence;
+    $("order-publish").disabled = true;
+    const data = await api("/api/order-lookup/preview", {
+      method: "POST",
+      body: JSON.stringify({csv_text: orderCsv, mapping: orderMapping}),
+    });
+    if (sequence !== orderPreviewSequence) return;
+    orderMapping = data.mapping || orderMapping;
+    renderOrderMapping(data.headers || []);
+    renderOrderPreview(data);
+  };
+  const loadOrderLookupStatus = async () => {
+    const data = await api("/api/order-lookup");
+    const status = $("order-lookup-status");
+    status.textContent = data.active ? data.count + " orders published" : "No dataset published";
+    status.classList.toggle("menu-published", Boolean(data.active));
+  };
+  $("order-csv-file").addEventListener("change", async (event) => {
+    const file = event.currentTarget.files[0];
+    if (!file) return;
+    orderCsv = "";
+    orderMapping = {};
+    $("order-publish").disabled = true;
+    $("order-mapping").hidden = true;
+    $("order-preview-wrap").hidden = true;
+    $("order-import-errors").hidden = true;
+    $("order-file-name").textContent = file.name;
+    if (file.size > 2 * 1024 * 1024) {
+      showError(new Error("CSV files must be 2 MiB or smaller."));
+      event.currentTarget.value = "";
+      return;
+    }
+    try {
+      orderCsv = await file.text();
+      await previewOrderCsv();
+    } catch (error) {
+      showError(error);
+    }
+  });
+  $("order-publish").addEventListener("click", async () => {
+    const button = $("order-publish");
+    button.disabled = true;
+    try {
+      const result = await api("/api/order-lookup/publish", {
+        method: "POST",
+        body: JSON.stringify({csv_text: orderCsv, mapping: orderMapping}),
+      });
+      await loadOrderLookupStatus();
+      toast("Published " + result.count + " orders; previous dataset replaced");
+    } catch (error) {
+      showError(error);
+    } finally {
+      button.disabled = false;
+    }
+  });
   $("faq-add").addEventListener("click", () => renderFaqGroups([...readFaqGroups(), {name: "", keywords: [], answer: ""}]));
   $("faq-save").addEventListener("click", async () => {
     try { await saveFaqGroups(readFaqGroups(), "FAQ saved"); } catch(error) { showError(error); }
@@ -1201,6 +1344,7 @@
       await loadAppointmentSettings();
       await loadAppointments();
       await loadLeads();
+      await loadOrderLookupStatus();
       $("auth-form").hidden = true;
       setConnection("Connected", true);
       void followEvents(stream.signal);

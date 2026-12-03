@@ -1,0 +1,4 @@
+order_number,phone_suffix,status,carrier,tracking_number,tracking_url,next_step,support_instructions
+A1001,4821,运输中,顺丰速运,SF123456789,https://example.invalid/track/SF123456789,包裹预计明日送达，请留意电话,如需协助请在微信联系店铺客服
+A1002,7304,待发货,,,,预计今日 18:00 前发出,如需修改地址请尽快联系店铺客服
+A1003,1956,已签收,中通快递,ZT987654321,,请检查门卫或收件点,如未收到请联系店铺客服
