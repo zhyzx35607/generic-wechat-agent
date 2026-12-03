@@ -58,6 +58,13 @@ python -m G4W cli
 控制台可查看事实演化、分块检索、提醒、DAG 任务和工具审核记录，并可审批主题擦除。
 Webhook 默认关闭，设置 `G4W_WEBHOOK_TOKEN` 后通过 `POST /webhook/messages` 接收带 Bearer 令牌的消息。
 官方账号关键词 FAQ 配置、回调接入与本地 XML 演示见 [关键词 FAQ 指南](docs/keyword-faq.md)。
+控制台中的 Guided help menu 编辑器可发布多级帮助菜单。公众号将回调地址配置为 `/wechat/callback`，并将 `G4W_WECHAT_CALLBACK_TOKEN` 设为同一校验令牌。关注者可通过菜单关键词进入，按数字浏览，并使用 `back`、`home` 和 `0` 返回或退出；退出后的消息继续走现有关键词 FAQ、知识库和模型回复路径。
+
+访客帮助菜单示例位于 `generic_wechat_agent/service_menu/sample_menu.json`。应用启动并在控制台发布菜单后，可运行签名回调 smoke：
+
+```bash
+python -m generic_wechat_agent.service_menu.smoke --base-url http://127.0.0.1:8000
+```
 
 Docker Compose 将控制台端口发布到本机并使用持久卷：
 

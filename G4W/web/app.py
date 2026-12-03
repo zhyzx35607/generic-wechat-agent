@@ -18,6 +18,8 @@ from fastapi.responses import FileResponse, JSONResponse, Response, StreamingRes
 from pydantic import BaseModel, Field
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
+from generic_wechat_agent.service_menu import ServiceMenuStore
+
 from ..channels.adapters import CLIChannel, WebChatChannel, WebhookChannel, WeixinChannelAdapter
 from ..channels.base import ChannelRegistry, InboundMessage
 from ..channels.runtime import BINDING, PersonalRuntime, configured_responder
@@ -110,6 +112,7 @@ def create_app(
     registry = ChannelRegistry()
     web = WebChatChannel(runtime)
     webhook = WebhookChannel(runtime, webhook_token)
+    service_menu = ServiceMenuStore(config.state_dir)
     registry.register(web)
     registry.register(webhook)
     registry.register(CLIChannel(runtime))
@@ -126,6 +129,7 @@ def create_app(
     app = FastAPI(title="G4W Local Console", docs_url=None, redoc_url=None, openapi_url=None, lifespan=lifespan)
     app.state.runtime = runtime
     app.state.channels = registry
+    app.state.service_menu = service_menu
     if not access_token:
         app.add_middleware(TrustedHostMiddleware, allowed_hosts=["localhost", "127.0.0.1", "testserver"])
 
@@ -190,6 +194,21 @@ def create_app(
     @app.get("/api/info")
     async def info():
         return {"token_required": bool(access_token), "mode": "model" if runtime.responder else "offline"}
+
+    @app.get("/api/service-menu", dependencies=web_access)
+    async def get_service_menu():
+        menu = service_menu.get_menu()
+        return {"menu": menu, "published": menu is not None}
+
+    @app.put("/api/service-menu", dependencies=web_access)
+    async def publish_service_menu(request: Request):
+        try:
+            menu = await request.json()
+        except (ValueError, json.JSONDecodeError) as exc:
+            raise HTTPException(400, detail="Menu body must be valid JSON.") from exc
+        if not isinstance(menu, dict):
+            raise HTTPException(400, detail="Menu body must be a JSON object.")
+        return {"menu": service_menu.publish(menu), "published": True}
 
     @app.get("/api/state", dependencies=web_access)
     async def state():
@@ -334,9 +353,10 @@ def create_app(
         if not sender or not text:
             raise HTTPException(400, detail="WeChat text messages require a sender and content.")
 
-        # Configured FAQ answers take precedence over the shared AI responder.
-        faq = normalize_faq(faq_store(config.state_dir).read())
-        reply, _group = reply_for(faq, text)
+        reply = service_menu.respond(sender, text)
+        if reply is None:
+            faq = normalize_faq(faq_store(config.state_dir).read())
+            reply, _group = reply_for(faq, text)
         if reply is None:
             message = InboundMessage(text, message_id) if message_id else InboundMessage(text)
             result = await registry.get("wechat").receive(message)

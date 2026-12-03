@@ -6,6 +6,10 @@
   let refreshSequence = 0;
   let displayedConversation = "";
   let latestErasure = null;
+  let serviceMenu = null;
+  let previewPath = [];
+  let previewAnswer = null;
+  let previewExited = false;
   const tokenKey = "g4w-console-token";
   const authHeaders = () => {
     const token = sessionStorage.getItem(tokenKey);
@@ -33,6 +37,281 @@
     toastTimer = setTimeout(() => dialog.close(), 2200);
   };
   const showError = (error) => toast(error.message || "Something went wrong");
+  const starterServiceMenu = () => ({
+    title: "访客帮助",
+    entry_keywords: ["访客帮助", "visitor help", "help menu"],
+    welcome: "欢迎咨询。请选择一个数字查看帮助。",
+    nodes: [
+      {number: "1", label: "营业时间", answer: "示例：工作日 9:00–18:00。请发布前改为实际营业时间，并补充节假日安排。"},
+      {number: "2", label: "预约办理", children: [
+        {number: "1", label: "预约方式", answer: "请填写实际预约渠道和办理流程。"},
+        {number: "2", label: "预约所需信息", answer: "请准备姓名、联系电话和希望办理的日期。"},
+      ]},
+      {number: "3", label: "联系工作人员", answer: "请填写服务号资料页公布的联系电话或其他联系渠道。"},
+    ],
+  });
+  const normalizeServiceMenu = (value) => {
+    if (!value || typeof value !== "object" || !Array.isArray(value.nodes)) {
+      throw new Error("Menu JSON must include a nodes array.");
+    }
+    const normalizeNodes = (nodes) => nodes.map((node) => {
+      if (!node || typeof node !== "object") throw new Error("Each menu choice must be an object.");
+      const normalized = {number: String(node.number ?? ""), label: String(node.label ?? "")};
+      if (Array.isArray(node.children)) normalized.children = normalizeNodes(node.children);
+      else normalized.answer = String(node.answer ?? "");
+      return normalized;
+    });
+    return {
+      title: String(value.title ?? ""),
+      entry_keywords: Array.isArray(value.entry_keywords) ? value.entry_keywords.map(String) : [],
+      welcome: String(value.welcome ?? ""),
+      nodes: normalizeNodes(value.nodes),
+    };
+  };
+  const setMenuStatus = (text, published = false) => {
+    const status = $("menu-publish-status");
+    status.textContent = text;
+    status.classList.toggle("menu-published", published);
+  };
+  const markMenuDraft = () => {
+    setMenuStatus("Unpublished edits", false);
+  };
+  const addMenuField = (labelText, value, onInput, options = {}) => {
+    const label = document.createElement("label");
+    label.className = "menu-node-field";
+    label.textContent = labelText;
+    const input = options.multiline ? document.createElement("textarea") : document.createElement("input");
+    input.value = value;
+    input.maxLength = options.maxLength || 1000;
+    input.setAttribute("aria-label", labelText);
+    if (options.multiline) input.rows = 2;
+    input.addEventListener("input", () => onInput(input.value));
+    label.append(input);
+    return label;
+  };
+  const nextMenuNumber = (nodes) => String(Math.max(0, ...nodes.map((node) => Number.parseInt(node.number, 10) || 0)) + 1);
+  const renderMenuTree = () => {
+    const tree = $("menu-tree");
+    tree.replaceChildren();
+    const renderNodes = (nodes, parent, depth) => {
+      nodes.forEach((node, index) => {
+        const card = document.createElement("div");
+        card.className = "menu-node" + (depth ? " nested" : "");
+        const row = document.createElement("div");
+        row.className = "menu-node-row";
+        const number = addMenuField("Number", node.number, (value) => { node.number = value; markMenuDraft(); renderMenuPreview(); }, {maxLength: 12});
+        number.classList.add("menu-number-field");
+        const label = addMenuField("Choice label", node.label, (value) => { node.label = value; markMenuDraft(); renderMenuPreview(); }, {maxLength: 120});
+        label.classList.add("menu-label-field");
+        const kind = document.createElement("span");
+        kind.className = "menu-node-kind";
+        kind.textContent = Array.isArray(node.children) ? "Branch" : "Answer";
+        const remove = document.createElement("button");
+        remove.type = "button";
+        remove.className = "menu-remove";
+        remove.textContent = "Remove";
+        remove.setAttribute("aria-label", "Remove " + (node.label || "menu choice"));
+        remove.addEventListener("click", () => {
+          nodes.splice(index, 1);
+          markMenuDraft();
+          previewPath = [];
+          previewAnswer = null;
+          renderServiceMenuEditor();
+        });
+        row.append(number, label, kind, remove);
+        card.append(row);
+        if (Array.isArray(node.children)) {
+          const children = document.createElement("div");
+          children.className = "menu-children";
+          const childActions = document.createElement("div");
+          childActions.className = "menu-actions menu-child-actions";
+          const addAnswer = document.createElement("button");
+          addAnswer.type = "button";
+          addAnswer.className = "secondary";
+          addAnswer.textContent = "Add answer";
+          addAnswer.addEventListener("click", () => {
+            node.children.push({number: nextMenuNumber(node.children), label: "New answer", answer: ""});
+            markMenuDraft();
+            renderServiceMenuEditor();
+          });
+          const addBranch = document.createElement("button");
+          addBranch.type = "button";
+          addBranch.className = "secondary";
+          addBranch.textContent = "Add branch";
+          addBranch.addEventListener("click", () => {
+            node.children.push({number: nextMenuNumber(node.children), label: "New branch", children: []});
+            markMenuDraft();
+            renderServiceMenuEditor();
+          });
+          childActions.append(addAnswer, addBranch);
+          children.append(childActions);
+          renderNodes(node.children, children, depth + 1);
+          card.append(children);
+        } else {
+          const answer = addMenuField("Answer", node.answer, (value) => { node.answer = value; markMenuDraft(); renderMenuPreview(); }, {multiline: true, maxLength: 2000});
+          answer.classList.add("menu-answer-field");
+          card.append(answer);
+        }
+        parent.append(card);
+      });
+    };
+    renderNodes(serviceMenu.nodes, tree, 0);
+    if (!serviceMenu.nodes.length) {
+      const empty = document.createElement("p");
+      empty.className = "menu-tree-empty";
+      empty.textContent = "Add an answer or branch to start the menu.";
+      tree.append(empty);
+    }
+  };
+  const renderMenuPreview = () => {
+    const preview = $("menu-preview");
+    preview.replaceChildren();
+    const heading = document.createElement("strong");
+    heading.textContent = serviceMenu.title || "Guided help";
+    preview.append(heading);
+    if (previewExited) {
+      const closed = document.createElement("p");
+      closed.textContent = "The follower has exited the menu.";
+      const restart = document.createElement("button");
+      restart.type = "button";
+      restart.className = "menu-preview-control";
+      restart.textContent = "Preview again";
+      restart.addEventListener("click", () => { previewExited = false; previewPath = []; previewAnswer = null; renderMenuPreview(); });
+      preview.append(closed, restart);
+      return;
+    }
+    if (!previewPath.length && !previewAnswer) {
+      const welcome = document.createElement("p");
+      welcome.textContent = serviceMenu.welcome || "Choose a number to continue.";
+      preview.append(welcome);
+    }
+    if (previewAnswer !== null) {
+      const answer = document.createElement("p");
+      answer.className = "menu-preview-answer";
+      answer.textContent = previewAnswer;
+      preview.append(answer);
+    }
+    let choices = serviceMenu.nodes;
+    for (const index of previewPath) choices = choices[index]?.children || [];
+    const choiceList = document.createElement("ol");
+    choiceList.className = "menu-preview-choices";
+    for (const [index, node] of choices.entries()) {
+      const item = document.createElement("li");
+      const select = document.createElement("button");
+      select.type = "button";
+      select.className = "menu-preview-choice";
+      select.textContent = node.number + ". " + node.label;
+      select.addEventListener("click", () => {
+        if (Array.isArray(node.children)) previewPath.push(index);
+        else previewAnswer = node.answer || "";
+        renderMenuPreview();
+      });
+      item.append(select);
+      choiceList.append(item);
+    }
+    if (!choices.length) {
+      const empty = document.createElement("li");
+      empty.className = "menu-tree-empty";
+      empty.textContent = "No choices in this branch yet.";
+      choiceList.append(empty);
+    }
+    preview.append(choiceList);
+    const controls = document.createElement("div");
+    controls.className = "menu-preview-controls";
+    const addControl = (label, action, disabled = false) => {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.className = "menu-preview-control";
+      button.textContent = label;
+      button.disabled = disabled;
+      button.addEventListener("click", action);
+      controls.append(button);
+    };
+    addControl("Back", () => {
+      previewAnswer = null;
+      previewPath.pop();
+      renderMenuPreview();
+    }, !previewPath.length);
+    addControl("Home", () => { previewPath = []; previewAnswer = null; renderMenuPreview(); });
+    addControl("Exit (0)", () => { previewExited = true; previewAnswer = null; renderMenuPreview(); });
+    preview.append(controls);
+    const hint = document.createElement("small");
+    hint.textContent = "Follower commands: back · home · 0 to exit";
+    preview.append(hint);
+  };
+  const renderServiceMenuEditor = () => {
+    $("menu-title").value = serviceMenu.title;
+    $("menu-keywords").value = serviceMenu.entry_keywords.join(", ");
+    $("menu-welcome").value = serviceMenu.welcome;
+    renderMenuTree();
+    renderMenuPreview();
+  };
+  const loadServiceMenu = async () => {
+    const data = await api("/api/service-menu");
+    serviceMenu = data.menu ? normalizeServiceMenu(data.menu) : starterServiceMenu();
+    setMenuStatus(data.published ? "Published" : "Draft", Boolean(data.published));
+    renderServiceMenuEditor();
+  };
+  const bindServiceMenuEditor = () => {
+    $("menu-title").addEventListener("input", (event) => { serviceMenu.title = event.currentTarget.value; markMenuDraft(); renderMenuPreview(); });
+    $("menu-keywords").addEventListener("input", (event) => {
+      serviceMenu.entry_keywords = event.currentTarget.value.split(/[\n,，]/).map((word) => word.trim()).filter(Boolean);
+      markMenuDraft();
+    });
+    $("menu-welcome").addEventListener("input", (event) => { serviceMenu.welcome = event.currentTarget.value; markMenuDraft(); renderMenuPreview(); });
+    $("menu-add-answer").addEventListener("click", () => {
+      serviceMenu.nodes.push({number: nextMenuNumber(serviceMenu.nodes), label: "New answer", answer: ""});
+      markMenuDraft();
+      renderServiceMenuEditor();
+    });
+    $("menu-add-branch").addEventListener("click", () => {
+      serviceMenu.nodes.push({number: nextMenuNumber(serviceMenu.nodes), label: "New branch", children: []});
+      markMenuDraft();
+      renderServiceMenuEditor();
+    });
+    $("menu-publish").addEventListener("click", async () => {
+      const button = $("menu-publish");
+      button.disabled = true;
+      try {
+        const published = await api("/api/service-menu", {method: "PUT", body: JSON.stringify(serviceMenu)});
+        if (published.menu) serviceMenu = normalizeServiceMenu(published.menu);
+        setMenuStatus("Published", true);
+        renderServiceMenuEditor();
+        toast("Guided menu published");
+      } catch (error) {
+        showError(error);
+      } finally {
+        button.disabled = false;
+      }
+    });
+    $("menu-export-button").addEventListener("click", () => {
+      const file = new Blob([JSON.stringify(serviceMenu, null, 2) + "\n"], {type: "application/json"});
+      const url = URL.createObjectURL(file);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = "service-menu.json";
+      link.click();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    });
+    $("menu-import-button").addEventListener("click", () => $("menu-import-file").click());
+    $("menu-import-file").addEventListener("change", async (event) => {
+      const file = event.currentTarget.files[0];
+      if (!file) return;
+      try {
+        serviceMenu = normalizeServiceMenu(JSON.parse(await file.text()));
+        previewPath = [];
+        previewAnswer = null;
+        previewExited = false;
+        markMenuDraft();
+        renderServiceMenuEditor();
+        toast("Menu imported. Publish it to make it live.");
+      } catch (error) {
+        showError(new Error("Could not import menu JSON: " + error.message));
+      } finally {
+        event.currentTarget.value = "";
+      }
+    });
+  };
   const render = (state, events = []) => {
     const conversation = events.filter((item) => item.kind === "chat" && item.data.channel === "web");
     const signature = conversation.map((item) => item.id).join(",");
@@ -313,6 +592,7 @@
       }
       await refresh();
       await loadFaqGroups();
+      await loadServiceMenu();
       $("auth-form").hidden = true;
       setConnection("Connected", true);
       void followEvents(stream.signal);
@@ -331,6 +611,7 @@
     element.reset();
     await connect();
   });
+  bindServiceMenuEditor();
   // Workflows can make progress between chat and reminder events.
   setInterval(() => {
     if ($("connection").textContent === "Connected" && !document.hidden) {

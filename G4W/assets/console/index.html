@@ -35,5 +35,27 @@
     <section class="panel compact"><div class="panel-heading"><div><span class="eyebrow">TIMELINE</span><h2>Evolution &amp; activity</h2></div><span class="count" id="event-count">0</span></div><div id="timeline" class="timeline empty">The event stream will appear here.</div><details><summary>Security audit</summary><div id="audit" class="audit"></div></details></section>
     <section class="panel compact"><div class="panel-heading"><div><span class="eyebrow">REMINDERS</span><h2>Upcoming</h2></div></div><form id="reminder-form" class="stack-form"><input name="content" maxlength="1000" aria-label="Reminder text" placeholder="What should I remind you?" required><input name="due_at" type="datetime-local" aria-label="Reminder time" required><button type="submit" class="secondary">Schedule reminder</button></form><div id="reminders" class="results empty"></div></section>
   </aside>
+  <section id="service-menu-panel" class="panel service-menu-panel">
+    <div class="panel-heading"><div><span class="eyebrow">FOLLOWER SUPPORT</span><h2>Guided help menu</h2></div><span id="menu-publish-status" class="mode">Loading…</span></div>
+    <div class="service-menu-content">
+      <div class="service-menu-editor">
+        <label class="menu-field">Menu title<input id="menu-title" maxlength="120" placeholder="Visitor help"></label>
+        <label class="menu-field">Entry keywords<input id="menu-keywords" maxlength="500" placeholder="help, visitor help, 帮助"></label>
+        <label class="menu-field">Welcome message<textarea id="menu-welcome" maxlength="2000" rows="2" placeholder="Choose a number to see an answer."></textarea></label>
+        <div class="menu-section-heading"><strong>Menu choices</strong><div class="menu-actions"><button id="menu-add-answer" type="button" class="secondary">Add answer</button><button id="menu-add-branch" type="button" class="secondary">Add branch</button></div></div>
+        <div id="menu-tree" class="menu-tree" aria-label="Menu choices"></div>
+        <div class="menu-actions menu-file-actions">
+          <button id="menu-import-button" type="button" class="secondary">Import JSON</button>
+          <button id="menu-export-button" type="button" class="secondary">Export JSON</button>
+          <input id="menu-import-file" type="file" accept="application/json,.json" hidden>
+          <button id="menu-publish" type="button" class="primary">Publish menu</button>
+        </div>
+      </div>
+      <section class="menu-preview-wrap" aria-label="Menu preview">
+        <div class="menu-section-heading"><strong>Follower preview</strong><span class="menu-preview-hint">Try the numbered choices and navigation controls</span></div>
+        <div id="menu-preview" class="menu-preview" aria-live="polite"></div>
+      </section>
+    </div>
+  </section>
 </main><footer>G4W · Your memory. Your device. <span>Long-term facts supersede older values; workflows record each step.</span></footer><dialog id="toast" aria-live="polite"></dialog>
 </body></html>
