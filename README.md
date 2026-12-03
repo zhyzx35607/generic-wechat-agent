@@ -60,6 +60,8 @@ Webhook 默认关闭，设置 `G4W_WEBHOOK_TOKEN` 后通过 `POST /webhook/messa
 官方账号关键词 FAQ 配置、回调接入与本地 XML 演示见 [关键词 FAQ 指南](docs/keyword-faq.md)。
 控制台中的 Guided help menu 编辑器可发布多级帮助菜单。公众号将回调地址配置为 `/wechat/callback`，并将 `G4W_WECHAT_CALLBACK_TOKEN` 设为同一校验令牌。关注者可通过菜单关键词进入，按数字浏览，并使用 `back`、`home` 和 `0` 返回或退出；退出后的消息继续走现有关键词 FAQ、知识库和模型回复路径。
 
+控制台的 Appointments 区域可维护服务、每周开放时段、停约日期、每个时段的容量和确认消息模板。关注者发送「预约」后按编号选择服务和时段，再发送姓名与联系电话完成预约。预约记录和取消状态会显示在控制台。运行真实 XML 回调演示可使用 `bash tools/demo_appointment_booking.sh`，演示会发布合成服务、走完预约对话，并通过预约列表 API 核对确认记录。
+
 访客帮助菜单示例位于 `generic_wechat_agent/service_menu/sample_menu.json`。应用启动并在控制台发布菜单后，可运行签名回调 smoke：
 
 ```bash

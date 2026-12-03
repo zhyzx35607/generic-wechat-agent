@@ -7,6 +7,12 @@
   let displayedConversation = "";
   let latestErasure = null;
   let serviceMenu = null;
+  let appointmentSettings = null;
+  const appointmentDays = [
+    {key: "mon", label: "Monday"}, {key: "tue", label: "Tuesday"}, {key: "wed", label: "Wednesday"},
+    {key: "thu", label: "Thursday"}, {key: "fri", label: "Friday"}, {key: "sat", label: "Saturday"},
+    {key: "sun", label: "Sunday"},
+  ];
   let previewPath = [];
   let previewAnswer = null;
   let previewExited = false;
@@ -539,6 +545,239 @@
   submitForm("ingest-form",async(form,element)=>{const result=await api("/api/documents",{method:"POST",body:JSON.stringify(Object.fromEntries(form))});element.reset();toast("Indexed "+(result.chunk_count || result.chunks || 1)+" chunk(s)");});
   submitForm("reminder-form",async(form,element)=>{const date=new Date(form.get("due_at"));await api("/api/reminders",{method:"POST",body:JSON.stringify({content:form.get("content"),due_at:date.toISOString()})});element.reset();await refresh();toast("Reminder scheduled");});
   submitForm("research-form",async(form,element)=>{const result=await api("/api/workflows",{method:"POST",body:JSON.stringify({query:form.get("query")})});element.reset();toast("Workflow "+result.run_id+" started");await refresh();});
+  const emptyAppointmentSettings = () => ({
+    services: [], weekly_availability: {}, blackout_dates: [], slot_capacity: 1,
+    confirmation_template: "Confirmed: {service} on {date} at {time}. Name: {name}, phone: {phone}.",
+  });
+  const markAppointmentDraft = () => { $("appointment-status").textContent = "Unsaved changes"; };
+  const normalizeAppointmentSettings = (value) => {
+    const settings = value?.settings || value || {};
+    return {
+      services: Array.isArray(settings.services) ? settings.services.map((service) => ({
+        id: String(service.id || ""), name: String(service.name || ""), description: String(service.description || ""),
+        duration_minutes: Number(service.duration_minutes) || 30, active: service.active !== false,
+      })) : [],
+      weekly_availability: settings.weekly_availability && typeof settings.weekly_availability === "object" ? settings.weekly_availability : {},
+      blackout_dates: Array.isArray(settings.blackout_dates) ? settings.blackout_dates.map(String) : [],
+      slot_capacity: Number(settings.slot_capacity) || 1,
+      confirmation_template: String(settings.confirmation_template || emptyAppointmentSettings().confirmation_template),
+    };
+  };
+  const appointmentField = (labelText, value, onInput, options = {}) => {
+    const label = document.createElement("label");
+    label.className = "appointment-field";
+    label.textContent = labelText;
+    const input = options.multiline ? document.createElement("textarea") : document.createElement("input");
+    input.value = value;
+    input.maxLength = options.maxLength || 300;
+    input.setAttribute("aria-label", labelText);
+    if (options.multiline) input.rows = 2;
+    if (options.type) input.type = options.type;
+    if (options.min !== undefined) input.min = String(options.min);
+    if (options.max !== undefined) input.max = String(options.max);
+    input.addEventListener("input", () => { onInput(input.value); markAppointmentDraft(); });
+    label.append(input);
+    return label;
+  };
+  const renderAppointmentServices = () => {
+    const container = $("appointment-services");
+    container.replaceChildren();
+    for (const service of appointmentSettings.services) {
+      const card = document.createElement("article");
+      card.className = "appointment-service-card";
+      const heading = document.createElement("div");
+      heading.className = "appointment-service-heading";
+      const activeLabel = document.createElement("label");
+      activeLabel.className = "appointment-active";
+      const active = document.createElement("input");
+      active.type = "checkbox";
+      active.checked = service.active;
+      active.addEventListener("change", () => { service.active = active.checked; markAppointmentDraft(); });
+      activeLabel.append(active, document.createTextNode("Available to book"));
+      const remove = document.createElement("button");
+      remove.type = "button";
+      remove.className = "menu-remove";
+      remove.textContent = "Remove service";
+      remove.addEventListener("click", () => {
+        appointmentSettings.services = appointmentSettings.services.filter((item) => item.id !== service.id);
+        markAppointmentDraft();
+        renderAppointmentServices();
+      });
+      heading.append(activeLabel, remove);
+      card.append(heading);
+      card.append(appointmentField("Service name", service.name, (value) => { service.name = value; }, {maxLength: 100}));
+      card.append(appointmentField("Description", service.description, (value) => { service.description = value; }, {maxLength: 300, multiline: true}));
+      card.append(appointmentField("Duration (minutes)", service.duration_minutes, (value) => {
+        service.duration_minutes = Number(value) || 0;
+      }, {type: "number", min: 5, max: 480}));
+      container.append(card);
+    }
+    container.classList.toggle("empty", appointmentSettings.services.length === 0);
+    if (!appointmentSettings.services.length) container.textContent = "Add a service so customers can start an appointment.";
+  };
+  const setWeeklyHours = (day, enabled, start, end) => {
+    appointmentSettings.weekly_availability[day] = enabled ? [{start, end}] : [];
+  };
+  const renderAppointmentWeekly = () => {
+    const container = $("appointment-weekly");
+    container.replaceChildren();
+    for (const day of appointmentDays) {
+      const intervals = appointmentSettings.weekly_availability[day.key] || [];
+      const hours = intervals[0] || {start: "09:00", end: "17:00"};
+      const row = document.createElement("div");
+      row.className = "appointment-day-row";
+      const label = document.createElement("label");
+      label.className = "appointment-day-name";
+      const enabled = document.createElement("input");
+      enabled.type = "checkbox";
+      enabled.checked = intervals.length > 0;
+      label.append(enabled, document.createTextNode(day.label));
+      const start = document.createElement("input");
+      start.type = "time";
+      start.value = hours.start || "09:00";
+      start.setAttribute("aria-label", day.label + " start time");
+      const end = document.createElement("input");
+      end.type = "time";
+      end.value = hours.end || "17:00";
+      end.setAttribute("aria-label", day.label + " end time");
+      const update = () => setWeeklyHours(day.key, enabled.checked, start.value || "09:00", end.value || "17:00");
+      enabled.addEventListener("change", update);
+      start.addEventListener("input", update);
+      end.addEventListener("input", update);
+      row.append(label, start, document.createTextNode("to"), end);
+      container.append(row);
+    }
+  };
+  const renderAppointmentBlackouts = () => {
+    const container = $("appointment-blackouts");
+    container.replaceChildren();
+    for (const date of appointmentSettings.blackout_dates) {
+      const chip = document.createElement("div");
+      chip.className = "appointment-blackout";
+      const text = document.createElement("span");
+      text.textContent = date;
+      const remove = document.createElement("button");
+      remove.type = "button";
+      remove.setAttribute("aria-label", "Remove blackout date " + date);
+      remove.textContent = "×";
+      remove.addEventListener("click", () => {
+        appointmentSettings.blackout_dates = appointmentSettings.blackout_dates.filter((item) => item !== date);
+        markAppointmentDraft();
+        renderAppointmentBlackouts();
+      });
+      chip.append(text, remove);
+      container.append(chip);
+    }
+  };
+  const renderAppointmentEditor = () => {
+    renderAppointmentServices();
+    renderAppointmentWeekly();
+    renderAppointmentBlackouts();
+    $("appointment-capacity").value = appointmentSettings.slot_capacity;
+    $("appointment-template").value = appointmentSettings.confirmation_template;
+  };
+  const loadAppointmentSettings = async () => {
+    const data = await api("/api/appointments/settings");
+    appointmentSettings = normalizeAppointmentSettings(data.settings || data);
+    renderAppointmentEditor();
+    $("appointment-status").textContent = "Settings loaded";
+  };
+  const dateTimeLabel = (booking) => {
+    const value = booking.start || booking.starts_at || booking.slot_start || booking.date_time || "";
+    if (!value) return [booking.date || "", booking.time || ""].filter(Boolean).join(" · ") || "Time not set";
+    const parsed = new Date(value);
+    if (Number.isNaN(parsed.getTime())) return String(value).replace("T", " ");
+    return new Intl.DateTimeFormat(undefined, {dateStyle: "medium", timeStyle: "short"}).format(parsed);
+  };
+  const renderAppointments = (appointments) => {
+    const container = $("appointment-list");
+    container.replaceChildren();
+    container.classList.toggle("empty", !appointments.length);
+    if (!appointments.length) {
+      container.textContent = "No appointments yet.";
+      return;
+    }
+    for (const booking of appointments) {
+      const item = document.createElement("article");
+      item.className = "appointment-booking";
+      const top = document.createElement("div");
+      top.className = "appointment-booking-top";
+      const service = document.createElement("strong");
+      service.textContent = booking.service_name || booking.service || booking.service_id || "Appointment";
+      const status = document.createElement("span");
+      const bookingStatus = String(booking.status || "confirmed").toLowerCase();
+      status.className = "appointment-booking-status" + (["cancelled", "canceled"].includes(bookingStatus) ? " cancelled" : "");
+      status.textContent = bookingStatus;
+      top.append(service, status);
+      const details = document.createElement("p");
+      details.textContent = dateTimeLabel(booking);
+      const contact = document.createElement("p");
+      contact.textContent = [booking.name, booking.phone].filter(Boolean).join(" · ") || booking.follower_id || "Contact not provided";
+      item.append(top, details, contact);
+      if (bookingStatus === "confirmed") {
+        const cancel = document.createElement("button");
+        cancel.type = "button";
+        cancel.className = "danger";
+        cancel.textContent = "Cancel booking";
+        cancel.addEventListener("click", async () => {
+          cancel.disabled = true;
+          try {
+            await api("/api/appointments/" + encodeURIComponent(booking.id) + "/cancel", {method: "POST"});
+            toast("Appointment cancelled");
+            await loadAppointments();
+          } catch (error) {
+            showError(error);
+          } finally {
+            cancel.disabled = false;
+          }
+        });
+        item.append(cancel);
+      }
+      container.append(item);
+    }
+  };
+  const loadAppointments = async () => {
+    const data = await api("/api/appointments");
+    renderAppointments(Array.isArray(data) ? data : data.appointments || []);
+  };
+  const bindAppointments = () => {
+    $("appointment-add-service").addEventListener("click", () => {
+      const id = globalThis.crypto?.randomUUID?.() || (Date.now().toString(36) + Math.random().toString(36).slice(2, 8));
+      appointmentSettings.services.push({id, name: "", description: "", duration_minutes: 30, active: true});
+      markAppointmentDraft();
+      renderAppointmentServices();
+    });
+    $("appointment-weekly").addEventListener("change", markAppointmentDraft);
+    $("appointment-weekly").addEventListener("input", markAppointmentDraft);
+    $("appointment-blackout-input").addEventListener("change", (event) => {
+      const date = event.currentTarget.value;
+      if (date && !appointmentSettings.blackout_dates.includes(date)) {
+        appointmentSettings.blackout_dates.push(date);
+        appointmentSettings.blackout_dates.sort();
+        markAppointmentDraft();
+        renderAppointmentBlackouts();
+      }
+      event.currentTarget.value = "";
+    });
+    $("appointment-capacity").addEventListener("input", (event) => { appointmentSettings.slot_capacity = Number(event.currentTarget.value) || 1; markAppointmentDraft(); });
+    $("appointment-template").addEventListener("input", (event) => { appointmentSettings.confirmation_template = event.currentTarget.value; markAppointmentDraft(); });
+    $("appointment-save").addEventListener("click", async (event) => {
+      const button = event.currentTarget;
+      button.disabled = true;
+      try {
+        const result = await api("/api/appointments/settings", {method: "PUT", body: JSON.stringify(appointmentSettings)});
+        appointmentSettings = normalizeAppointmentSettings(result.settings || result);
+        renderAppointmentEditor();
+        $("appointment-status").textContent = "Saved";
+        toast("Appointment settings saved");
+      } catch (error) {
+        showError(error);
+      } finally {
+        button.disabled = false;
+      }
+    });
+    $("appointment-refresh").addEventListener("click", () => loadAppointments().catch(showError));
+  };
   const setConnection = (label, online = false) => {
     $("connection").textContent = label;
     document.querySelector(".pulse").classList.toggle("online", online);
@@ -593,6 +832,8 @@
       await refresh();
       await loadFaqGroups();
       await loadServiceMenu();
+      await loadAppointmentSettings();
+      await loadAppointments();
       $("auth-form").hidden = true;
       setConnection("Connected", true);
       void followEvents(stream.signal);
@@ -612,10 +853,12 @@
     await connect();
   });
   bindServiceMenuEditor();
+  bindAppointments();
   // Workflows can make progress between chat and reminder events.
   setInterval(() => {
     if ($("connection").textContent === "Connected" && !document.hidden) {
       refresh().catch(showError);
+      loadAppointments().catch(showError);
     }
   }, 2000);
   void connect();

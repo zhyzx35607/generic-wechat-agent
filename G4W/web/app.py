@@ -18,6 +18,8 @@ from fastapi.responses import FileResponse, JSONResponse, Response, StreamingRes
 from pydantic import BaseModel, Field
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
+from generic_wechat_agent.appointment_booking.callback import AppointmentConversation
+from generic_wechat_agent.appointment_booking.store import AppointmentBookingStore
 from generic_wechat_agent.service_menu import ServiceMenuStore
 
 from ..channels.adapters import CLIChannel, WebChatChannel, WebhookChannel, WeixinChannelAdapter
@@ -117,6 +119,8 @@ def create_app(
     registry.register(webhook)
     registry.register(CLIChannel(runtime))
     registry.register(WeixinChannelAdapter(runtime))
+    appointments = AppointmentBookingStore(config.state_dir)
+    appointment_conversation = AppointmentConversation(appointments)
 
     @asynccontextmanager
     async def lifespan(_):
@@ -130,6 +134,7 @@ def create_app(
     app.state.runtime = runtime
     app.state.channels = registry
     app.state.service_menu = service_menu
+    app.state.appointments = appointments
     if not access_token:
         app.add_middleware(TrustedHostMiddleware, allowed_hosts=["localhost", "127.0.0.1", "testserver"])
 
@@ -209,6 +214,28 @@ def create_app(
         if not isinstance(menu, dict):
             raise HTTPException(400, detail="Menu body must be a JSON object.")
         return {"menu": service_menu.publish(menu), "published": True}
+
+    @app.get("/api/appointments/settings", dependencies=web_access)
+    async def get_appointment_settings():
+        return appointments.get_settings()
+
+    @app.put("/api/appointments/settings", dependencies=web_access)
+    async def put_appointment_settings(request: Request):
+        try:
+            settings = await request.json()
+        except (ValueError, json.JSONDecodeError) as exc:
+            raise HTTPException(400, detail="Appointment settings must be valid JSON.") from exc
+        if not isinstance(settings, dict):
+            raise HTTPException(400, detail="Appointment settings must be a JSON object.")
+        return appointments.update_settings(settings)
+
+    @app.get("/api/appointments", dependencies=web_access)
+    async def list_appointments(status: str | None = Query(default=None, max_length=20)):
+        return {"appointments": appointments.list_appointments(status)}
+
+    @app.post("/api/appointments/{appointment_id}/cancel", dependencies=web_access)
+    async def cancel_appointment(appointment_id: str):
+        return appointments.cancel_booking(appointment_id)
 
     @app.get("/api/state", dependencies=web_access)
     async def state():
@@ -353,7 +380,9 @@ def create_app(
         if not sender or not text:
             raise HTTPException(400, detail="WeChat text messages require a sender and content.")
 
-        reply = service_menu.respond(sender, text)
+        reply = appointment_conversation.respond(sender, text)
+        if reply is None:
+            reply = service_menu.respond(sender, text)
         if reply is None:
             faq = normalize_faq(faq_store(config.state_dir).read())
             reply, _group = reply_for(faq, text)

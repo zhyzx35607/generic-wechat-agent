@@ -20,6 +20,18 @@ The FAQ is saved as `keyword-faq.json` inside the configured G4W state directory
 
 Changes take effect on the next callback request. FAQ matches and the built-in help request are answered before the AI. Unmatched text continues through the existing AI reply path. The help request lists configured topics and their keywords.
 
+## Accept appointments
+
+In the console's Appointments section, publish services with a duration, set weekly opening hours, add blackout dates, and choose the number of bookings allowed per slot. The confirmation template supports `{service}`, `{date}`, `{time}`, `{name}`, and `{phone}`. A follower can send `预约` to the Official Account, choose a service and an available time by number, then reply with a name and phone number. Confirmed bookings and their cancellation status appear in the owner console.
+
+To run the complete local callback walkthrough, use:
+
+```bash
+bash tools/demo_appointment_booking.sh
+```
+
+It starts the actual application with isolated state, publishes one synthetic service, sends signed WeChat XML requests, and verifies the confirmed appointment through the owner appointment list API.
+
 ## Connect the official account
 
 G4W's existing `python -m G4W login` command connects the QR-based WeChat client. That login flow is separate from an Official Account webhook. For an Official Account, configure the account's callback URL as `https://<your-host>/wechat/callback` in the WeChat Official Account platform. Run the G4W web server behind your existing HTTPS endpoint and set `G4W_WECHAT_CALLBACK_TOKEN` to the same token entered in the platform's callback configuration. Keep `G4W_WEB_TOKEN` set when the console is reachable beyond loopback so the owner editor remains authenticated.

@@ -57,5 +57,28 @@
       </section>
     </div>
   </section>
+  <section id="appointment-panel" class="panel appointment-panel">
+    <div class="panel-heading"><div><span class="eyebrow">OFFICIAL ACCOUNT BOOKINGS</span><h2>Appointments</h2></div><span id="appointment-status" class="mode">Loading…</span></div>
+    <div class="appointment-content">
+      <section class="appointment-settings" aria-label="Appointment settings">
+        <div class="appointment-section-heading"><h3>Services</h3><button id="appointment-add-service" type="button" class="secondary">Add service</button></div>
+        <div id="appointment-services" class="appointment-services"></div>
+        <div class="appointment-section-heading"><h3>Weekly availability</h3></div>
+        <div id="appointment-weekly" class="appointment-weekly"></div>
+        <div class="appointment-limits">
+          <label class="menu-field">Capacity per slot<input id="appointment-capacity" type="number" min="1" max="100" value="1"></label>
+          <label class="menu-field">Blackout dates<input id="appointment-blackout-input" type="date"><span>Dates when booking is unavailable</span></label>
+        </div>
+        <div id="appointment-blackouts" class="appointment-blackouts" aria-label="Blackout dates"></div>
+        <label class="menu-field appointment-template">Confirmation message<textarea id="appointment-template" maxlength="1000" rows="3" placeholder="Confirmed: {service} on {date} at {time}. Name: {name}, phone: {phone}."></textarea></label>
+        <p class="appointment-hint">Available fields: <code>{service}</code>, <code>{date}</code>, <code>{time}</code>, <code>{name}</code>, <code>{phone}</code>.</p>
+        <div class="appointment-save-row"><button id="appointment-save" type="button" class="primary">Save appointment settings</button></div>
+      </section>
+      <section class="appointment-list-section" aria-label="Booked appointments">
+        <div class="appointment-section-heading"><h3>Bookings</h3><button id="appointment-refresh" type="button" class="secondary">Refresh</button></div>
+        <div id="appointment-list" class="appointment-list empty" aria-live="polite">No appointments yet.</div>
+      </section>
+    </div>
+  </section>
 </main><footer>G4W · Your memory. Your device. <span>Long-term facts supersede older values; workflows record each step.</span></footer><dialog id="toast" aria-live="polite"></dialog>
 </body></html>
