@@ -80,5 +80,30 @@
       </section>
     </div>
   </section>
+  <section id="lead-capture-panel" class="panel lead-capture-panel">
+    <div class="panel-heading"><div><span class="eyebrow">CUSTOMER REQUESTS</span><h2>Lead capture</h2></div><span id="lead-capture-status" class="mode">Loading…</span></div>
+    <div class="lead-capture-content">
+      <section class="lead-form-editor" aria-label="Lead form configuration">
+        <div class="lead-section-heading"><strong>Guided forms</strong><div class="lead-actions"><button id="lead-form-add" type="button" class="secondary">Add form</button><button id="lead-form-save" type="button" class="primary">Save forms</button></div></div>
+        <label class="lead-field">Selected form<select id="lead-form-select"></select></label>
+        <label class="lead-field">Form name<input id="lead-form-name" maxlength="80" placeholder="Appointment request"></label>
+        <label class="lead-field">Consent text<textarea id="lead-form-consent" maxlength="1000" rows="3" placeholder="请同意我们为处理本次请求收集并使用您提供的信息。"></textarea></label>
+        <div class="lead-section-heading"><strong>Collected fields</strong><button id="lead-field-add" type="button" class="secondary">Add field</button></div>
+        <div id="lead-form-fields" class="lead-form-fields"></div>
+        <div class="lead-section-heading"><strong>Keyword triggers</strong><button id="lead-trigger-add" type="button" class="secondary">Add keyword</button></div>
+        <div id="lead-keyword-triggers" class="lead-keyword-triggers"></div>
+      </section>
+      <section class="lead-inbox" aria-label="Lead inbox">
+        <div class="lead-section-heading"><strong>Request inbox</strong><div class="lead-actions"><button id="lead-export" type="button" class="secondary">Export CSV</button><button id="lead-reload" type="button" class="secondary">Refresh</button></div></div>
+        <form id="lead-filters" class="lead-filters">
+          <label>Status<select id="lead-filter-status"><option value="">All statuses</option><option value="in_progress">In progress</option><option value="new">New</option><option value="qualified">Qualified</option><option value="completed">Completed</option><option value="declined">Declined</option></select></label>
+          <label>Tag<input id="lead-filter-tag" maxlength="80" placeholder="Any tag"></label>
+          <label>Assignee<input id="lead-filter-assignee" maxlength="120" placeholder="Any owner"></label>
+          <button class="secondary" type="submit">Filter</button>
+        </form>
+        <div id="lead-list" class="lead-list empty">No requests yet.</div>
+      </section>
+    </div>
+  </section>
 </main><footer>G4W · Your memory. Your device. <span>Long-term facts supersede older values; workflows record each step.</span></footer><dialog id="toast" aria-live="polite"></dialog>
 </body></html>

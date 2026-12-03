@@ -9,7 +9,9 @@ from G4W.core.config import Config
 from G4W.web.app import create_app
 
 
-def wechat_xml(content: str, message_type: str = "text") -> bytes:
+def wechat_xml(
+    content: str, message_type: str = "text", message_id: str = "1000000000000000001",
+) -> bytes:
     message = ET.Element("xml")
     for name, value in (
         ("ToUserName", "gh_demo_account"),
@@ -17,7 +19,7 @@ def wechat_xml(content: str, message_type: str = "text") -> bytes:
         ("CreateTime", "1700000000"),
         ("MsgType", message_type),
         ("Content", content),
-        ("MsgId", "1000000000000000001"),
+        ("MsgId", message_id),
     ):
         ET.SubElement(message, name).text = value
     return ET.tostring(message, encoding="utf-8")
@@ -72,3 +74,86 @@ def test_xml_callback_faq_help_reload_fallback_and_existing_routes(tmp_path):
         existing_chat = client.post("/api/chat", json={"text": "普通网页消息", "message_id": "web-1"})
         assert existing_chat.status_code == 200
         assert existing_chat.json()["reply"] == "AI handled: 普通网页消息"
+
+
+def test_xml_callback_completes_lead_and_owner_can_filter_update_and_export(tmp_path):
+    config = Config(state_dir=tmp_path / "state")
+    app = create_app(config=config, runtime=PersonalRuntime(config.state_dir))
+    form_config = {
+        "forms": [{
+            "id": "consult",
+            "name": "咨询申请",
+            "consent_text": "我同意为处理本次咨询收集并使用这些信息。",
+            "fields": [
+                {"key": "name", "label": "怎么称呼您", "required": True},
+                {"key": "phone", "label": "联系电话", "required": True},
+                {"key": "request_type", "label": "需求类型", "required": True},
+                {"key": "preferred_time", "label": "方便联系时间", "required": False},
+                {"key": "requirements", "label": "其他要求", "required": False},
+            ],
+        }],
+        "keyword_triggers": [],
+    }
+
+    with TestClient(app) as client:
+        assert client.put("/api/lead-capture/forms", json=form_config).status_code == 200
+        assert client.put("/api/keyword-faq", json={
+            "groups": [{
+                "name": "预约咨询", "keywords": ["预约咨询"], "answer": "",
+                "lead_form_id": "consult",
+            }],
+        }).status_code == 200
+        headers = {"Content-Type": "text/xml; charset=utf-8"}
+
+        def send(text: str, message_id: str) -> str:
+            response = client.post(
+                "/wechat/callback", content=wechat_xml(text, message_id=message_id), headers=headers,
+            )
+            return content(response)
+
+        first_reply = send("我要预约咨询", "lead-1")
+        assert "我同意为处理本次咨询" in first_reply
+        assert send("我要预约咨询", "lead-1") == first_reply
+        assert len(client.get("/api/leads").json()["leads"]) == 1
+        assert "怎么称呼您" in send("同意", "lead-2")
+        assert "联系电话" in send("王女士", "lead-3")
+        assert "需求类型" in send("13800138000", "lead-4")
+        assert "方便联系时间" in send("到店咨询", "lead-5")
+        assert "其他要求" in send("周五下午", "lead-6")
+        confirmation = send("需要无障碍停车位", "lead-7")
+        assert "已收到您的需求" in confirmation
+        assert "需要无障碍停车位" in confirmation
+
+        saved = client.get("/api/leads?status=new").json()["leads"][0]
+        assert saved["data"] == {
+            "name": "王女士", "phone": "13800138000", "request_type": "到店咨询",
+            "preferred_time": "周五下午", "requirements": "需要无障碍停车位",
+        }
+        assert saved["consent_text"] == form_config["forms"][0]["consent_text"]
+        assert saved["consent_given"] is True
+        assert len(saved["conversation_timestamps"]) == 7
+        lead_id = saved["id"]
+
+        menu = {
+            "title": "访客帮助", "entry_keywords": ["访客帮助"], "welcome": "请选择服务。",
+            "nodes": [{"number": "1", "label": "提交需求", "lead_form_id": "consult"}],
+        }
+        assert client.put("/api/service-menu", json=menu).status_code == 200
+        assert "请选择服务" in send("访客帮助", "menu-1")
+        assert "咨询申请" in send("1", "menu-2")
+        incomplete = client.get("/api/leads?status=in_progress").json()["leads"]
+        assert len(incomplete) == 1
+        assert incomplete[0]["source_menu"] == "访客帮助 / 提交需求"
+
+        updated = client.patch("/api/leads/" + lead_id, json={
+            "status": "completed", "assigned_to": "客服甲", "tag": "预约",
+        })
+        assert updated.status_code == 200
+        filters = {"status": "completed", "tag": "预约", "assignee": "客服甲"}
+        filtered = client.get("/api/leads", params=filters)
+        assert [lead["id"] for lead in filtered.json()["leads"]] == [lead_id]
+        exported = client.get("/api/leads/export.csv", params={"status": "completed", "tag": "预约"})
+        assert exported.status_code == 200
+        assert "王女士" in exported.text
+        assert "需要无障碍停车位" in exported.text
+        assert "我同意为处理本次咨询" in exported.text

@@ -22,6 +22,13 @@ class AppointmentConversation:
         self._state = JsonStore(store.state_dir / "appointment-conversations.json", {})
         self._lock = threading.RLock()
 
+    def has_active_conversation(self, follower_id: str) -> bool:
+        follower = str(follower_id or "").strip()
+        if not follower:
+            return False
+        with self._lock:
+            return follower in self._state.read()
+
     def respond(self, follower_id: str, text: str) -> str | None:
         follower = str(follower_id or "").strip()
         message = str(text or "").strip()

@@ -63,9 +63,19 @@ def validate_menu(menu: dict) -> dict:
             if children is not None:
                 nodes.append({"number": number, "label": label, "children": validate_nodes(children, depth + 1)})
             else:
-                nodes.append({"number": number, "label": label, "answer": _text(
-                    raw_node.get("answer"), "answer", 2000, allow_newlines=True,
-                )})
+                lead_form_id = str(raw_node.get("lead_form_id") or "").strip()
+                answer = str(raw_node.get("answer") or "").strip()
+                if lead_form_id:
+                    if len(lead_form_id) > 80:
+                        raise ValueError("lead_form_id must be at most 80 characters.")
+                    node = {"number": number, "label": label, "lead_form_id": lead_form_id}
+                    if answer:
+                        node["answer"] = _text(answer, "answer", 2000, allow_newlines=True)
+                    nodes.append(node)
+                else:
+                    nodes.append({"number": number, "label": label, "answer": _text(
+                        answer, "answer", 2000, allow_newlines=True,
+                    )})
         return nodes
 
     return {
@@ -96,14 +106,19 @@ class ServiceMenuStore:
         return validated
 
     def respond(self, follower_id: str, text: str) -> str | None:
+        reply, _form_id, _source_menu = self.respond_with_action(follower_id, text)
+        return reply
+
+    def respond_with_action(self, follower_id: str, text: str) -> tuple[str | None, str | None, str | None]:
+        """Return a menu reply or a selected lead form action and its menu path."""
         follower = str(follower_id or "").strip()
         message = str(text or "").strip()
         if not follower or not message:
-            return None
+            return None, None, None
         with self._lock:
             menu = self.get_menu()
             if menu is None:
-                return None
+                return None, None, None
             state = self._navigation_store.read()
             navigation = state.get(follower)
             normalized = message.casefold()
@@ -111,37 +126,48 @@ class ServiceMenuStore:
                 navigation = {"path": []}
                 state[follower] = navigation
                 self._navigation_store.write(state)
-                return self._render(menu, [], welcome=True)
+                return self._render(menu, [], welcome=True), None, None
             if navigation is None:
-                return None
+                return None, None, None
 
             path = list(navigation.get("path") or [])
             if normalized in {"0", "exit", "退出"}:
                 state.pop(follower, None)
                 self._navigation_store.write(state)
                 keywords = "、".join(menu["entry_keywords"])
-                return f"已退出帮助菜单。需要帮助时，发送「{keywords}」重新打开。"
+                return f"已退出帮助菜单。需要帮助时，发送「{keywords}」重新打开。", None, None
             if normalized in {"home", "首页"}:
                 path = []
                 state[follower] = {"path": path}
                 self._navigation_store.write(state)
-                return self._render(menu, path, welcome=True)
+                return self._render(menu, path, welcome=True), None, None
             if normalized in {"back", "返回"}:
                 path = path[:-1]
                 state[follower] = {"path": path}
                 self._navigation_store.write(state)
-                return self._render(menu, path)
+                return self._render(menu, path), None, None
 
             nodes = self._nodes_at(menu, path)
             selected = next((node for node in nodes if node["number"] == message), None)
             if selected is None:
-                return self._render(menu, path)
+                return self._render(menu, path), None, None
             if "children" in selected:
                 path.append(selected["number"])
                 state[follower] = {"path": path}
                 self._navigation_store.write(state)
-                return self._render(menu, path)
-            return self._render_answer(selected["answer"], menu, path)
+                return self._render(menu, path), None, None
+            if selected.get("lead_form_id"):
+                source_parts = [menu["title"]]
+                choices = menu["nodes"]
+                for number in path:
+                    parent = next(node for node in choices if node["number"] == number)
+                    source_parts.append(parent["label"])
+                    choices = parent["children"]
+                source_parts.append(selected["label"])
+                state.pop(follower, None)
+                self._navigation_store.write(state)
+                return None, selected["lead_form_id"], " / ".join(source_parts)
+            return self._render_answer(selected["answer"], menu, path), None, None
 
     @staticmethod
     def _nodes_at(menu: dict, path: list[str]) -> list[dict]:

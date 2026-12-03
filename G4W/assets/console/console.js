@@ -13,6 +13,8 @@
     {key: "thu", label: "Thursday"}, {key: "fri", label: "Friday"}, {key: "sat", label: "Saturday"},
     {key: "sun", label: "Sunday"},
   ];
+  let leadCapture = {forms: [], keyword_triggers: []};
+  let renderedLeadFormId = "";
   let previewPath = [];
   let previewAnswer = null;
   let previewExited = false;
@@ -64,7 +66,10 @@
       if (!node || typeof node !== "object") throw new Error("Each menu choice must be an object.");
       const normalized = {number: String(node.number ?? ""), label: String(node.label ?? "")};
       if (Array.isArray(node.children)) normalized.children = normalizeNodes(node.children);
-      else normalized.answer = String(node.answer ?? "");
+      else {
+        normalized.answer = String(node.answer ?? "");
+        if (node.lead_form_id) normalized.lead_form_id = String(node.lead_form_id);
+      }
       return normalized;
     });
     return {
@@ -94,6 +99,27 @@
     input.addEventListener("input", () => onInput(input.value));
     label.append(input);
     return label;
+  };
+  const fillLeadFormSelect = (select, value, emptyLabel = "No lead form") => {
+    select.replaceChildren();
+    const none = document.createElement("option");
+    none.value = "";
+    none.textContent = emptyLabel;
+    select.append(none);
+    for (const form of leadCapture.forms || []) {
+      const option = document.createElement("option");
+      option.value = String(form.id);
+      option.textContent = form.name || form.id;
+      select.append(option);
+    }
+    select.value = value || "";
+    if (value && select.value !== value) {
+      const missing = document.createElement("option");
+      missing.value = value;
+      missing.textContent = "Unavailable form (" + value + ")";
+      select.append(missing);
+      select.value = value;
+    }
   };
   const nextMenuNumber = (nodes) => String(Math.max(0, ...nodes.map((node) => Number.parseInt(node.number, 10) || 0)) + 1);
   const renderMenuTree = () => {
@@ -156,7 +182,20 @@
         } else {
           const answer = addMenuField("Answer", node.answer, (value) => { node.answer = value; markMenuDraft(); renderMenuPreview(); }, {multiline: true, maxLength: 2000});
           answer.classList.add("menu-answer-field");
-          card.append(answer);
+          const action = document.createElement("label");
+          action.className = "menu-node-field menu-lead-form-field";
+          action.textContent = "Lead form action";
+          const form = document.createElement("select");
+          fillLeadFormSelect(form, node.lead_form_id);
+          form.setAttribute("aria-label", "Lead form action");
+          form.addEventListener("change", () => {
+            if (form.value) node.lead_form_id = form.value;
+            else delete node.lead_form_id;
+            markMenuDraft();
+            renderMenuPreview();
+          });
+          action.append(form);
+          card.append(answer, action);
         }
         parent.append(card);
       });
@@ -209,7 +248,9 @@
       select.textContent = node.number + ". " + node.label;
       select.addEventListener("click", () => {
         if (Array.isArray(node.children)) previewPath.push(index);
-        else previewAnswer = node.answer || "";
+      else previewAnswer = node.lead_form_id
+        ? "Starts the “" + ((leadCapture.forms || []).find((form) => form.id === node.lead_form_id)?.name || node.lead_form_id) + "” request form."
+        : node.answer || "";
         renderMenuPreview();
       });
       item.append(select);
@@ -359,10 +400,181 @@
     cursor = Math.max(cursor, result.events.at(-1)?.id || 0);
   };
   const submitForm = (id, callback) => $(id).addEventListener("submit", async (event) => { event.preventDefault(); try { await callback(new FormData(event.currentTarget), event.currentTarget); } catch(error) { showError(error); } });
+  const selectedLeadForm = () => (leadCapture.forms || []).find((form) => String(form.id) === $("lead-form-select").value);
+  const readLeadFormFields = () => [...$("lead-form-fields").querySelectorAll(".lead-form-field")].map((row) => ({
+    key: row.querySelector(".lead-field-key").value.trim(),
+    label: row.querySelector(".lead-field-label").value.trim(),
+    required: row.querySelector(".lead-field-required").checked,
+  }));
+  const readLeadTriggers = () => [...$("lead-keyword-triggers").querySelectorAll(".lead-trigger-row")].map((row) => ({
+    keyword: row.querySelector(".lead-trigger-keyword").value.trim(),
+    form_id: row.querySelector(".lead-trigger-form").value,
+  }));
+  const renderLeadFormEditor = () => {
+    const selector = $("lead-form-select");
+    const selected = selector.value;
+    selector.replaceChildren();
+    if (!leadCapture.forms.length) {
+      const empty = document.createElement("option");
+      empty.value = "";
+      empty.textContent = "Add a form to begin";
+      selector.append(empty);
+    } else {
+      for (const form of leadCapture.forms) {
+        const option = document.createElement("option");
+        option.value = String(form.id);
+        option.textContent = form.name || form.id;
+        selector.append(option);
+      }
+      selector.value = leadCapture.forms.some((form) => String(form.id) === selected)
+        ? selected : String(leadCapture.forms[0].id);
+    }
+    const form = selectedLeadForm();
+    renderedLeadFormId = form ? String(form.id) : "";
+    $("lead-form-name").value = form?.name || "";
+    $("lead-form-consent").value = form?.consent_text || "";
+    $("lead-form-name").disabled = !form;
+    $("lead-form-consent").disabled = !form;
+    $("lead-field-add").disabled = !form;
+    $("lead-trigger-add").disabled = !leadCapture.forms.length;
+    const fields = $("lead-form-fields");
+    fields.replaceChildren();
+    for (const [index, value] of (form?.fields || []).entries()) {
+      const row = document.createElement("div");
+      row.className = "lead-form-field";
+      const addInput = (labelText, className, content, type = "text") => {
+        const label = document.createElement("label");
+        label.textContent = labelText;
+        const input = document.createElement("input");
+        input.type = type;
+        input.value = type === "checkbox" ? "" : content || "";
+        if (type === "checkbox") input.checked = Boolean(content);
+        input.className = className;
+        label.append(input);
+        row.append(label);
+      };
+      addInput("Field key", "lead-field-key", value.key || "field_" + (index + 1));
+      addInput("Prompt label", "lead-field-label", value.label || "");
+      addInput("Required", "lead-field-required", value.required, "checkbox");
+      const remove = document.createElement("button");
+      remove.type = "button";
+      remove.className = "lead-remove";
+      remove.textContent = "Remove";
+      remove.addEventListener("click", () => {
+        form.fields = readLeadFormFields();
+        form.fields.splice(index, 1);
+        renderLeadFormEditor();
+      });
+      row.append(remove);
+      fields.append(row);
+    }
+    const triggers = $("lead-keyword-triggers");
+    triggers.replaceChildren();
+    for (const [index, trigger] of (leadCapture.keyword_triggers || []).entries()) {
+      const row = document.createElement("div");
+      row.className = "lead-trigger-row";
+      const keywordLabel = document.createElement("label");
+      keywordLabel.textContent = "Keyword";
+      const keyword = document.createElement("input");
+      keyword.className = "lead-trigger-keyword";
+      keyword.maxLength = 80;
+      keyword.value = trigger.keyword || "";
+      keywordLabel.append(keyword);
+      const formLabel = document.createElement("label");
+      formLabel.textContent = "Form";
+      const formSelect = document.createElement("select");
+      formSelect.className = "lead-trigger-form";
+      fillLeadFormSelect(formSelect, trigger.form_id, "Choose form");
+      formLabel.append(formSelect);
+      const remove = document.createElement("button");
+      remove.type = "button";
+      remove.className = "lead-remove";
+      remove.textContent = "Remove";
+      remove.addEventListener("click", () => {
+        leadCapture.keyword_triggers = readLeadTriggers();
+        leadCapture.keyword_triggers.splice(index, 1);
+        renderLeadFormEditor();
+      });
+      row.append(keywordLabel, formLabel, remove);
+      triggers.append(row);
+    }
+  };
+  const loadLeadForms = async () => {
+    const data = await api("/api/lead-capture/forms");
+    leadCapture = {forms: data.forms || [], keyword_triggers: data.keyword_triggers || []};
+    renderLeadFormEditor();
+    $("lead-capture-status").textContent = "Ready";
+  };
+  const saveLeadForms = async () => {
+    const form = selectedLeadForm();
+    if (form) {
+      form.name = $("lead-form-name").value.trim();
+      form.consent_text = $("lead-form-consent").value.trim();
+      form.fields = readLeadFormFields();
+    }
+    leadCapture.keyword_triggers = readLeadTriggers();
+    if (!leadCapture.forms.length) throw new Error("Add at least one lead form before saving.");
+    for (const item of leadCapture.forms) {
+      if (!item.id || !item.name || !item.consent_text || !item.fields.length || item.fields.some((field) => !field.key || !field.label)) {
+        throw new Error("Each form needs a name, consent text, and at least one labeled field with a key.");
+      }
+    }
+    if (leadCapture.keyword_triggers.some((trigger) => !trigger.keyword || !trigger.form_id)) {
+      throw new Error("Each keyword trigger needs a keyword and form.");
+    }
+    const saved = await api("/api/lead-capture/forms", {
+      method: "PUT", body: JSON.stringify(leadCapture),
+    });
+    leadCapture = {forms: saved.forms || [], keyword_triggers: saved.keyword_triggers || []};
+    renderLeadFormEditor();
+    renderFaqGroups(readFaqGroups());
+    if (serviceMenu) renderServiceMenuEditor();
+    $("lead-capture-status").textContent = "Saved";
+    toast("Lead forms saved");
+  };
+  $("lead-form-select").addEventListener("change", () => {
+    const previousForm = leadCapture.forms.find((form) => String(form.id) === renderedLeadFormId);
+    if (previousForm) {
+      previousForm.name = $("lead-form-name").value.trim();
+      previousForm.consent_text = $("lead-form-consent").value.trim();
+      previousForm.fields = readLeadFormFields();
+    }
+    leadCapture.keyword_triggers = readLeadTriggers();
+    renderLeadFormEditor();
+  });
+  $("lead-form-add").addEventListener("click", () => {
+    leadCapture.forms.push({
+      id: "form-" + Date.now(), name: "New request form", consent_text: "请同意我们为处理本次请求收集并使用您提供的信息。",
+      fields: [
+        {key: "name", label: "姓名", required: true},
+        {key: "phone", label: "联系电话", required: true},
+        {key: "request_type", label: "需求类型", required: true},
+        {key: "preferred_time", label: "方便联系时间", required: false},
+        {key: "requirements", label: "其他要求", required: false},
+      ],
+    });
+    renderLeadFormEditor();
+    $("lead-form-select").value = String(leadCapture.forms.at(-1).id);
+    renderLeadFormEditor();
+  });
+  $("lead-field-add").addEventListener("click", () => {
+    const form = selectedLeadForm();
+    if (!form) return;
+    form.fields = readLeadFormFields();
+    form.fields.push({key: "field_" + (form.fields.length + 1), label: "New field", required: false});
+    renderLeadFormEditor();
+  });
+  $("lead-trigger-add").addEventListener("click", () => {
+    leadCapture.keyword_triggers = readLeadTriggers();
+    leadCapture.keyword_triggers.push({keyword: "", form_id: String(selectedLeadForm()?.id || leadCapture.forms[0]?.id || "")});
+    renderLeadFormEditor();
+  });
+  $("lead-form-save").addEventListener("click", () => saveLeadForms().catch(showError));
   const readFaqGroups = () => [...$("faq-groups").querySelectorAll(".faq-group")].map((row) => ({
     name: row.querySelector(".faq-name").value.trim(),
     keywords: row.querySelector(".faq-keywords").value.split(",").map((item) => item.trim()).filter(Boolean),
     answer: row.querySelector(".faq-answer").value.trim(),
+    lead_form_id: row.querySelector(".faq-lead-form").value || undefined,
   }));
   const renderFaqGroups = (groups) => {
     const container = $("faq-groups");
@@ -405,6 +617,14 @@
       addField("Topic name", "faq-name", group.name, "营业时间");
       addField("Keywords, separated by commas", "faq-keywords", (group.keywords || []).join(", "), "营业时间, 几点营业");
       addField("Reply text", "faq-answer", group.answer, "Enter the answer customers should receive.", true);
+      const actionLabel = document.createElement("label");
+      actionLabel.className = "faq-lead-action";
+      actionLabel.append(document.createTextNode("Start a guided request form"));
+      const action = document.createElement("select");
+      action.className = "faq-lead-form";
+      fillLeadFormSelect(action, group.lead_form_id);
+      actionLabel.append(action);
+      row.append(actionLabel);
       container.append(row);
     }
   };
@@ -413,8 +633,8 @@
     renderFaqGroups(config.groups || []);
   };
   const saveFaqGroups = async (groups, successMessage) => {
-    if (groups.some((group) => !group.name || !group.keywords.length || !group.answer)) {
-      throw new Error("Fill in each topic name, at least one keyword, and its reply before saving.");
+    if (groups.some((group) => !group.name || !group.keywords.length || (!group.answer && !group.lead_form_id))) {
+      throw new Error("Fill in each topic name and keyword, then add a reply or choose a lead form.");
     }
     const config = await api("/api/keyword-faq", {method: "PUT", body: JSON.stringify({groups})});
     renderFaqGroups(config.groups || []);
@@ -449,17 +669,162 @@
   });
   submitForm("faq-preview-form", async (form) => {
     const text = String(form.get("text") || "");
-    const groups = readFaqGroups().filter((group) => group.name && group.keywords.length && group.answer);
+    const groups = readFaqGroups().filter((group) => group.name && group.keywords.length && (group.answer || group.lead_form_id));
     const result = await api("/api/keyword-faq/preview", {
       method: "POST",
       body: JSON.stringify({groups, text}),
     });
     const preview = $("faq-preview");
     preview.classList.remove("empty");
+    const matched = groups.find((group) => group.name === result.group);
+    const activeForm = (leadCapture.forms || []).find((item) => item.id === matched?.lead_form_id);
     preview.textContent = "Customer: " + text + "\nG4W: " + (
-      result.matched ? result.reply : "No FAQ match. The message continues to the AI reply."
+      activeForm ? "Starts the “" + activeForm.name + "” guided request form."
+        : result.matched ? result.reply : "No FAQ match. The message continues to the AI reply."
     );
   });
+  const leadStatuses = [
+    ["in_progress", "In progress"], ["new", "New"], ["qualified", "Qualified"],
+    ["completed", "Completed"], ["declined", "Declined"],
+  ];
+  const leadFilterQuery = () => {
+    const params = new URLSearchParams();
+    for (const [key, id] of [["status", "lead-filter-status"], ["tag", "lead-filter-tag"], ["assignee", "lead-filter-assignee"]]) {
+      const value = $(id).value.trim();
+      if (value) params.set(key, value);
+    }
+    return params;
+  };
+  const leadDate = (value) => {
+    if (!value) return "";
+    const date = typeof value === "number" ? new Date(value < 10_000_000_000 ? value * 1000 : value) : new Date(value);
+    return Number.isNaN(date.getTime()) ? String(value) : date.toLocaleString();
+  };
+  const renderLeadList = (leads) => {
+    const list = $("lead-list");
+    list.replaceChildren();
+    list.classList.toggle("empty", leads.length === 0);
+    if (!leads.length) {
+      list.textContent = "No requests match these filters.";
+      return;
+    }
+    const statusLabel = new Map(leadStatuses);
+    for (const lead of leads) {
+      const card = document.createElement("article");
+      card.className = "lead-card";
+      const data = lead.data && typeof lead.data === "object" ? lead.data : {};
+      const formConfig = (leadCapture.forms || []).find((item) => String(item.id) === String(lead.form_id));
+      const heading = document.createElement("div");
+      heading.className = "lead-card-heading";
+      const title = document.createElement("strong");
+      title.textContent = data.name || data.contact_name || data.phone || lead.id || "Request";
+      const status = document.createElement("span");
+      status.className = "lead-status";
+      status.textContent = statusLabel.get(lead.status) || lead.status || "Unknown";
+      heading.append(title, status);
+      const metadata = document.createElement("p");
+      metadata.className = "lead-metadata";
+      metadata.textContent = [formConfig?.name || lead.form_id || "Lead form", lead.source_menu ? "Source menu: " + lead.source_menu : "Direct request", leadDate(lead.created_at || lead.started_at)].filter(Boolean).join(" · ");
+      card.append(heading, metadata);
+      const fields = document.createElement("dl");
+      fields.className = "lead-data";
+      for (const [key, value] of Object.entries(data)) {
+        if (value === null || value === undefined || value === "") continue;
+        const field = (formConfig?.fields || []).find((item) => item.key === key);
+        const term = document.createElement("dt");
+        term.textContent = field?.label || key;
+        const detail = document.createElement("dd");
+        detail.textContent = String(value);
+        fields.append(term, detail);
+      }
+      if (fields.childElementCount) card.append(fields);
+      if (lead.consent_text) {
+        const consent = document.createElement("details");
+        const summary = document.createElement("summary");
+        summary.textContent = "Consent and conversation times";
+        const consentText = document.createElement("p");
+        consentText.className = "lead-consent";
+        consentText.textContent = lead.consent_text;
+        const time = document.createElement("small");
+        time.textContent = [lead.consent_at && "Consent " + leadDate(lead.consent_at), lead.updated_at && "Updated " + leadDate(lead.updated_at), lead.completed_at && "Completed " + leadDate(lead.completed_at)].filter(Boolean).join(" · ");
+        consent.append(summary, consentText, time);
+        card.append(consent);
+      }
+      const controls = document.createElement("div");
+      controls.className = "lead-card-controls";
+      const statusSelect = document.createElement("select");
+      statusSelect.setAttribute("aria-label", "Request status");
+      for (const [value, label] of leadStatuses) {
+        const option = document.createElement("option");
+        option.value = value;
+        option.textContent = label;
+        statusSelect.append(option);
+      }
+      if (!leadStatuses.some(([value]) => value === lead.status)) {
+        const option = document.createElement("option");
+        option.value = lead.status;
+        option.textContent = lead.status || "Unknown";
+        statusSelect.append(option);
+      }
+      statusSelect.value = lead.status || "new";
+      const tag = document.createElement("input");
+      tag.maxLength = 80;
+      tag.value = lead.tag || "";
+      tag.placeholder = "Tag";
+      tag.setAttribute("aria-label", "Request tag");
+      const assignee = document.createElement("input");
+      assignee.maxLength = 120;
+      assignee.value = lead.assigned_to || "";
+      assignee.placeholder = "Assign to";
+      assignee.setAttribute("aria-label", "Assigned owner");
+      const save = document.createElement("button");
+      save.type = "button";
+      save.className = "secondary";
+      save.textContent = "Update";
+      save.addEventListener("click", async () => {
+        save.disabled = true;
+        try {
+          await api("/api/leads/" + encodeURIComponent(lead.id), {
+            method: "PATCH", body: JSON.stringify({status: statusSelect.value, tag: tag.value.trim(), assigned_to: assignee.value.trim()}),
+          });
+          await loadLeads();
+          toast("Request updated");
+        } catch (error) {
+          showError(error);
+        } finally {
+          save.disabled = false;
+        }
+      });
+      controls.append(statusSelect, tag, assignee, save);
+      card.append(controls);
+      list.append(card);
+    }
+  };
+  const loadLeads = async () => {
+    const params = leadFilterQuery();
+    const result = await api("/api/leads" + (params.size ? "?" + params.toString() : ""));
+    renderLeadList(Array.isArray(result) ? result : result.leads || []);
+  };
+  const downloadLeads = async () => {
+    const params = leadFilterQuery();
+    const response = await fetch("/api/leads/export.csv" + (params.size ? "?" + params.toString() : ""), {headers: authHeaders()});
+    if (!response.ok) {
+      const error = await response.json().catch(() => ({}));
+      throw new Error(error.detail || "Could not export requests.");
+    }
+    const url = URL.createObjectURL(await response.blob());
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = "leads.csv";
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  };
+  $("lead-filters").addEventListener("submit", async (event) => {
+    event.preventDefault();
+    try { await loadLeads(); } catch (error) { showError(error); }
+  });
+  $("lead-reload").addEventListener("click", () => loadLeads().catch(showError));
+  $("lead-export").addEventListener("click", () => downloadLeads().catch(showError));
   submitForm("chat-form", async (form) => {
     const text = String(form.get("text") || "");
     if (!text.trim() || $("send").disabled) return;
@@ -830,10 +1195,12 @@
         return;
       }
       await refresh();
+      await loadLeadForms();
       await loadFaqGroups();
       await loadServiceMenu();
       await loadAppointmentSettings();
       await loadAppointments();
+      await loadLeads();
       $("auth-form").hidden = true;
       setConnection("Connected", true);
       void followEvents(stream.signal);

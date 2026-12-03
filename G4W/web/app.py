@@ -1,7 +1,9 @@
 from __future__ import annotations
 
 import asyncio
+import csv
 import hashlib
+import io
 import json
 import os
 import time
@@ -21,6 +23,7 @@ from starlette.middleware.trustedhost import TrustedHostMiddleware
 from generic_wechat_agent.appointment_booking.callback import AppointmentConversation
 from generic_wechat_agent.appointment_booking.store import AppointmentBookingStore
 from generic_wechat_agent.service_menu import ServiceMenuStore
+from generic_wechat_agent.lead_capture import LeadCaptureStore
 
 from ..channels.adapters import CLIChannel, WebChatChannel, WebhookChannel, WeixinChannelAdapter
 from ..channels.base import ChannelRegistry, InboundMessage
@@ -80,7 +83,8 @@ class ApprovalInput(BaseModel):
 class KeywordFaqGroup(BaseModel):
     name: str = Field(min_length=1, max_length=80)
     keywords: list[str] = Field(min_length=1, max_length=24)
-    answer: str = Field(min_length=1, max_length=4000)
+    answer: str = Field(default="", max_length=4000)
+    lead_form_id: str | None = Field(default=None, max_length=80)
 
 
 class KeywordFaqInput(BaseModel):
@@ -89,6 +93,12 @@ class KeywordFaqInput(BaseModel):
 
 class KeywordFaqPreviewInput(KeywordFaqInput):
     text: str = Field(min_length=1, max_length=4000)
+
+
+class LeadUpdateInput(BaseModel):
+    status: str | None = Field(default=None, max_length=32)
+    assigned_to: str | None = Field(default=None, max_length=120)
+    tag: str | None = Field(default=None, max_length=80)
 
 
 def quiet_hours_from_env() -> QuietHours | None:
@@ -121,6 +131,7 @@ def create_app(
     registry.register(WeixinChannelAdapter(runtime))
     appointments = AppointmentBookingStore(config.state_dir)
     appointment_conversation = AppointmentConversation(appointments)
+    lead_capture = LeadCaptureStore(config.state_dir)
 
     @asynccontextmanager
     async def lifespan(_):
@@ -135,6 +146,7 @@ def create_app(
     app.state.channels = registry
     app.state.service_menu = service_menu
     app.state.appointments = appointments
+    app.state.lead_capture = lead_capture
     if not access_token:
         app.add_middleware(TrustedHostMiddleware, allowed_hosts=["localhost", "127.0.0.1", "testserver"])
 
@@ -339,6 +351,69 @@ def create_app(
         reply, group = reply_for(faq, body.text)
         return {"reply": reply, "matched": reply is not None, "group": group}
 
+    @app.get("/api/lead-capture/forms", dependencies=web_access)
+    async def get_lead_forms():
+        return lead_capture.get_config()
+
+    @app.put("/api/lead-capture/forms", dependencies=web_access)
+    async def put_lead_forms(request: Request):
+        try:
+            config_body = await request.json()
+        except (ValueError, json.JSONDecodeError) as exc:
+            raise HTTPException(400, detail="Lead form body must be valid JSON.") from exc
+        return lead_capture.save_config(config_body)
+
+    @app.get("/api/leads", dependencies=web_access)
+    async def get_leads(
+        status: str | None = Query(default=None, max_length=32),
+        tag: str | None = Query(default=None, max_length=80),
+        assignee: str | None = Query(default=None, max_length=120),
+        q: str | None = Query(default=None, max_length=500),
+    ):
+        return {"leads": lead_capture.list_leads(
+            status=status, assigned_to=assignee, tag=tag, query=q,
+        )}
+
+    @app.patch("/api/leads/{lead_id}", dependencies=web_access)
+    async def update_lead(lead_id: str, body: LeadUpdateInput):
+        return lead_capture.update_lead(lead_id, body.model_dump(exclude_unset=True))
+
+    @app.get("/api/leads/export.csv", dependencies=web_access)
+    async def export_leads(
+        status: str | None = Query(default=None, max_length=32),
+        tag: str | None = Query(default=None, max_length=80),
+        assignee: str | None = Query(default=None, max_length=120),
+    ):
+        leads = lead_capture.list_leads(status=status, assigned_to=assignee, tag=tag)
+        configured_fields = {}
+        for form in lead_capture.get_config()["forms"]:
+            for field in form["fields"]:
+                configured_fields.setdefault(field["key"], field["label"])
+        for lead in leads:
+            for key in (lead.get("data") or {}):
+                configured_fields.setdefault(key, key)
+        output = io.StringIO(newline="")
+        writer = csv.writer(output)
+        writer.writerow([
+            "id", "status", "tag", "assigned_to", "form_name", "source_menu", "source_keyword",
+            "consent_text", "created_at", "updated_at", "completed_at",
+            *[f"{configured_fields[key]} ({key})" for key in configured_fields],
+        ])
+        for lead in leads:
+            data = lead.get("data") or {}
+            writer.writerow([
+                lead.get("id", ""), lead.get("status", ""), lead.get("tag", ""),
+                lead.get("assigned_to", ""), lead.get("form_name", ""), lead.get("source_menu", ""),
+                lead.get("source_keyword", ""), lead.get("consent_text", ""),
+                lead.get("created_at", ""), lead.get("updated_at", ""), lead.get("completed_at", ""),
+                *[data.get(key, "") for key in configured_fields],
+            ])
+        content = "\ufeff" + output.getvalue()
+        return Response(
+            content, media_type="text/csv; charset=utf-8",
+            headers={"Content-Disposition": "attachment; filename=leads.csv"},
+        )
+
     def callback_signature_is_valid(signature: str, timestamp: str, nonce: str) -> bool:
         token = config.wechat_callback_token
         if not token:
@@ -380,12 +455,51 @@ def create_app(
         if not sender or not text:
             raise HTTPException(400, detail="WeChat text messages require a sender and content.")
 
-        reply = appointment_conversation.respond(sender, text)
-        if reply is None:
-            reply = service_menu.respond(sender, text)
-        if reply is None:
-            faq = normalize_faq(faq_store(config.state_dir).read())
-            reply, _group = reply_for(faq, text)
+        try:
+            occurred_at = float(message_xml.findtext("CreateTime") or "")
+        except ValueError:
+            occurred_at = None
+
+        if appointment_conversation.has_active_conversation(sender):
+            reply = appointment_conversation.respond(sender, text)
+        else:
+            lead_result = lead_capture.respond(
+                sender, text, occurred_at=occurred_at, message_id=message_id,
+            )
+            if lead_result is not None:
+                reply = lead_result["reply"]
+            else:
+                faq = normalize_faq(faq_store(config.state_dir).read())
+                faq_reply, group_name = reply_for(faq, text)
+                group = next((item for item in faq["groups"] if item["name"] == group_name), None)
+                faq_form_id = group.get("lead_form_id") if group else None
+                form_id, keyword = lead_capture.find_trigger(text)
+                if faq_form_id or form_id:
+                    try:
+                        lead_result = lead_capture.start(
+                            sender, faq_form_id or form_id,
+                            source_menu=(f"关键词 FAQ：{group_name}" if faq_form_id else ""),
+                            source_keyword=text if faq_form_id else keyword or text,
+                            occurred_at=occurred_at, message_id=message_id,
+                        )
+                        reply = lead_result["reply"]
+                    except KeyError:
+                        reply = "此服务暂时无法提交需求，请稍后再试。"
+                else:
+                    reply = appointment_conversation.respond(sender, text)
+                    if reply is None:
+                        reply, form_id, source_menu = service_menu.respond_with_action(sender, text)
+                    if form_id:
+                        try:
+                            lead_result = lead_capture.start(
+                                sender, form_id, source_menu=source_menu or "服务菜单",
+                                occurred_at=occurred_at, message_id=message_id,
+                            )
+                            reply = lead_result["reply"]
+                        except KeyError:
+                            reply = "此服务暂时无法提交需求，请稍后再试。"
+                    if reply is None:
+                        reply = faq_reply
         if reply is None:
             message = InboundMessage(text, message_id) if message_id else InboundMessage(text)
             result = await registry.get("wechat").receive(message)

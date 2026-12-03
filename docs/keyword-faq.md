@@ -32,6 +32,12 @@ bash tools/demo_appointment_booking.sh
 
 It starts the actual application with isolated state, publishes one synthetic service, sends signed WeChat XML requests, and verifies the confirmed appointment through the owner appointment list API.
 
+## Collect service requests
+
+Use the console's Lead capture panel to create forms, edit the consent text and field labels, and mark fields as required or optional. A configured keyword trigger starts a form directly. In the FAQ editor, select a form on a topic to start it when that topic matches. In the guided help menu, select a form on a leaf choice to make that menu action start the same flow.
+
+The callback asks for consent before collecting fields. It stores each reply as an incomplete request, then confirms the submitted values in a final summary. Requests and their consent text, source menu or keyword, status, and conversation timestamps are saved in `lead-capture.json` under the G4W state directory. The Lead capture inbox filters by status, tag, and assignee, and lets owners assign, tag, update status, and export matching rows as CSV.
+
 ## Connect the official account
 
 G4W's existing `python -m G4W login` command connects the QR-based WeChat client. That login flow is separate from an Official Account webhook. For an Official Account, configure the account's callback URL as `https://<your-host>/wechat/callback` in the WeChat Official Account platform. Run the G4W web server behind your existing HTTPS endpoint and set `G4W_WECHAT_CALLBACK_TOKEN` to the same token entered in the platform's callback configuration. Keep `G4W_WEB_TOKEN` set when the console is reachable beyond loopback so the owner editor remains authenticated.
@@ -47,7 +53,7 @@ pip install -e '.[dev]'
 bash tools/demo_wechat_callback.sh
 ```
 
-The script boots the actual G4W FastAPI server on an available local port, sends [wechat-text-message.xml](examples/wechat-text-message.xml) with `curl`, parses the XML response, edits the FAQ file while the server is running, and confirms that a second request receives the edited answer. It uses an isolated state directory under the checkout and removes it when finished.
+The script boots the actual G4W FastAPI server on an available local port, sends [wechat-text-message.xml](examples/wechat-text-message.xml) with `curl`, and confirms that FAQ edits take effect immediately. It then posts a consent-and-fields lead conversation as WeChat XML, checks the saved request through the owner inbox, marks it complete, and verifies the filtered CSV export. It uses an isolated state directory under the checkout and removes it when finished.
 
 Focused callback checks run with:
 

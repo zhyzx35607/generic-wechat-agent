@@ -82,3 +82,97 @@ answer = ET.parse(sys.argv[1]).findtext("Content")
 assert answer == sys.argv[2], answer
 print(f"Reloaded callback reply: {answer}")
 PY
+
+python3 - "$port" <<'PY'
+import csv
+import io
+import json
+import sys
+import urllib.parse
+import urllib.request
+import xml.etree.ElementTree as ET
+
+base_url = f"http://127.0.0.1:{sys.argv[1]}"
+
+
+def api(method, path, payload=None):
+    body = json.dumps(payload, ensure_ascii=False).encode("utf-8") if payload is not None else None
+    request = urllib.request.Request(
+        base_url + path, data=body, method=method,
+        headers={"Content-Type": "application/json"} if body is not None else {},
+    )
+    with urllib.request.urlopen(request, timeout=5) as response:
+        return response.read()
+
+
+api("PUT", "/api/lead-capture/forms", {
+    "forms": [{
+        "id": "appointment", "name": "预约咨询",
+        "consent_text": "我同意为处理本次预约收集并使用这些信息。",
+        "fields": [
+            {"key": "name", "label": "怎么称呼您", "required": True},
+            {"key": "phone", "label": "联系电话", "required": True},
+            {"key": "request_type", "label": "需求类型", "required": True},
+            {"key": "preferred_time", "label": "方便联系时间", "required": True},
+            {"key": "requirements", "label": "其他要求", "required": True},
+        ],
+    }],
+    "keyword_triggers": [],
+})
+api("PUT", "/api/keyword-faq", {
+    "groups": [{
+        "name": "预约咨询", "keywords": ["预约咨询"], "answer": "",
+        "lead_form_id": "appointment",
+    }],
+})
+
+
+def post_callback(text, index):
+    message = ET.Element("xml")
+    values = {
+        "ToUserName": "gh_demo_account",
+        "FromUserName": "openid_demo_user",
+        "CreateTime": str(1700000010 + index),
+        "MsgType": "text",
+        "Content": text,
+        "MsgId": f"demo-lead-{index}",
+    }
+    for name, value in values.items():
+        ET.SubElement(message, name).text = value
+    request = urllib.request.Request(
+        base_url + "/wechat/callback", data=ET.tostring(message, encoding="utf-8"),
+        headers={"Content-Type": "text/xml; charset=utf-8"}, method="POST",
+    )
+    with urllib.request.urlopen(request, timeout=5) as response:
+        reply = ET.fromstring(response.read()).findtext("Content", default="")
+    print(f"Lead callback reply: {reply}")
+    return reply
+
+
+messages = [
+    "我要预约咨询", "同意", "王女士", "13800138000", "到店咨询", "周五下午", "需要无障碍停车位",
+]
+replies = [post_callback(text, index) for index, text in enumerate(messages, start=1)]
+assert "我同意为处理本次预约" in replies[0]
+assert "已收到您的需求" in replies[-1]
+
+leads = json.loads(api("GET", "/api/leads?status=new"))["leads"]
+assert len(leads) == 1, leads
+lead = leads[0]
+assert lead["data"]["phone"] == "13800138000"
+assert lead["data"]["requirements"] == "需要无障碍停车位"
+assert lead["consent_text"] == "我同意为处理本次预约收集并使用这些信息。"
+
+api("PATCH", f"/api/leads/{lead['id']}", {
+    "status": "completed", "assigned_to": "客服甲", "tag": "预约",
+})
+query = urllib.parse.urlencode({"status": "completed", "tag": "预约", "assignee": "客服甲"})
+filtered = json.loads(api("GET", f"/api/leads?{query}"))["leads"]
+assert len(filtered) == 1 and filtered[0]["id"] == lead["id"]
+export = api("GET", "/api/leads/export.csv?" + query).decode("utf-8-sig")
+rows = list(csv.DictReader(io.StringIO(export)))
+assert rows[0]["status"] == "completed"
+assert rows[0]["联系电话 (phone)"] == "13800138000"
+assert rows[0]["其他要求 (requirements)"] == "需要无障碍停车位"
+print("Owner inbox confirmed one completed request. CSV export contains all collected fields.")
+PY

@@ -18,12 +18,16 @@ def normalize_faq(value: dict | None) -> dict:
             continue
         name = str(group.get("name") or "").strip()
         answer = str(group.get("answer") or "").strip()
+        lead_form_id = str(group.get("lead_form_id") or "").strip()
         keywords = group.get("keywords")
-        if not name or not answer or not isinstance(keywords, list):
+        if not name or (not answer and not lead_form_id) or not isinstance(keywords, list):
             continue
         keywords = [str(keyword).strip() for keyword in keywords if str(keyword).strip()]
         if keywords:
-            groups.append({"name": name, "keywords": keywords, "answer": answer})
+            group = {"name": name, "keywords": keywords, "answer": answer}
+            if lead_form_id:
+                group["lead_form_id"] = lead_form_id
+            groups.append(group)
     return {"groups": groups}
 
 
