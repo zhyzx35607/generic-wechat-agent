@@ -183,6 +183,20 @@ def test_xml_callback_order_lookup_requires_both_identifiers(tmp_path):
 
     with TestClient(app) as client:
         headers = {"Content-Type": "text/xml; charset=utf-8"}
+        settings = {
+            "services": [{
+                "id": "consultation", "name": "咨询服务", "description": "",
+                "duration_minutes": 60, "active": True,
+            }],
+            "weekly_availability": {
+                weekday: [{"start": "09:00", "end": "10:00"}]
+                for weekday in ("mon", "tue", "wed", "thu", "fri", "sat", "sun")
+            },
+            "blackout_dates": [],
+            "slot_capacity": 1,
+            "confirmation_template": "预约成功：{service}，{date} {time}。",
+        }
+        assert client.put("/api/appointments/settings", json=settings).status_code == 200
 
         assert client.put("/api/lead-capture/forms", json={
             "forms": [{
@@ -211,3 +225,9 @@ def test_xml_callback_order_lookup_requires_both_identifiers(tmp_path):
         assert "下一步：预计明日送达" in successful
         assert "未找到匹配订单" in callback("查单 A1001 9999", "lookup-mismatch")
         assert "怎么称呼您" in callback("同意", "lookup-lead-resume")
+        assert "已收到您的需求" in callback("小王", "lookup-lead-complete")
+
+        assert "1. 咨询服务" in callback("预约", "lookup-appointment-start")
+        assert "订单状态：已发货" in callback("查单 A1001 4821", "lookup-during-appointment")
+        assert "请选择预约服务" in callback("无效选择", "lookup-appointment-resume")
+        assert "已退出预约" in callback("0", "lookup-appointment-exit")

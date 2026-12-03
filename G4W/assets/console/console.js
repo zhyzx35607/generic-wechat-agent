@@ -21,6 +21,8 @@
   let orderCsv = "";
   let orderMapping = {};
   let orderPreviewSequence = 0;
+  let orderCanPublish = false;
+  let orderPublishPending = false;
   const orderFields = [
     {key: "order_number", label: "Order number", required: true},
     {key: "phone_suffix", label: "Phone number suffix", required: true},
@@ -725,10 +727,12 @@
     }
     table.append(thead, tbody);
     $("order-preview").replaceChildren(table);
-    $("order-publish").disabled = Boolean(data.errors?.length) || !data.count;
+    orderCanPublish = !data.errors?.length && Boolean(data.count);
+    $("order-publish").disabled = !orderCanPublish || orderPublishPending;
   };
   const previewOrderCsv = async () => {
     const sequence = ++orderPreviewSequence;
+    orderCanPublish = false;
     $("order-publish").disabled = true;
     const data = await api("/api/order-lookup/preview", {
       method: "POST",
@@ -746,10 +750,13 @@
     status.classList.toggle("menu-published", Boolean(data.active));
   };
   $("order-csv-file").addEventListener("change", async (event) => {
+    // Ignore any preview that was started for the previous file.
+    orderPreviewSequence += 1;
     const file = event.currentTarget.files[0];
     if (!file) return;
     orderCsv = "";
     orderMapping = {};
+    orderCanPublish = false;
     $("order-publish").disabled = true;
     $("order-mapping").hidden = true;
     $("order-preview-wrap").hidden = true;
@@ -768,8 +775,8 @@
     }
   });
   $("order-publish").addEventListener("click", async () => {
-    const button = $("order-publish");
-    button.disabled = true;
+    orderPublishPending = true;
+    $("order-publish").disabled = true;
     try {
       const result = await api("/api/order-lookup/publish", {
         method: "POST",
@@ -780,7 +787,8 @@
     } catch (error) {
       showError(error);
     } finally {
-      button.disabled = false;
+      orderPublishPending = false;
+      $("order-publish").disabled = !orderCanPublish;
     }
   });
   $("faq-add").addEventListener("click", () => renderFaqGroups([...readFaqGroups(), {name: "", keywords: [], answer: ""}]));
