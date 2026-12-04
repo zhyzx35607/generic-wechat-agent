@@ -35,7 +35,7 @@ def callback(client: TestClient, text: str, follower: str, message_id: str) -> s
 
 def test_service_order_progress_is_bound_to_follower_and_persists(tmp_path):
     config = Config(state_dir=tmp_path / "state")
-    runtime = PersonalRuntime(config.state_dir, responder=lambda text, _facts: f"AI handled: {text}")
+    runtime = PersonalRuntime(config.state_dir)
     app = create_app(config=config, runtime=runtime)
 
     with TestClient(app) as client:
@@ -85,7 +85,9 @@ def test_service_order_progress_is_bound_to_follower_and_persists(tmp_path):
         assert "请发送「订单进度」" in invalid_command
         other_order = callback(client, "订单进度 SVC-A1001", "openid-customer-b", "progress-b-denied")
         assert "SVC-A1001" not in other_order and "空调维修" not in other_order
-        assert callback(client, "价格", "openid-customer-a", "unrelated-message") == "AI handled: 价格"
+        assert "已为您转交人工客服" in callback(
+            client, "价格", "openid-customer-a", "unrelated-message",
+        )
 
         # A newly constructed app reads the same persisted owner-console records.
         restored_app = create_app(config=config, runtime=PersonalRuntime(config.state_dir))

@@ -114,6 +114,42 @@ class OrderLookupCsvInput(BaseModel):
     mapping: dict[str, str] = Field(default_factory=dict)
 
 
+class FAQEntryInput(BaseModel):
+    category: str = Field(min_length=1, max_length=100)
+    question: str = Field(min_length=1, max_length=500)
+    keywords: list[str] = Field(default_factory=list, max_length=100)
+    answer: str = Field(min_length=1, max_length=4000)
+    source_url: str = Field(min_length=1, max_length=1000)
+    effective_date: str = Field(min_length=10, max_length=10)
+
+
+class FAQEntryEditInput(BaseModel):
+    category: str | None = Field(default=None, max_length=100)
+    question: str | None = Field(default=None, max_length=500)
+    keywords: list[str] | None = Field(default=None, max_length=100)
+    answer: str | None = Field(default=None, max_length=4000)
+    source_url: str | None = Field(default=None, max_length=1000)
+    effective_date: str | None = Field(default=None, max_length=10)
+
+
+class FAQImportInput(BaseModel):
+    content: str = Field(min_length=1, max_length=2 * 1024 * 1024)
+
+
+class HandoffTicketUpdateInput(BaseModel):
+    assigned_to: str | None = Field(default=None, max_length=120)
+    status: str | None = Field(default=None, max_length=20)
+
+
+class HandoffNoteInput(BaseModel):
+    text: str = Field(min_length=1, max_length=4000)
+    author: str = Field(default="", max_length=120)
+
+
+class HandoffResponseInput(BaseModel):
+    text: str | None = Field(default=None, max_length=4000)
+
+
 class ServiceOrderMilestoneInput(BaseModel):
     title: str = Field(min_length=1, max_length=120)
     status: str = Field(min_length=1, max_length=20)
@@ -228,6 +264,8 @@ def create_app(
     faq_catalog = FAQCatalog(config.state_dir)
     handoffs = HandoffStore(config.state_dir)
     lead_capture = LeadCaptureStore(config.state_dir)
+    faq_catalog = FAQCatalog(config.state_dir)
+    handoffs = HandoffStore(config.state_dir)
     service_orders = ServiceOrderStore(config.state_dir)
 
     @asynccontextmanager
@@ -244,6 +282,8 @@ def create_app(
     app.state.service_menu = service_menu
     app.state.appointments = appointments
     app.state.lead_capture = lead_capture
+    app.state.faq_catalog = faq_catalog
+    app.state.handoffs = handoffs
     app.state.service_orders = service_orders
     if not access_token:
         app.add_middleware(TrustedHostMiddleware, allowed_hosts=["localhost", "127.0.0.1", "testserver"])
@@ -655,8 +695,12 @@ def create_app(
                 "您可以继续发送消息补充问题。"
             )
         else:
+            # Keep explicit order commands available during another guided chat.
+            progress_reply = service_order_reply_for(text, sender, service_orders)
             lookup_reply = order_lookup_reply_for(text, config.state_dir)
-            if lookup_reply is not None:
+            if progress_reply is not None:
+                reply = progress_reply
+            elif lookup_reply is not None:
                 reply = lookup_reply
             elif (
                 appointment_conversation.has_active_conversation(sender)
