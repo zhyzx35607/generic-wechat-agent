@@ -831,7 +831,7 @@
     const activeForm = (leadCapture.forms || []).find((item) => item.id === matched?.lead_form_id);
     preview.textContent = "Customer: " + text + "\nG4W: " + (
       activeForm ? "Starts the “" + activeForm.name + "” guided request form."
-        : result.matched ? result.reply : "No FAQ match. The message continues to the AI reply."
+        : result.matched ? result.reply : "No keyword FAQ match. The message continues through published FAQ matching and creates a handoff ticket if no reliable answer matches."
     );
   });
   const leadStatuses = [
@@ -976,6 +976,364 @@
   });
   $("lead-reload").addEventListener("click", () => loadLeads().catch(showError));
   $("lead-export").addEventListener("click", () => downloadLeads().catch(showError));
+  let editingFaqId = "";
+  const resetFaqCatalogEditor = () => {
+    editingFaqId = "";
+    $("faq-catalog-editor-title").textContent = "New FAQ";
+    $("faq-catalog-category").value = "";
+    $("faq-catalog-question").value = "";
+    $("faq-catalog-keywords").value = "";
+    $("faq-catalog-answer").value = "";
+    $("faq-catalog-source").value = "";
+    $("faq-catalog-effective-date").value = new Date().toISOString().slice(0, 10);
+  };
+  const renderFaqCatalog = (faqs) => {
+    const list = $("faq-catalog-list");
+    list.replaceChildren();
+    list.classList.toggle("empty", faqs.length === 0);
+    $("faq-catalog-count").textContent = faqs.length + (faqs.length === 1 ? " FAQ" : " FAQs");
+    if (!faqs.length) {
+      list.textContent = "Add an FAQ or import a CSV/JSON file.";
+      return;
+    }
+    for (const faq of faqs) {
+      const card = document.createElement("article");
+      card.className = "faq-catalog-card";
+      const heading = document.createElement("div");
+      heading.className = "faq-catalog-card-heading";
+      const title = document.createElement("strong");
+      title.textContent = faq.question || faq.category || "FAQ";
+      const status = document.createElement("span");
+      status.className = "faq-catalog-status " + (faq.status || "draft");
+      status.textContent = faq.status || "draft";
+      heading.append(title, status);
+      const details = document.createElement("p");
+      details.className = "faq-catalog-meta";
+      details.textContent = [faq.category, "Effective " + (faq.effective_date || "—"), Array.isArray(faq.keywords) ? faq.keywords.join(", ") : ""].filter(Boolean).join(" · ");
+      const answer = document.createElement("p");
+      answer.className = "faq-catalog-answer-preview";
+      answer.textContent = faq.answer || "";
+      const source = document.createElement("a");
+      source.className = "faq-catalog-source-link";
+      source.href = faq.source_url || "#";
+      source.textContent = faq.source_url || "No source URL";
+      source.target = "_blank";
+      source.rel = "noopener noreferrer";
+      const actions = document.createElement("div");
+      actions.className = "faq-catalog-card-actions";
+      const edit = document.createElement("button");
+      edit.type = "button";
+      edit.className = "secondary";
+      edit.textContent = "Edit";
+      edit.addEventListener("click", () => {
+        editingFaqId = faq.id;
+        $("faq-catalog-editor-title").textContent = "Edit FAQ";
+        $("faq-catalog-category").value = faq.category || "";
+        $("faq-catalog-question").value = faq.question || "";
+        $("faq-catalog-keywords").value = Array.isArray(faq.keywords) ? faq.keywords.join(", ") : "";
+        $("faq-catalog-answer").value = faq.answer || "";
+        $("faq-catalog-source").value = faq.source_url || "";
+        $("faq-catalog-effective-date").value = faq.effective_date || "";
+        $("faq-catalog-category").focus();
+      });
+      actions.append(edit);
+      if (faq.status === "draft") {
+        const publish = document.createElement("button");
+        publish.type = "button";
+        publish.className = "secondary";
+        publish.textContent = "Publish";
+        publish.addEventListener("click", async () => {
+          publish.disabled = true;
+          try {
+            await api("/api/faq-handoff/faqs/" + encodeURIComponent(faq.id) + "/publish", {method: "POST", body: JSON.stringify({})});
+            await loadFaqCatalog();
+            toast("FAQ published");
+          } catch (error) {
+            showError(error);
+          } finally {
+            publish.disabled = false;
+          }
+        });
+        actions.append(publish);
+      }
+      if (faq.status !== "archived") {
+        const archive = document.createElement("button");
+        archive.type = "button";
+        archive.className = "danger";
+        archive.textContent = "Archive";
+        archive.addEventListener("click", async () => {
+          archive.disabled = true;
+          try {
+            await api("/api/faq-handoff/faqs/" + encodeURIComponent(faq.id) + "/archive", {method: "POST", body: JSON.stringify({})});
+            await loadFaqCatalog();
+            toast("FAQ archived");
+          } catch (error) {
+            showError(error);
+          } finally {
+            archive.disabled = false;
+          }
+        });
+        actions.append(archive);
+      }
+      card.append(heading, details, answer, source, actions);
+      list.append(card);
+    }
+  };
+  const loadFaqCatalog = async () => {
+    const result = await api("/api/faq-handoff/faqs");
+    renderFaqCatalog(Array.isArray(result) ? result : result.faqs || []);
+  };
+  $("faq-catalog-form").addEventListener("submit", async (event) => {
+    event.preventDefault();
+    const payload = {
+      category: $("faq-catalog-category").value.trim(),
+      question: $("faq-catalog-question").value.trim(),
+      keywords: $("faq-catalog-keywords").value.split(",").map((word) => word.trim()).filter(Boolean),
+      answer: $("faq-catalog-answer").value.trim(),
+      source_url: $("faq-catalog-source").value.trim(),
+      effective_date: $("faq-catalog-effective-date").value,
+    };
+    const save = event.currentTarget.querySelector('button[type="submit"]');
+    save.disabled = true;
+    try {
+      await api(editingFaqId ? "/api/faq-handoff/faqs/" + encodeURIComponent(editingFaqId) : "/api/faq-handoff/faqs", {
+        method: editingFaqId ? "PATCH" : "POST", body: JSON.stringify(payload),
+      });
+      resetFaqCatalogEditor();
+      await loadFaqCatalog();
+      toast("FAQ saved");
+    } catch (error) {
+      showError(error);
+    } finally {
+      save.disabled = false;
+    }
+  });
+  $("faq-catalog-new").addEventListener("click", resetFaqCatalogEditor);
+  $("faq-catalog-cancel").addEventListener("click", resetFaqCatalogEditor);
+  $("faq-catalog-refresh").addEventListener("click", () => loadFaqCatalog().catch(showError));
+  $("faq-catalog-import-button").addEventListener("click", () => $("faq-catalog-import-file").click());
+  $("faq-catalog-import-file").addEventListener("change", async (event) => {
+    const file = event.currentTarget.files?.[0];
+    if (!file) return;
+    try {
+      const content = await file.text();
+      const result = await api("/api/faq-handoff/faqs/import", {method: "POST", body: JSON.stringify({content})});
+      await loadFaqCatalog();
+      toast("Imported " + (result.imported ?? result.faqs?.length ?? 0) + " FAQs");
+    } catch (error) {
+      showError(error);
+    } finally {
+      event.currentTarget.value = "";
+    }
+  });
+  resetFaqCatalogEditor();
+  const handoffStatuses = [["open", "Open"], ["assigned", "Assigned"], ["resolved", "Resolved"]];
+  const handoffDate = (value) => {
+    if (!value) return "";
+    const date = new Date(value);
+    return Number.isNaN(date.getTime()) ? String(value) : date.toLocaleString();
+  };
+  const renderHandoffTickets = (tickets) => {
+    const list = $("faq-handoff-list");
+    list.replaceChildren();
+    list.classList.toggle("empty", tickets.length === 0);
+    $("faq-handoff-count").textContent = tickets.length + (tickets.length === 1 ? " ticket" : " tickets");
+    if (!tickets.length) {
+      list.textContent = "No unresolved chats need a reply.";
+      return;
+    }
+    for (const ticket of tickets) {
+      const card = document.createElement("article");
+      card.className = "handoff-ticket";
+      const heading = document.createElement("div");
+      heading.className = "handoff-ticket-heading";
+      const title = document.createElement("strong");
+      title.textContent = ticket.question || "Customer question";
+      const status = document.createElement("span");
+      status.className = "handoff-status";
+      status.textContent = ticket.status || "open";
+      heading.append(title, status);
+      card.append(heading);
+
+      const metadata = document.createElement("p");
+      metadata.className = "handoff-metadata";
+      metadata.textContent = [
+        ticket.customer_id || ticket.follower_id || "Customer",
+        ticket.reason,
+        handoffDate(ticket.created_at),
+      ].filter(Boolean).join(" · ");
+      card.append(metadata);
+
+      const conversationMessages = Array.isArray(ticket.messages) ? ticket.messages : [];
+      if (conversationMessages.length > 1) {
+        const conversation = document.createElement("details");
+        conversation.className = "handoff-conversation";
+        const summary = document.createElement("summary");
+        summary.textContent = "Conversation (" + conversationMessages.length + " messages)";
+        const history = document.createElement("div");
+        history.className = "handoff-conversation-history";
+        for (const entry of conversationMessages) {
+          const item = document.createElement("p");
+          item.textContent = [entry.text || "", handoffDate(entry.created_at)].filter(Boolean).join(" · ");
+          history.append(item);
+        }
+        conversation.append(summary, history);
+        card.append(conversation);
+      }
+
+      const controls = document.createElement("div");
+      controls.className = "handoff-controls";
+      const assignee = document.createElement("input");
+      assignee.maxLength = 120;
+      assignee.value = ticket.assigned_to || "";
+      assignee.placeholder = "Assign to operator";
+      assignee.setAttribute("aria-label", "Assigned operator");
+      const statusSelect = document.createElement("select");
+      statusSelect.setAttribute("aria-label", "Ticket status");
+      for (const [value, label] of handoffStatuses) {
+        const option = document.createElement("option");
+        option.value = value;
+        option.textContent = label;
+        statusSelect.append(option);
+      }
+      statusSelect.value = handoffStatuses.some(([value]) => value === ticket.status) ? ticket.status : "open";
+      const update = document.createElement("button");
+      update.type = "button";
+      update.className = "secondary";
+      update.textContent = "Save";
+      update.addEventListener("click", async () => {
+        update.disabled = true;
+        try {
+          const assignedTo = assignee.value.trim();
+          const statusValue = assignedTo
+            ? (statusSelect.value === "open" ? "assigned" : statusSelect.value)
+            : (statusSelect.value === "assigned" ? "open" : statusSelect.value);
+          const updateFields = {status: statusValue};
+          if (assignedTo !== (ticket.assigned_to || "")) updateFields.assigned_to = assignedTo;
+          await api("/api/faq-handoff/tickets/" + encodeURIComponent(ticket.id), {
+            method: "PATCH", body: JSON.stringify(updateFields),
+          });
+          await loadHandoffTickets();
+          toast("Handoff ticket updated");
+        } catch (error) {
+          showError(error);
+        } finally {
+          update.disabled = false;
+        }
+      });
+      controls.append(assignee, statusSelect, update);
+      card.append(controls);
+
+      const notes = document.createElement("details");
+      notes.className = "handoff-notes";
+      const notesSummary = document.createElement("summary");
+      const existingNotes = Array.isArray(ticket.notes) ? ticket.notes : [];
+      notesSummary.textContent = "Internal notes (" + existingNotes.length + ")";
+      notes.append(notesSummary);
+      const noteList = document.createElement("div");
+      noteList.className = "handoff-note-list";
+      for (const note of existingNotes) {
+        const item = document.createElement("p");
+        item.textContent = [note.text || "", handoffDate(note.created_at)].filter(Boolean).join(" · ");
+        noteList.append(item);
+      }
+      if (!existingNotes.length) {
+        const emptyNote = document.createElement("p");
+        emptyNote.textContent = "No internal notes yet.";
+        noteList.append(emptyNote);
+      }
+      notes.append(noteList);
+      const noteForm = document.createElement("form");
+      noteForm.className = "handoff-note-form";
+      const noteInput = document.createElement("input");
+      noteInput.name = "text";
+      noteInput.maxLength = 2000;
+      noteInput.placeholder = "Add an internal note";
+      noteInput.setAttribute("aria-label", "Internal note");
+      noteInput.required = true;
+      const noteButton = document.createElement("button");
+      noteButton.type = "submit";
+      noteButton.className = "secondary";
+      noteButton.textContent = "Add note";
+      noteForm.append(noteInput, noteButton);
+      noteForm.addEventListener("submit", async (event) => {
+        event.preventDefault();
+        noteButton.disabled = true;
+        try {
+          await api("/api/faq-handoff/tickets/" + encodeURIComponent(ticket.id) + "/notes", {
+            method: "POST", body: JSON.stringify({text: noteInput.value.trim()}),
+          });
+          await loadHandoffTickets();
+          toast("Internal note added");
+        } catch (error) {
+          showError(error);
+        } finally {
+          noteButton.disabled = false;
+        }
+      });
+      notes.append(noteForm);
+      card.append(notes);
+
+      const replyLabel = document.createElement("label");
+      replyLabel.className = "handoff-reply-label";
+      replyLabel.textContent = "Suggested reply";
+      const reply = document.createElement("textarea");
+      reply.className = "handoff-reply";
+      reply.rows = 3;
+      reply.maxLength = 2000;
+      reply.value = ticket.suggested_reply || "";
+      reply.setAttribute("aria-label", "Suggested customer reply");
+      replyLabel.append(reply);
+      card.append(replyLabel);
+      const replyActions = document.createElement("div");
+      replyActions.className = "handoff-reply-actions";
+      const generate = document.createElement("button");
+      generate.type = "button";
+      generate.className = "secondary";
+      generate.textContent = "Generate reply";
+      generate.addEventListener("click", async () => {
+        generate.disabled = true;
+        try {
+          const result = await api("/api/faq-handoff/tickets/" + encodeURIComponent(ticket.id) + "/response", {
+            method: "POST", body: JSON.stringify({}),
+          });
+          reply.value = result.response || "";
+          toast("Reply generated");
+        } catch (error) {
+          showError(error);
+        } finally {
+          generate.disabled = false;
+        }
+      });
+      const copy = document.createElement("button");
+      copy.type = "button";
+      copy.className = "secondary";
+      copy.textContent = "Copy reply";
+      copy.addEventListener("click", async () => {
+        if (!reply.value.trim()) {
+          toast("Generate a reply first");
+          return;
+        }
+        try {
+          await navigator.clipboard.writeText(reply.value);
+          toast("Reply copied");
+        } catch (error) {
+          showError(error);
+        }
+      });
+      replyActions.append(generate, copy);
+      card.append(replyActions);
+      list.append(card);
+    }
+  };
+  const loadHandoffTickets = async () => {
+    const status = $("faq-handoff-filter").value;
+    const query = status ? "?status=" + encodeURIComponent(status) : "";
+    const result = await api("/api/faq-handoff/tickets" + query);
+    renderHandoffTickets(Array.isArray(result) ? result : result.tickets || []);
+  };
+  $("faq-handoff-filter").addEventListener("change", () => loadHandoffTickets().catch(showError));
+  $("faq-handoff-refresh").addEventListener("click", () => loadHandoffTickets().catch(showError));
   submitForm("chat-form", async (form) => {
     const text = String(form.get("text") || "");
     if (!text.trim() || $("send").disabled) return;
@@ -1357,6 +1715,8 @@
       await loadAppointmentSettings();
       await loadAppointments();
       await loadLeads();
+      await loadFaqCatalog();
+      await loadHandoffTickets();
       await loadOrderLookupStatus();
       $("auth-form").hidden = true;
       setConnection("Connected", true);
@@ -1383,6 +1743,7 @@
     if ($("connection").textContent === "Connected" && !document.hidden) {
       refresh().catch(showError);
       loadAppointments().catch(showError);
+      loadHandoffTickets().catch(showError);
     }
   }, 2000);
   void connect();

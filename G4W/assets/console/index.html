@@ -19,7 +19,7 @@
   </section>
   <aside class="sidebar">
     <section class="panel compact"><div class="panel-heading"><div><span class="eyebrow">WECHAT REPLIES</span><h2>Keyword FAQ</h2></div></div>
-      <p class="faq-hint">Add topics such as 营业时间、价格、路线、联系方式. Matching answers take precedence over AI replies.</p>
+      <p class="faq-hint">Keep existing keyword replies and lead-form triggers here. Source-linked answers and human handoff are managed in the FAQ catalog and inbox below.</p>
       <div id="faq-groups" class="faq-groups"></div>
       <div class="faq-actions"><button id="faq-add" class="secondary" type="button">Add topic</button><button id="faq-save" class="primary" type="button">Save FAQ</button></div>
       <div class="faq-file-actions"><button id="faq-export" class="secondary" type="button">Export JSON</button><button id="faq-import" class="secondary" type="button">Import JSON</button><input id="faq-file" type="file" accept="application/json,.json" hidden></div>
@@ -103,6 +103,37 @@
         </form>
         <div id="lead-list" class="lead-list empty">No requests yet.</div>
       </section>
+    </div>
+  </section>
+  <section id="faq-catalog-panel" class="panel faq-catalog-panel">
+    <div class="panel-heading"><div><span class="eyebrow">WECHAT ANSWERS</span><h2>FAQ catalog</h2></div><span id="faq-catalog-count" class="mode">Loading…</span></div>
+    <div class="faq-catalog-content">
+      <section class="faq-catalog-editor" aria-label="FAQ editor">
+        <div class="faq-catalog-toolbar"><strong id="faq-catalog-editor-title">New FAQ</strong><div><button id="faq-catalog-new" type="button" class="secondary">New FAQ</button><button id="faq-catalog-import-button" type="button" class="secondary">Import CSV/JSON</button><input id="faq-catalog-import-file" type="file" accept="application/json,text/csv,.json,.csv" hidden></div></div>
+        <form id="faq-catalog-form" class="faq-catalog-form">
+          <label>Category<input id="faq-catalog-category" maxlength="100" required></label>
+          <label>Question<input id="faq-catalog-question" maxlength="500" required></label>
+          <label>Keywords<input id="faq-catalog-keywords" maxlength="1000" placeholder="Comma-separated phrases"></label>
+          <label class="faq-catalog-answer">Answer<textarea id="faq-catalog-answer" maxlength="3000" rows="4" required></textarea></label>
+          <label>Source URL<input id="faq-catalog-source" type="url" maxlength="1000" required></label>
+          <label>Effective date<input id="faq-catalog-effective-date" type="date" required></label>
+          <div class="faq-catalog-form-actions"><button class="primary" type="submit">Save draft</button><button id="faq-catalog-cancel" class="secondary" type="button">Clear</button></div>
+        </form>
+      </section>
+      <section class="faq-catalog-list-section" aria-label="FAQ catalog entries">
+        <div class="faq-catalog-list-heading"><strong>Entries</strong><button id="faq-catalog-refresh" type="button" class="secondary">Refresh</button></div>
+        <div id="faq-catalog-list" class="faq-catalog-list empty" aria-live="polite">No FAQs yet.</div>
+      </section>
+    </div>
+  </section>
+  <section id="faq-handoff-panel" class="panel faq-handoff-panel">
+    <div class="panel-heading"><div><span class="eyebrow">HUMAN SUPPORT</span><h2>FAQ handoff inbox</h2></div><span id="faq-handoff-count" class="mode">Loading…</span></div>
+    <div class="faq-handoff-content">
+      <div class="faq-handoff-toolbar">
+        <label>Status<select id="faq-handoff-filter"><option value="">Unresolved</option><option value="open">Open</option><option value="assigned">Assigned</option><option value="resolved">Resolved</option></select></label>
+        <button id="faq-handoff-refresh" type="button" class="secondary">Refresh</button>
+      </div>
+      <div id="faq-handoff-list" class="faq-handoff-list empty" aria-live="polite">No handoff tickets yet.</div>
     </div>
   </section>
   <section id="order-lookup-panel" class="panel order-lookup-panel">

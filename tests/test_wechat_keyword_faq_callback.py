@@ -68,9 +68,12 @@ def test_xml_callback_faq_help_reload_fallback_and_existing_routes(tmp_path):
         assert "已退出预约" in content(client.post(
             "/wechat/callback", content=wechat_xml("0", message_id="appointment-exit"), headers=xml_headers,
         ))
-        assert content(client.post(
+        fallback = content(client.post(
             "/wechat/callback", content=wechat_xml("周边有没有停车场"), headers=xml_headers,
-        )) == "AI handled: 周边有没有停车场"
+        ))
+        assert "已为您转交人工客服" in fallback
+        tickets = client.get("/api/faq-handoff/tickets").json()["tickets"]
+        assert tickets[0]["question"] == "周边有没有停车场"
 
         faq["groups"][0]["answer"] = "更新后：10:00-19:00"
         assert client.put("/api/keyword-faq", json=faq).status_code == 200
