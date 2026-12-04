@@ -1,0 +1,32 @@
+{
+  "faqs": [
+    {
+      "category": "营业信息",
+      "question": "你们几点营业？",
+      "keywords": ["营业时间", "几点营业"],
+      "answer": "每天 9:00 至 18:00。",
+      "source_url": "https://example.com/business-hours",
+      "effective_date": "2025-01-01"
+    }
+  ],
+  "messages": [
+    {
+      "sender": "fixture-faq-customer",
+      "message_id": "fixture-faq-answer",
+      "text": "你们几点营业？",
+      "expected": "faq"
+    },
+    {
+      "sender": "fixture-low-customer",
+      "message_id": "fixture-low-confidence",
+      "text": "请问哪里可以停车？",
+      "expected": "low_confidence"
+    },
+    {
+      "sender": "fixture-human-customer",
+      "message_id": "fixture-human-request",
+      "text": "人工",
+      "expected": "human_requested"
+    }
+  ]
+}

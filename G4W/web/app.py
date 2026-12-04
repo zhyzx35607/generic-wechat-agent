@@ -6,6 +6,7 @@ import hashlib
 import io
 import json
 import os
+import re
 import time
 import xml.etree.ElementTree as ET
 from contextlib import asynccontextmanager
@@ -22,6 +23,8 @@ from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from generic_wechat_agent.appointment_booking.callback import AppointmentConversation
 from generic_wechat_agent.appointment_booking.store import AppointmentBookingStore
+from generic_wechat_agent.faq_handoff.catalog import FAQCatalog
+from generic_wechat_agent.faq_handoff.handoff import HandoffStore
 from generic_wechat_agent.order_lookup import reply_for as order_lookup_reply_for
 from generic_wechat_agent.order_lookup import preview_csv as preview_order_csv
 from generic_wechat_agent.order_lookup import publish_csv as publish_order_csv
@@ -393,6 +396,59 @@ def create_app(
         reply, group = reply_for(faq, body.text)
         return {"reply": reply, "matched": reply is not None, "group": group}
 
+    @app.get("/api/faq-handoff/faqs", dependencies=web_access)
+    async def list_handoff_faqs(status: str | None = Query(default=None, max_length=20)):
+        return {"faqs": faq_catalog.list_entries(status)}
+
+    @app.post("/api/faq-handoff/faqs", status_code=201, dependencies=web_access)
+    async def create_handoff_faq(body: FAQEntryInput):
+        return faq_catalog.create_entry(body.model_dump())
+
+    @app.patch("/api/faq-handoff/faqs/{entry_id}", dependencies=web_access)
+    async def edit_handoff_faq(entry_id: str, body: FAQEntryEditInput):
+        return faq_catalog.edit_entry(entry_id, body.model_dump(exclude_unset=True))
+
+    @app.post("/api/faq-handoff/faqs/{entry_id}/publish", dependencies=web_access)
+    async def publish_handoff_faq(entry_id: str):
+        return faq_catalog.publish_entry(entry_id)
+
+    @app.post("/api/faq-handoff/faqs/{entry_id}/archive", dependencies=web_access)
+    async def archive_handoff_faq(entry_id: str):
+        return faq_catalog.archive_entry(entry_id)
+
+    @app.post("/api/faq-handoff/faqs/import", dependencies=web_access)
+    async def import_handoff_faqs(body: FAQImportInput):
+        imported = faq_catalog.import_entries(body.content)
+        return {"imported": len(imported), "faqs": imported}
+
+    @app.get("/api/faq-handoff/tickets", dependencies=web_access)
+    async def list_handoff_tickets(status: str | None = Query(default=None, max_length=20)):
+        tickets = handoffs.list_tickets(status=status)
+        if status is None:
+            tickets = [ticket for ticket in tickets if ticket["status"] in {"open", "assigned"}]
+        return {"tickets": [_ticket_view(ticket) for ticket in tickets]}
+
+    @app.patch("/api/faq-handoff/tickets/{ticket_id}", dependencies=web_access)
+    async def update_handoff_ticket(ticket_id: str, body: HandoffTicketUpdateInput):
+        update = body.model_dump(exclude_unset=True)
+        ticket = handoffs.get_ticket(ticket_id)
+        if ticket is None:
+            raise KeyError(f"Unknown handoff ticket: {ticket_id}")
+        if "assigned_to" in update:
+            ticket = handoffs.assign(ticket_id, update["assigned_to"] or "")
+        if "status" in update:
+            ticket = handoffs.set_status(ticket_id, update["status"])
+        return _ticket_view(ticket)
+
+    @app.post("/api/faq-handoff/tickets/{ticket_id}/notes", dependencies=web_access)
+    async def add_handoff_note(ticket_id: str, body: HandoffNoteInput):
+        return _ticket_view(handoffs.add_internal_note(ticket_id, body.text, body.author))
+
+    @app.post("/api/faq-handoff/tickets/{ticket_id}/response", dependencies=web_access)
+    async def generate_handoff_response(ticket_id: str, body: HandoffResponseInput):
+        generated = handoffs.generate_response(ticket_id, body.text)
+        return {"response": generated["copy_text"], "ticket": _ticket_view(generated["ticket"])}
+
     @app.get("/api/lead-capture/forms", dependencies=web_access)
     async def get_lead_forms():
         return lead_capture.get_config()
@@ -535,45 +591,78 @@ def create_app(
             lead_result = lead_capture.respond(
                 sender, text, occurred_at=occurred_at, message_id=message_id,
             )
-            if lead_result is not None:
-                reply = lead_result["reply"]
+            reply = (
+                f"已为您转交人工客服，工作人员会尽快跟进。工单编号：{ticket['id']}\n"
+                "您可以继续发送消息补充问题。"
+            )
+        else:
+            lookup_reply = order_lookup_reply_for(text, config.state_dir)
+            if lookup_reply is not None:
+                reply = lookup_reply
+            elif (
+                appointment_conversation.has_active_conversation(sender)
+                or appointment_conversation.is_customer_command(text)
+            ):
+                reply = appointment_conversation.respond(sender, text)
             else:
-                faq = normalize_faq(faq_store(config.state_dir).read())
-                faq_reply, group_name = reply_for(faq, text)
-                group = next((item for item in faq["groups"] if item["name"] == group_name), None)
-                faq_form_id = group.get("lead_form_id") if group else None
-                form_id, keyword = lead_capture.find_trigger(text)
-                if faq_form_id or form_id:
-                    try:
-                        lead_result = lead_capture.start(
-                            sender, faq_form_id or form_id,
-                            source_menu=(f"关键词 FAQ：{group_name}" if faq_form_id else ""),
-                            source_keyword=text if faq_form_id else keyword or text,
-                            occurred_at=occurred_at, message_id=message_id,
-                        )
-                        reply = lead_result["reply"]
-                    except KeyError:
-                        reply = "此服务暂时无法提交需求，请稍后再试。"
+                lead_result = lead_capture.respond(
+                    sender, text, occurred_at=occurred_at, message_id=message_id,
+                )
+                if lead_result is not None:
+                    reply = lead_result["reply"]
                 else:
-                    reply = appointment_conversation.respond(sender, text)
-                    if reply is None:
-                        reply, form_id, source_menu = service_menu.respond_with_action(sender, text)
-                    if form_id:
+                    faq = normalize_faq(faq_store(config.state_dir).read())
+                    faq_reply, group_name = reply_for(faq, text)
+                    group = next((item for item in faq["groups"] if item["name"] == group_name), None)
+                    faq_form_id = group.get("lead_form_id") if group else None
+                    form_id, keyword = lead_capture.find_trigger(text)
+                    if faq_form_id or form_id:
                         try:
                             lead_result = lead_capture.start(
-                                sender, form_id, source_menu=source_menu or "服务菜单",
-                                source_keyword=keyword or text,
+                                sender, faq_form_id or form_id,
+                                source_menu=(f"关键词 FAQ：{group_name}" if faq_form_id else ""),
+                                source_keyword=text if faq_form_id else keyword or text,
                                 occurred_at=occurred_at, message_id=message_id,
                             )
                             reply = lead_result["reply"]
                         except KeyError:
                             reply = "此服务暂时无法提交需求，请稍后再试。"
-                    if reply is None:
-                        reply = faq_reply
-        if reply is None:
-            message = InboundMessage(text, message_id) if message_id else InboundMessage(text)
-            result = await registry.get("wechat").receive(message)
-            reply = result.get("reply") or "暂时无法回复，请稍后再试。"
+                    else:
+                        reply = appointment_conversation.respond(sender, text)
+                        if reply is None:
+                            reply, form_id, source_menu = service_menu.respond_with_action(sender, text)
+                        if form_id:
+                            try:
+                                lead_result = lead_capture.start(
+                                    sender, form_id, source_menu=source_menu or "服务菜单",
+                                    source_keyword=keyword or text,
+                                    occurred_at=occurred_at, message_id=message_id,
+                                )
+                                reply = lead_result["reply"]
+                            except KeyError:
+                                reply = "此服务暂时无法提交需求，请稍后再试。"
+                        if reply is None:
+                            faq_match = faq_catalog.match(text)
+                            if faq_match["confidence"] == "high":
+                                reply = _render_faq_answer(faq_match["faq"])
+                            else:
+                                reply = faq_reply
+            if reply is None:
+                if faq_match is None:
+                    faq_match = faq_catalog.match(text)
+                if faq_match["confidence"] == "high":
+                    reply = _render_faq_answer(faq_match["faq"])
+                else:
+                    confidence = faq_match["confidence"]
+                    reason = "low_confidence" if confidence == "low" else "uncovered"
+                    ticket = handoffs.create_ticket(
+                        sender, text, reason, message_id=message_id,
+                        confidence=confidence, occurred_at=occurred_at,
+                    )
+                    reply = (
+                        f"暂未找到可靠答案，已为您转交人工客服。工单编号：{ticket['id']}\n"
+                        "您可以继续补充问题，工作人员会尽快跟进。"
+                    )
 
         response_xml = ET.Element("xml")
         ET.SubElement(response_xml, "ToUserName").text = sender
