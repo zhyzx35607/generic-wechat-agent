@@ -1722,7 +1722,7 @@
       heading.append(activeLabel, remove);
       card.append(heading);
       card.append(appointmentField("Service name", service.name, (value) => { service.name = value; }, {maxLength: 100}));
-      card.append(appointmentField("Description", service.description, (value) => { service.description = value; }, {maxLength: 300, multiline: true}));
+      card.append(appointmentField("Description", service.description, (value) => { service.description = value; }, {maxLength: 500, multiline: true}));
       card.append(appointmentField("Duration (minutes)", service.duration_minutes, (value) => {
         service.duration_minutes = Number(value) || 0;
       }, {type: "number", min: 5, max: 480}));
@@ -1731,37 +1731,107 @@
     container.classList.toggle("empty", appointmentSettings.services.length === 0);
     if (!appointmentSettings.services.length) container.textContent = "Add a service so customers can start an appointment.";
   };
-  const setWeeklyHours = (day, enabled, start, end) => {
-    appointmentSettings.weekly_availability[day] = enabled ? [{start, end}] : [];
+  const setWeeklyHours = (day, intervals) => {
+    appointmentSettings.weekly_availability[day] = intervals;
+    markAppointmentDraft();
+  };
+  const timeToMinutes = (value) => {
+    const [hours, minutes] = value.split(":").map(Number);
+    return hours * 60 + minutes;
+  };
+  const minutesToTime = (value) => {
+    const hours = Math.floor(value / 60).toString().padStart(2, "0");
+    const minutes = (value % 60).toString().padStart(2, "0");
+    return hours + ":" + minutes;
+  };
+  const nextWeeklyInterval = (intervals) => {
+    const sorted = [...intervals].sort((left, right) => left.start.localeCompare(right.start));
+    if (!sorted.length) return {start: "09:00", end: "17:00"};
+    const latestEnd = timeToMinutes(sorted[sorted.length - 1].end);
+    const duration = Math.max(60, timeToMinutes(sorted[sorted.length - 1].end) - timeToMinutes(sorted[sorted.length - 1].start));
+    if (latestEnd + duration <= 23 * 60 + 59) {
+      return {start: minutesToTime(latestEnd), end: minutesToTime(latestEnd + duration)};
+    }
+    for (let index = 0; index < sorted.length - 1; index += 1) {
+      const gapStart = timeToMinutes(sorted[index].end);
+      const gapEnd = timeToMinutes(sorted[index + 1].start);
+      if (gapEnd - gapStart >= 60) {
+        return {start: minutesToTime(gapStart), end: minutesToTime(gapStart + 60)};
+      }
+    }
+    return null;
   };
   const renderAppointmentWeekly = () => {
     const container = $("appointment-weekly");
     container.replaceChildren();
     for (const day of appointmentDays) {
       const intervals = appointmentSettings.weekly_availability[day.key] || [];
-      const hours = intervals[0] || {start: "09:00", end: "17:00"};
-      const row = document.createElement("div");
-      row.className = "appointment-day-row";
+      const daySection = document.createElement("section");
+      daySection.className = "appointment-day";
+      const heading = document.createElement("div");
+      heading.className = "appointment-day-heading";
       const label = document.createElement("label");
       label.className = "appointment-day-name";
       const enabled = document.createElement("input");
       enabled.type = "checkbox";
       enabled.checked = intervals.length > 0;
       label.append(enabled, document.createTextNode(day.label));
-      const start = document.createElement("input");
-      start.type = "time";
-      start.value = hours.start || "09:00";
-      start.setAttribute("aria-label", day.label + " start time");
-      const end = document.createElement("input");
-      end.type = "time";
-      end.value = hours.end || "17:00";
-      end.setAttribute("aria-label", day.label + " end time");
-      const update = () => setWeeklyHours(day.key, enabled.checked, start.value || "09:00", end.value || "17:00");
-      enabled.addEventListener("change", update);
-      start.addEventListener("input", update);
-      end.addEventListener("input", update);
-      row.append(label, start, document.createTextNode("to"), end);
-      container.append(row);
+      const add = document.createElement("button");
+      add.type = "button";
+      add.className = "secondary appointment-add-interval";
+      add.textContent = "Add time range";
+      add.disabled = intervals.length >= 12;
+      add.addEventListener("click", () => {
+        const next = nextWeeklyInterval(appointmentSettings.weekly_availability[day.key] || []);
+        if (!next) {
+          toast("No open time range is available on " + day.label + ".");
+          return;
+        }
+        const updated = [...(appointmentSettings.weekly_availability[day.key] || []), next]
+          .sort((left, right) => left.start.localeCompare(right.start));
+        setWeeklyHours(day.key, updated);
+        renderAppointmentWeekly();
+      });
+      heading.append(label, add);
+      const ranges = document.createElement("div");
+      ranges.className = "appointment-day-ranges";
+      for (const [index, range] of intervals.entries()) {
+        const row = document.createElement("div");
+        row.className = "appointment-day-row";
+        const start = document.createElement("input");
+        start.type = "time";
+        start.value = range.start || "09:00";
+        start.setAttribute("aria-label", day.label + " range " + (index + 1) + " start time");
+        const end = document.createElement("input");
+        end.type = "time";
+        end.value = range.end || "17:00";
+        end.setAttribute("aria-label", day.label + " range " + (index + 1) + " end time");
+        const update = () => {
+          const updated = [...(appointmentSettings.weekly_availability[day.key] || [])];
+          updated[index] = {start: start.value || "09:00", end: end.value || "17:00"};
+          setWeeklyHours(day.key, updated);
+        };
+        start.addEventListener("input", update);
+        end.addEventListener("input", update);
+        const remove = document.createElement("button");
+        remove.type = "button";
+        remove.className = "menu-remove appointment-remove-interval";
+        remove.textContent = "Remove";
+        remove.setAttribute("aria-label", "Remove " + day.label + " time range " + (index + 1));
+        remove.addEventListener("click", () => {
+          const updated = (appointmentSettings.weekly_availability[day.key] || []).filter((_, rangeIndex) => rangeIndex !== index);
+          setWeeklyHours(day.key, updated);
+          renderAppointmentWeekly();
+        });
+        row.append(start, document.createTextNode("to"), end, remove);
+        ranges.append(row);
+      }
+      enabled.addEventListener("change", () => {
+        setWeeklyHours(day.key, enabled.checked ? [{start: "09:00", end: "17:00"}] : []);
+        renderAppointmentWeekly();
+      });
+      daySection.append(heading, ranges);
+      container.append(daySection);
     }
   };
   const renderAppointmentBlackouts = () => {
