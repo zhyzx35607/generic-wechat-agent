@@ -164,42 +164,6 @@ class ServiceOrderInput(BaseModel):
     milestones: list[ServiceOrderMilestoneInput] = Field(default_factory=list, max_length=100)
 
 
-class FAQEntryInput(BaseModel):
-    category: str = Field(min_length=1, max_length=100)
-    question: str = Field(min_length=1, max_length=500)
-    keywords: list[str] = Field(default_factory=list, max_length=100)
-    answer: str = Field(min_length=1, max_length=4000)
-    source_url: str = Field(min_length=1, max_length=1000)
-    effective_date: str = Field(min_length=10, max_length=10)
-
-
-class FAQEntryEditInput(BaseModel):
-    category: str | None = Field(default=None, max_length=100)
-    question: str | None = Field(default=None, max_length=500)
-    keywords: list[str] | None = Field(default=None, max_length=100)
-    answer: str | None = Field(default=None, max_length=4000)
-    source_url: str | None = Field(default=None, max_length=1000)
-    effective_date: str | None = Field(default=None, max_length=10)
-
-
-class FAQImportInput(BaseModel):
-    content: str = Field(min_length=1, max_length=2 * 1024 * 1024)
-
-
-class HandoffTicketUpdateInput(BaseModel):
-    assigned_to: str | None = Field(default=None, max_length=120)
-    status: str | None = Field(default=None, max_length=20)
-
-
-class HandoffNoteInput(BaseModel):
-    text: str = Field(min_length=1, max_length=4000)
-    author: str = Field(default="", max_length=120)
-
-
-class HandoffResponseInput(BaseModel):
-    text: str | None = Field(default=None, max_length=4000)
-
-
 _HUMAN_REQUEST = re.compile(
     r"转人工|人工客服|人工服务|真人客服|找真人|找客服|找工作人员|找人工|联系客服|联系工作人员|找人|"
     r"(?:talk|speak|connect|transfer)\s+(?:me\s+)?(?:to\s+)?(?:a\s+)?(?:human|person|agent)|"

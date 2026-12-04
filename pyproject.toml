@@ -37,5 +37,8 @@ G4W = ["agents/*.json", "assets/*.zip", "assets/console/*", "memory/sop/**/*", "
 testpaths = ["tests"]
 pythonpath = ["."]
 
+[tool.ruff]
+extend-exclude = [".agent-worktrees/**"]
+
 [tool.ruff.lint]
 select = ["E4", "E7", "E9", "F"]
