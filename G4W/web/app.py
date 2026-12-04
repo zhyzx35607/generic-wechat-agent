@@ -114,6 +114,42 @@ class OrderLookupCsvInput(BaseModel):
     mapping: dict[str, str] = Field(default_factory=dict)
 
 
+class FAQEntryInput(BaseModel):
+    category: str = Field(min_length=1, max_length=100)
+    question: str = Field(min_length=1, max_length=500)
+    keywords: list[str] = Field(default_factory=list, max_length=100)
+    answer: str = Field(min_length=1, max_length=4000)
+    source_url: str = Field(min_length=1, max_length=1000)
+    effective_date: str = Field(min_length=10, max_length=10)
+
+
+class FAQEntryEditInput(BaseModel):
+    category: str | None = Field(default=None, max_length=100)
+    question: str | None = Field(default=None, max_length=500)
+    keywords: list[str] | None = Field(default=None, max_length=100)
+    answer: str | None = Field(default=None, max_length=4000)
+    source_url: str | None = Field(default=None, max_length=1000)
+    effective_date: str | None = Field(default=None, max_length=10)
+
+
+class FAQImportInput(BaseModel):
+    content: str = Field(min_length=1, max_length=2 * 1024 * 1024)
+
+
+class HandoffTicketUpdateInput(BaseModel):
+    assigned_to: str | None = Field(default=None, max_length=120)
+    status: str | None = Field(default=None, max_length=20)
+
+
+class HandoffNoteInput(BaseModel):
+    text: str = Field(min_length=1, max_length=4000)
+    author: str = Field(default="", max_length=120)
+
+
+class HandoffResponseInput(BaseModel):
+    text: str | None = Field(default=None, max_length=4000)
+
+
 class ServiceOrderMilestoneInput(BaseModel):
     title: str = Field(min_length=1, max_length=120)
     status: str = Field(min_length=1, max_length=20)
@@ -126,6 +162,37 @@ class ServiceOrderInput(BaseModel):
     title: str = Field(min_length=1, max_length=200)
     expected_completion: str = Field(min_length=1, max_length=10)
     milestones: list[ServiceOrderMilestoneInput] = Field(default_factory=list, max_length=100)
+
+
+_HUMAN_REQUEST = re.compile(
+    r"转人工|人工客服|人工服务|真人客服|找真人|找客服|找工作人员|找人工|联系客服|联系工作人员|找人|"
+    r"(?:talk|speak|connect|transfer)\s+(?:me\s+)?(?:to\s+)?(?:a\s+)?(?:human|person|agent)|"
+    r"(?:human|person|agent)\s+(?:support|please)|customer service representative",
+    re.IGNORECASE,
+)
+
+
+def _requests_human(text: str) -> bool:
+    normalized = re.sub(r"\s+", " ", text or "").strip().casefold()
+    if normalized in {"客服", "客服人员", "人工", "真人", "human", "person", "agent"}:
+        return True
+    return _HUMAN_REQUEST.search(normalized) is not None
+
+
+def _ticket_view(ticket: dict) -> dict:
+    return {
+        **ticket,
+        "question": ticket.get("original_question", ""),
+        "notes": ticket.get("internal_notes", []),
+        "suggested_reply": ticket.get("response_text", ""),
+    }
+
+
+def _render_faq_answer(entry: dict) -> str:
+    return (
+        f"{entry['answer'].strip()}\n来源：{entry['source_url']}\n匹配置信度：高\n"
+        "如需人工协助，请回复「人工客服」。"
+    )
 
 
 def quiet_hours_from_env() -> QuietHours | None:
@@ -159,6 +226,8 @@ def create_app(
     appointments = AppointmentBookingStore(config.state_dir)
     appointment_conversation = AppointmentConversation(appointments)
     lead_capture = LeadCaptureStore(config.state_dir)
+    faq_catalog = FAQCatalog(config.state_dir)
+    handoffs = HandoffStore(config.state_dir)
     service_orders = ServiceOrderStore(config.state_dir)
 
     @asynccontextmanager
@@ -175,6 +244,8 @@ def create_app(
     app.state.service_menu = service_menu
     app.state.appointments = appointments
     app.state.lead_capture = lead_capture
+    app.state.faq_catalog = faq_catalog
+    app.state.handoffs = handoffs
     app.state.service_orders = service_orders
     if not access_token:
         app.add_middleware(TrustedHostMiddleware, allowed_hosts=["localhost", "127.0.0.1", "testserver"])
@@ -573,31 +644,22 @@ def create_app(
         except ValueError:
             occurred_at = None
 
-        # Keep the explicit order command available even when a follower has
-        # another guided conversation in progress. Unrelated messages continue
-        # through their existing appointment, lead, FAQ, and menu routes.
-        progress_reply = service_order_reply_for(text, sender, service_orders)
-        lookup_reply = order_lookup_reply_for(text, config.state_dir)
-        if progress_reply is not None:
-            reply = progress_reply
-        elif lookup_reply is not None:
-            reply = lookup_reply
-        elif (
-            appointment_conversation.has_active_conversation(sender)
-            or appointment_conversation.is_customer_command(text)
-        ):
-            reply = appointment_conversation.respond(sender, text)
-        else:
-            lead_result = lead_capture.respond(
-                sender, text, occurred_at=occurred_at, message_id=message_id,
+        faq_match = None
+        if _requests_human(text):
+            ticket = handoffs.create_ticket(
+                sender, text, "human_requested", message_id=message_id, occurred_at=occurred_at,
             )
             reply = (
                 f"已为您转交人工客服，工作人员会尽快跟进。工单编号：{ticket['id']}\n"
                 "您可以继续发送消息补充问题。"
             )
         else:
+            # Keep explicit order commands available during another guided chat.
+            progress_reply = service_order_reply_for(text, sender, service_orders)
             lookup_reply = order_lookup_reply_for(text, config.state_dir)
-            if lookup_reply is not None:
+            if progress_reply is not None:
+                reply = progress_reply
+            elif lookup_reply is not None:
                 reply = lookup_reply
             elif (
                 appointment_conversation.has_active_conversation(sender)
