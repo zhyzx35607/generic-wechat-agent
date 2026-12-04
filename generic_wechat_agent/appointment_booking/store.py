@@ -179,7 +179,7 @@ class AppointmentBookingStore:
         with self._lock:
             settings = self.get_settings()
             service = self._service(settings, service_id)
-            appointments = self._appointments.read().get("appointments", [])
+            appointments = self._read_appointments()
             slots = self._slots(settings, service, appointments, slot_start.date(), 1)
             slot = next((item for item in slots if item["start"] == slot_start.isoformat(timespec="minutes")), None)
             if slot is None:
@@ -194,6 +194,9 @@ class AppointmentBookingStore:
                 raise ValueError("You already have this appointment.")
             booking = {
                 "id": uuid.uuid4().hex,
+                "code": self._new_booking_code({
+                    item.get("code") for item in appointments if item.get("code")
+                }),
                 "follower_id": follower,
                 "service_id": service["id"],
                 "service_name": service["name"],
@@ -211,14 +214,46 @@ class AppointmentBookingStore:
     def list_appointments(self, status: str | None = None) -> list[dict]:
         if status is not None and status not in {"confirmed", "cancelled"}:
             raise ValueError("status must be confirmed or cancelled.")
-        appointments = self._appointments.read().get("appointments", [])
-        if status:
-            appointments = [item for item in appointments if item.get("status") == status]
-        return sorted((dict(item) for item in appointments), key=lambda item: (item.get("start", ""), item.get("created_at", "")))
+        with self._lock:
+            appointments = self._read_appointments()
+            if status:
+                appointments = [item for item in appointments if item.get("status") == status]
+            return sorted(
+                (dict(item) for item in appointments),
+                key=lambda item: (item.get("start", ""), item.get("created_at", "")),
+            )
+
+    def customer_appointments(self, follower_id: str) -> list[dict]:
+        follower = str(follower_id or "").strip()
+        return [
+            appointment
+            for appointment in self.list_appointments()
+            if appointment.get("follower_id") == follower
+        ]
+
+    def cancel_customer_booking(self, follower_id: str, code: str) -> dict | None:
+        follower = str(follower_id or "").strip()
+        booking_code = str(code or "").strip().upper()
+        with self._lock:
+            appointments = self._read_appointments()
+            appointment = next(
+                (
+                    item for item in appointments
+                    if item.get("follower_id") == follower and item.get("code") == booking_code
+                ),
+                None,
+            )
+            if appointment is None:
+                return None
+            if appointment.get("status") != "cancelled":
+                appointment["status"] = "cancelled"
+                appointment["cancelled_at"] = datetime.now().isoformat(timespec="seconds")
+                self._appointments.write({"appointments": appointments})
+            return dict(appointment)
 
     def cancel_booking(self, appointment_id: str) -> dict:
         with self._lock:
-            appointments = self._appointments.read().get("appointments", [])
+            appointments = self._read_appointments()
             for appointment in appointments:
                 if appointment.get("id") != appointment_id:
                     continue
@@ -232,13 +267,38 @@ class AppointmentBookingStore:
     def confirmation_text(self, booking: dict) -> str:
         settings = self.get_settings()
         start = self._datetime(booking["start"])
-        return settings["confirmation_template"].format(
+        message = settings["confirmation_template"].format(
             service=booking.get("service_name", ""),
             date=start.date().isoformat(),
             time=start.strftime("%H:%M"),
             name=booking.get("name", ""),
             phone=booking.get("phone", ""),
         )
+        return (
+            f"{message}\n预约编号：{booking['code']}\n"
+            f"发送「我的预约」查看状态，发送「取消 {booking['code']}」取消。"
+        )
+
+    def _read_appointments(self) -> list[dict]:
+        appointments = self._appointments.read().get("appointments", [])
+        used_codes = {item.get("code") for item in appointments if item.get("code")}
+        changed = False
+        for appointment in appointments:
+            if appointment.get("code"):
+                continue
+            appointment["code"] = self._new_booking_code(used_codes)
+            used_codes.add(appointment["code"])
+            changed = True
+        if changed:
+            self._appointments.write({"appointments": appointments})
+        return appointments
+
+    @staticmethod
+    def _new_booking_code(used_codes: set[str]) -> str:
+        code = uuid.uuid4().hex[:8].upper()
+        while code in used_codes:
+            code = uuid.uuid4().hex[:8].upper()
+        return code
 
     @staticmethod
     def _date(value: str | date) -> date:

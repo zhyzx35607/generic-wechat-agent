@@ -490,7 +490,10 @@ def create_app(
         lookup_reply = order_lookup_reply_for(text, config.state_dir)
         if lookup_reply is not None:
             reply = lookup_reply
-        elif appointment_conversation.has_active_conversation(sender):
+        elif (
+            appointment_conversation.has_active_conversation(sender)
+            or appointment_conversation.is_customer_command(text)
+        ):
             reply = appointment_conversation.respond(sender, text)
         else:
             lead_result = lead_capture.respond(

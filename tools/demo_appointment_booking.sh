@@ -64,7 +64,7 @@ def request(path, *, method="GET", payload=None, body=None, headers=None):
         raise RuntimeError(f"{path} returned HTTP {error.code}: {error.read().decode(errors='replace')}") from error
 
 
-def signed_callback(content, message_id):
+def signed_callback(content, message_id, follower="follower-demo"):
     timestamp = str(int(time.time()))
     nonce = f"appointment-demo-{message_id}"
     signature = hashlib.sha1("".join(sorted((token, timestamp, nonce))).encode()).hexdigest()
@@ -72,7 +72,7 @@ def signed_callback(content, message_id):
     root = ET.Element("xml")
     fields = (
         ("ToUserName", "gh_demo_account"),
-        ("FromUserName", "follower-demo"),
+        ("FromUserName", follower),
         ("CreateTime", timestamp),
         ("MsgType", "text"),
         ("Content", content),
@@ -103,7 +103,7 @@ settings = {
     }],
     "weekly_availability": {day: [{"start": "09:00", "end": "12:00"}] for day in weekdays},
     "blackout_dates": [],
-    "slot_capacity": 2,
+    "slot_capacity": 1,
     "confirmation_template": "预约成功：{service}，{date} {time}。联系人 {name}，电话 {phone}。",
 }
 request("/api/appointments/settings", method="PUT", payload=settings, headers={"Accept": "application/json"})
@@ -125,7 +125,28 @@ appointment = appointments[0]
 assert appointment["status"] == "confirmed", appointment
 assert appointment["service_name"] == "示例咨询", appointment
 assert appointment["name"] == "张三" and appointment["phone"] == "13800000000", appointment
+booking_code = appointment["code"]
+assert booking_code in confirmation, confirmation
 print("\nOwner console appointment list:")
 print(json.dumps(appointment, ensure_ascii=False, indent=2))
-print("\nAppointment callback walkthrough passed.")
+
+lookup = signed_callback("我的预约", 5)
+assert booking_code in lookup and "已确认" in lookup, lookup
+
+observer = "follower-appointment-smoke"
+assert "示例咨询" in signed_callback("预约", 6, observer)
+available_after_booking = signed_callback("1", 7, observer)
+booked_time = appointment["start"].replace("T", " ")
+assert booked_time not in available_after_booking, available_after_booking
+
+cancellation = signed_callback(f"取消 {booking_code}", 8)
+assert "已取消预约" in cancellation, cancellation
+owner_view = json.loads(request("/api/appointments").decode("utf-8"))
+cancelled = next(item for item in owner_view["appointments"] if item["id"] == appointment["id"])
+assert cancelled["status"] == "cancelled", cancelled
+
+assert "示例咨询" in signed_callback("预约", 9, observer)
+available_after_cancellation = signed_callback("1", 10, observer)
+assert booked_time in available_after_cancellation, available_after_cancellation
+print("\nCallback and owner-console smoke passed: appointment booked, viewed, cancelled, and returned to availability.")
 PY

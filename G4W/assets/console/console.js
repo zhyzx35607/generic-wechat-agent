@@ -1228,7 +1228,12 @@
       const details = document.createElement("p");
       details.textContent = dateTimeLabel(booking);
       const contact = document.createElement("p");
-      contact.textContent = [booking.name, booking.phone].filter(Boolean).join(" · ") || booking.follower_id || "Contact not provided";
+      contact.textContent = [
+        booking.code ? "Booking " + booking.code : "",
+        booking.name,
+        booking.phone,
+        booking.follower_id,
+      ].filter(Boolean).join(" · ") || "Contact not provided";
       item.append(top, details, contact);
       if (bookingStatus === "confirmed") {
         const cancel = document.createElement("button");

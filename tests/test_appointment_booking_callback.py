@@ -42,3 +42,13 @@ def test_callback_guides_follower_from_service_to_confirmed_appointment(tmp_path
     assert appointments[0]["status"] == "confirmed"
     assert appointments[0]["name"] == "张三"
     assert appointments[0]["phone"] == "13800138000"
+    assert appointments[0]["code"] in confirmation
+
+    code = appointments[0]["code"]
+    lookup = AppointmentConversation(store).respond("follower-1", "我的预约")
+    assert code in lookup and "已确认" in lookup
+    assert "没有找到" in AppointmentConversation(store).respond("follower-2", f"查询预约 {code}")
+
+    cancellation = AppointmentConversation(store).respond("follower-1", f"取消 {code}")
+    assert "已取消预约" in cancellation
+    assert store.list_appointments()[0]["status"] == "cancelled"

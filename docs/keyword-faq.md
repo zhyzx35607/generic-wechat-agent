@@ -22,7 +22,7 @@ Changes take effect on the next callback request. FAQ matches and the built-in h
 
 ## Accept appointments
 
-In the console's Appointments section, publish services with a duration, set weekly opening hours, add blackout dates, and choose the number of bookings allowed per slot. The confirmation template supports `{service}`, `{date}`, `{time}`, `{name}`, and `{phone}`. A follower can send `预约` to the Official Account, choose a service and an available time by number, then reply with a name and phone number. Confirmed bookings and their cancellation status appear in the owner console.
+In the console's Appointments section, publish services with a duration, set weekly opening hours, add blackout dates, and choose the number of bookings allowed per slot. The confirmation template supports `{service}`, `{date}`, `{time}`, `{name}`, and `{phone}`. A follower can send `预约` to the Official Account, choose a service and an available time by number, then reply with a name and phone number. The confirmation includes a booking code. Customers can send `我的预约` to view status or `取消 CODE` to cancel. Confirmed bookings and their cancellation status appear in the owner console.
 
 To run the complete local callback walkthrough, use:
 
@@ -30,7 +30,7 @@ To run the complete local callback walkthrough, use:
 bash tools/demo_appointment_booking.sh
 ```
 
-It starts the actual application with isolated state, publishes one synthetic service, sends signed WeChat XML requests, and verifies the confirmed appointment through the owner appointment list API.
+It starts the actual application with isolated state, publishes one synthetic service, sends signed WeChat XML requests, and verifies customer lookup and cancellation through the callback plus the updated status and reopened slot through the owner API.
 
 ## Collect service requests
 

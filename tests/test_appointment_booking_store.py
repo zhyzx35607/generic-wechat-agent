@@ -52,7 +52,10 @@ def test_booking_confirmation_and_cancellation_release_capacity(tmp_path):
     store = AppointmentBookingStore(tmp_path)
     store.update_settings(settings())
     first = store.create_booking("follower-1", "consult", "2030-01-07T09:00", "Lin", "+86 12345678")
-    assert store.confirmation_text(first) == "咨询 2030-01-07 09:00 Lin +86 12345678"
+    confirmation = store.confirmation_text(first)
+    assert confirmation.startswith("咨询 2030-01-07 09:00 Lin +86 12345678\n预约编号：")
+    assert "发送「我的预约」" in confirmation
+    assert f"发送「取消 {first['code']}」" in confirmation
     assert store.available_slots("consult", "2030-01-07", days=1)[0]["start"] == "2030-01-07T09:30"
 
     cancelled = store.cancel_booking(first["id"])

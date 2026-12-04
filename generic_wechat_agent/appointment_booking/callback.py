@@ -11,6 +11,10 @@ from .store import AppointmentBookingStore
 
 _PHONE = re.compile(r"(?:\+?[0-9][0-9 ()-]{5,18}[0-9])")
 _ENTRY_WORDS = {"预约", "预约服务", "book", "booking", "appointment", "book appointment"}
+_LOOKUP_CODE = re.compile(r"^(?:查询预约|查看预约|booking)\s+([a-z0-9]{6,16})$", re.IGNORECASE)
+_CANCEL_CODE = re.compile(r"^(?:取消预约|取消|cancel)\s+([a-z0-9]{6,16})$", re.IGNORECASE)
+_LOOKUP_WORDS = {"我的预约", "查询预约", "查看预约", "my bookings", "my booking"}
+_CANCEL_WORDS = {"取消", "取消预约"}
 _SLOTS_PER_PAGE = 10
 
 
@@ -29,6 +33,16 @@ class AppointmentConversation:
         with self._lock:
             return follower in self._state.read()
 
+    @staticmethod
+    def is_customer_command(text: str) -> bool:
+        normalized = re.sub(r"\s+", " ", str(text or "").strip()).casefold()
+        return (
+            normalized in _LOOKUP_WORDS
+            or normalized in _CANCEL_WORDS
+            or _LOOKUP_CODE.fullmatch(normalized) is not None
+            or _CANCEL_CODE.fullmatch(normalized) is not None
+        )
+
     def respond(self, follower_id: str, text: str) -> str | None:
         follower = str(follower_id or "").strip()
         message = str(text or "").strip()
@@ -39,6 +53,16 @@ class AppointmentConversation:
             states = self._state.read()
             state = states.get(follower)
             normalized = re.sub(r"\s+", " ", message).casefold()
+            lookup = _LOOKUP_CODE.fullmatch(normalized)
+            if lookup:
+                return self._lookup_customer_booking(follower, lookup.group(1))
+            cancellation = _CANCEL_CODE.fullmatch(normalized)
+            if cancellation:
+                return self._cancel_customer_booking(follower, cancellation.group(1))
+            if normalized in _LOOKUP_WORDS:
+                return self._customer_bookings_reply(follower)
+            if normalized in _CANCEL_WORDS:
+                return self._cancel_instructions(follower)
             if self._is_entry(normalized):
                 state = {"step": "service"}
                 states[follower] = state
@@ -153,6 +177,67 @@ class AppointmentConversation:
         states.pop(follower, None)
         self._state.write(states)
         return self.store.confirmation_text(booking)
+
+    def _customer_bookings_reply(self, follower: str) -> str:
+        bookings = self.store.customer_appointments(follower)
+        if not bookings:
+            return "目前没有预约记录。发送「预约」查看可预约服务。"
+        lines = ["您的预约记录："]
+        for booking in reversed(bookings[-5:]):
+            status = "已确认" if booking["status"] == "confirmed" else "已取消"
+            lines.append(
+                f"{booking['code']} · {booking['service_name']} · "
+                f"{self._format_slot(booking['start'])} · {status}"
+            )
+        active = [booking for booking in bookings if booking["status"] == "confirmed"]
+        if active:
+            sample_code = active[-1]["code"]
+            lines.append(
+                f"查询单条记录请发送「查询预约 编号」。取消预约请发送「取消 编号」，"
+                f"例如「取消 {sample_code}」。"
+            )
+        return "\n".join(lines)
+
+    def _lookup_customer_booking(self, follower: str, code: str) -> str:
+        booking = next(
+            (
+                item for item in self.store.customer_appointments(follower)
+                if item.get("code") == code.upper()
+            ),
+            None,
+        )
+        if booking is None:
+            return "没有找到该预约编号对应的记录。发送「我的预约」查看您的预约编号。"
+        status = "已确认" if booking["status"] == "confirmed" else "已取消"
+        return (
+            f"预约编号：{booking['code']}\n"
+            f"服务：{booking['service_name']}\n"
+            f"时间：{self._format_slot(booking['start'])}\n"
+            f"状态：{status}"
+        )
+
+    def _cancel_customer_booking(self, follower: str, code: str) -> str:
+        booking = self.store.cancel_customer_booking(follower, code)
+        if booking is None:
+            return "没有找到该预约编号对应的记录。发送「我的预约」查看您的预约编号。"
+        return (
+            f"已取消预约 {booking['code']}（{booking['service_name']}，"
+            f"{self._format_slot(booking['start'])}）。如需其他时段，请发送「预约」。"
+        )
+
+    def _cancel_instructions(self, follower: str) -> str:
+        bookings = [
+            item for item in self.store.customer_appointments(follower)
+            if item["status"] == "confirmed"
+        ]
+        if not bookings:
+            return "目前没有可取消的预约。发送「我的预约」查看预约记录。"
+        lines = ["可取消的预约："]
+        lines.extend(
+            f"{item['code']} · {self._format_slot(item['start'])} · 发送「取消 {item['code']}」取消"
+            for item in bookings[-5:]
+        )
+        return "\n".join(lines)
 
     @staticmethod
     def _numbered_choice(message: str, options: list[dict]) -> dict | None:
