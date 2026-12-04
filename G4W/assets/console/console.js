@@ -23,6 +23,7 @@
   let orderPreviewSequence = 0;
   let orderCanPublish = false;
   let orderPublishPending = false;
+  let serviceOrders = [];
   const orderFields = [
     {key: "order_number", label: "Order number", required: true},
     {key: "phone_suffix", label: "Phone number suffix", required: true},
@@ -791,6 +792,247 @@
       $("order-publish").disabled = !orderCanPublish;
     }
   });
+  const serviceOrderStatuses = ["待处理", "进行中", "已完成"];
+  const customerServiceOrderMessage = (order) => {
+    const milestones = Array.isArray(order.milestones) ? order.milestones : [];
+    const latest = order.latest_update || (milestones.length
+      ? [milestones[milestones.length - 1].updated_at, `${milestones[milestones.length - 1].title}（${milestones[milestones.length - 1].status}）`].filter(Boolean).join(" · ")
+      : "暂无更新");
+    const timeline = milestones.length
+      ? milestones.map((item) => `• ${item.title}：${item.status}`).join("\n")
+      : "• 暂无更新";
+    return `订单进度：${order.order_number}\n服务内容：${order.title}\n当前状态：${order.status || "待处理"}\n预计完成：${order.expected_completion || "待确认"}\n进度时间线：\n${timeline}\n最新更新：${latest}`;
+  };
+  const serviceOrderField = (labelText, value, type = "text", maxLength = 160) => {
+    const label = document.createElement("label");
+    label.className = "service-order-field";
+    label.textContent = labelText;
+    const input = document.createElement("input");
+    input.type = type;
+    input.maxLength = maxLength;
+    input.value = value || "";
+    input.required = true;
+    label.append(input);
+    return {label, input};
+  };
+  const serviceOrderStatusSelect = (value) => {
+    const select = document.createElement("select");
+    select.setAttribute("aria-label", "Milestone status");
+    for (const status of serviceOrderStatuses) {
+      const option = document.createElement("option");
+      option.value = status;
+      option.textContent = status;
+      select.append(option);
+    }
+    select.value = serviceOrderStatuses.includes(value) ? value : "待处理";
+    return select;
+  };
+  const renderServiceOrders = () => {
+    const container = $("service-order-list");
+    container.replaceChildren();
+    container.classList.toggle("empty", !serviceOrders.length);
+    if (!serviceOrders.length) {
+      container.textContent = "No service orders yet.";
+      return;
+    }
+    for (const order of serviceOrders) {
+      const card = document.createElement("article");
+      card.className = "service-order-card";
+      const heading = document.createElement("div");
+      heading.className = "service-order-card-heading";
+      const headingText = document.createElement("div");
+      const number = document.createElement("strong");
+      number.textContent = `${order.order_number} · ${order.title}`;
+      const customer = document.createElement("small");
+      customer.textContent = `WeChat customer ID: ${order.customer_id}`;
+      headingText.append(number, customer);
+      const state = document.createElement("span");
+      state.className = "service-order-state" + (order.status === "已完成" ? " completed" : "");
+      state.textContent = order.status || "进行中";
+      heading.append(headingText, state);
+
+      const editForm = document.createElement("form");
+      editForm.className = "service-order-edit-form";
+      const customerField = serviceOrderField("WeChat customer ID", order.customer_id, "text", 200);
+      const numberField = serviceOrderField("Order number", order.order_number, "text", 100);
+      const titleField = serviceOrderField("Service title", order.title, "text", 200);
+      const expectedField = serviceOrderField("Expected completion", order.expected_completion, "date", 10);
+      const fields = [customerField, numberField, titleField, expectedField];
+      for (const field of fields) editForm.append(field.label);
+      const timelineHeading = document.createElement("div");
+      timelineHeading.className = "service-order-timeline-heading";
+      const timelineLabel = document.createElement("strong");
+      timelineLabel.textContent = "Editable milestones";
+      timelineHeading.append(timelineLabel);
+      const milestoneList = document.createElement("div");
+      milestoneList.className = "service-order-milestones";
+      const milestones = Array.isArray(order.milestones) ? order.milestones : [];
+      milestones.forEach((milestone, index) => {
+        const row = document.createElement("div");
+        row.className = "service-order-milestone-row";
+        const title = document.createElement("input");
+        title.type = "text";
+        title.maxLength = 120;
+        title.value = milestone.title || "";
+        title.setAttribute("aria-label", `Milestone ${index + 1} title`);
+        title.required = true;
+        const status = serviceOrderStatusSelect(milestone.status);
+        const updated = document.createElement("small");
+        updated.textContent = milestone.updated_at || "";
+        row.append(title, status, updated);
+        milestoneList.append(row);
+        milestone._titleInput = title;
+        milestone._statusInput = status;
+        milestone._updatedLabel = updated;
+      });
+      const saveRow = document.createElement("div");
+      saveRow.className = "service-order-save-row";
+      const save = document.createElement("button");
+      save.type = "submit";
+      save.className = "primary";
+      save.textContent = "Save order and milestones";
+      saveRow.append(save);
+      editForm.append(timelineHeading, milestoneList, saveRow);
+      const previewWrap = document.createElement("section");
+      previewWrap.className = "service-order-preview-wrap";
+      const previewTitle = document.createElement("strong");
+      previewTitle.textContent = "Customer message preview";
+      const preview = document.createElement("pre");
+      preview.className = "service-order-preview";
+      let previewHasEdits = false;
+      const updatePreview = () => {
+        const previewMilestones = milestones.map((item) => ({
+          title: item._titleInput.value,
+          status: item._statusInput.value,
+          updated_at: item.updated_at,
+        }));
+        const latestMilestone = previewMilestones[previewMilestones.length - 1];
+        const previewOrder = {
+          ...order,
+          customer_id: customerField.input.value,
+          order_number: numberField.input.value,
+          title: titleField.input.value,
+          expected_completion: expectedField.input.value,
+          status: previewMilestones.at(-1)?.status || order.status || "待处理",
+          latest_update: previewHasEdits && latestMilestone
+            ? [latestMilestone.updated_at, `${latestMilestone.title}（${latestMilestone.status}）`].filter(Boolean).join(" · ")
+            : order.latest_update,
+          milestones: previewMilestones,
+        };
+        preview.textContent = customerServiceOrderMessage(previewOrder);
+      };
+      milestones.forEach((milestone) => {
+        const markMilestoneUpdated = () => {
+          milestone.updated_at = new Date().toISOString();
+          milestone._updatedLabel.textContent = milestone.updated_at;
+          previewHasEdits = true;
+          updatePreview();
+        };
+        milestone._titleInput.addEventListener("input", markMilestoneUpdated);
+        milestone._statusInput.addEventListener("change", markMilestoneUpdated);
+      });
+      fields.forEach((field) => field.input.addEventListener("input", () => { previewHasEdits = true; updatePreview(); }));
+      milestoneList.addEventListener("input", () => { previewHasEdits = true; updatePreview(); });
+      milestoneList.addEventListener("change", () => { previewHasEdits = true; updatePreview(); });
+      updatePreview();
+      previewWrap.append(previewTitle, preview);
+      editForm.addEventListener("submit", async (event) => {
+        event.preventDefault();
+        const payload = {
+          customer_id: customerField.input.value.trim(),
+          order_number: numberField.input.value.trim(),
+          title: titleField.input.value.trim(),
+          expected_completion: expectedField.input.value,
+          milestones: milestones.map((item) => ({
+            title: item._titleInput.value.trim(),
+            status: item._statusInput.value,
+            ...(item.updated_at ? {updated_at: item.updated_at} : {}),
+          })),
+        };
+        try {
+          await api("/api/service-orders/" + encodeURIComponent(order.id), {method: "PUT", body: JSON.stringify(payload)});
+          await loadServiceOrders();
+          toast("Service order saved");
+        } catch (error) { showError(error); }
+      });
+
+      const progressForm = document.createElement("form");
+      progressForm.className = "service-order-progress-form";
+      const progressTitle = document.createElement("input");
+      progressTitle.type = "text";
+      progressTitle.maxLength = 120;
+      progressTitle.placeholder = "Describe the latest update";
+      progressTitle.setAttribute("aria-label", "Latest progress update");
+      progressTitle.required = true;
+      const progressStatus = serviceOrderStatusSelect("进行中");
+      const progressButton = document.createElement("button");
+      progressButton.type = "submit";
+      progressButton.className = "secondary";
+      progressButton.textContent = "Add progress update";
+      progressForm.append(progressTitle, progressStatus, progressButton);
+      progressForm.addEventListener("submit", async (event) => {
+        event.preventDefault();
+        try {
+          await api("/api/service-orders/" + encodeURIComponent(order.id) + "/milestones", {
+            method: "POST",
+            body: JSON.stringify({title: progressTitle.value.trim(), status: progressStatus.value}),
+          });
+          await loadServiceOrders();
+          toast("Progress updated");
+        } catch (error) { showError(error); }
+      });
+      const complete = document.createElement("button");
+      complete.type = "button";
+      complete.className = "secondary service-order-complete";
+      complete.textContent = order.status === "已完成" ? "Order completed" : "Mark order complete";
+      complete.disabled = order.status === "已完成";
+      complete.addEventListener("click", async () => {
+        try {
+          await api("/api/service-orders/" + encodeURIComponent(order.id) + "/milestones", {
+            method: "POST",
+            body: JSON.stringify({title: "服务完成", status: "已完成"}),
+          });
+          await loadServiceOrders();
+          toast("Order completed");
+        } catch (error) { showError(error); }
+      });
+      card.append(heading, editForm, progressForm, complete, previewWrap);
+      container.append(card);
+    }
+  };
+  const loadServiceOrders = async () => {
+    const data = await api("/api/service-orders");
+    serviceOrders = Array.isArray(data) ? data : data.orders || [];
+    renderServiceOrders();
+    const status = $("service-orders-status");
+    status.textContent = `${serviceOrders.length} service orders`;
+    status.classList.toggle("menu-published", serviceOrders.length > 0);
+  };
+  $("service-orders-refresh").addEventListener("click", () => loadServiceOrders().catch(showError));
+  $("service-order-create-form").addEventListener("submit", async (event) => {
+    event.preventDefault();
+    const form = event.currentTarget;
+    const values = new FormData(form);
+    const milestones = String(values.get("milestones") || "").split(/\r?\n/).map((title) => title.trim()).filter(Boolean)
+      .map((title) => ({title, status: "待处理"}));
+    if (!milestones.length) {
+      showError(new Error("Add at least one milestone."));
+      return;
+    }
+    const payload = {
+      customer_id: String(values.get("customer_id") || "").trim(),
+      order_number: String(values.get("order_number") || "").trim(),
+      title: String(values.get("title") || "").trim(),
+      expected_completion: String(values.get("expected_completion") || ""),
+      milestones,
+    };
+    try {
+      await api("/api/service-orders", {method: "POST", body: JSON.stringify(payload)});
+      form.reset();
+      await loadServiceOrders();
+      toast("Service order created");
+    } catch (error) { showError(error); }
+  });
   $("faq-add").addEventListener("click", () => renderFaqGroups([...readFaqGroups(), {name: "", keywords: [], answer: ""}]));
   $("faq-save").addEventListener("click", async () => {
     try { await saveFaqGroups(readFaqGroups(), "FAQ saved"); } catch(error) { showError(error); }
@@ -1358,6 +1600,7 @@
       await loadAppointments();
       await loadLeads();
       await loadOrderLookupStatus();
+      await loadServiceOrders();
       $("auth-form").hidden = true;
       setConnection("Connected", true);
       void followEvents(stream.signal);

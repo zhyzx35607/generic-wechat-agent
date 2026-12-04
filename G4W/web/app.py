@@ -26,6 +26,7 @@ from generic_wechat_agent.order_lookup import reply_for as order_lookup_reply_fo
 from generic_wechat_agent.order_lookup import preview_csv as preview_order_csv
 from generic_wechat_agent.order_lookup import publish_csv as publish_order_csv
 from generic_wechat_agent.service_menu import ServiceMenuStore
+from generic_wechat_agent.service_orders import ServiceOrderStore, reply_for as service_order_reply_for
 from generic_wechat_agent.lead_capture import LeadCaptureStore
 
 from ..channels.adapters import CLIChannel, WebChatChannel, WebhookChannel, WeixinChannelAdapter
@@ -110,6 +111,20 @@ class OrderLookupCsvInput(BaseModel):
     mapping: dict[str, str] = Field(default_factory=dict)
 
 
+class ServiceOrderMilestoneInput(BaseModel):
+    title: str = Field(min_length=1, max_length=120)
+    status: str = Field(min_length=1, max_length=20)
+    updated_at: str | None = Field(default=None, max_length=40)
+
+
+class ServiceOrderInput(BaseModel):
+    customer_id: str = Field(min_length=1, max_length=200)
+    order_number: str = Field(min_length=1, max_length=100)
+    title: str = Field(min_length=1, max_length=200)
+    expected_completion: str = Field(min_length=1, max_length=10)
+    milestones: list[ServiceOrderMilestoneInput] = Field(default_factory=list, max_length=100)
+
+
 def quiet_hours_from_env() -> QuietHours | None:
     window = os.environ.get("G4W_QUIET_HOURS", "")
     if not window:
@@ -141,6 +156,7 @@ def create_app(
     appointments = AppointmentBookingStore(config.state_dir)
     appointment_conversation = AppointmentConversation(appointments)
     lead_capture = LeadCaptureStore(config.state_dir)
+    service_orders = ServiceOrderStore(config.state_dir)
 
     @asynccontextmanager
     async def lifespan(_):
@@ -156,6 +172,7 @@ def create_app(
     app.state.service_menu = service_menu
     app.state.appointments = appointments
     app.state.lead_capture = lead_capture
+    app.state.service_orders = service_orders
     if not access_token:
         app.add_middleware(TrustedHostMiddleware, allowed_hosts=["localhost", "127.0.0.1", "testserver"])
 
@@ -257,6 +274,22 @@ def create_app(
     @app.post("/api/appointments/{appointment_id}/cancel", dependencies=web_access)
     async def cancel_appointment(appointment_id: str):
         return appointments.cancel_booking(appointment_id)
+
+    @app.get("/api/service-orders", dependencies=web_access)
+    async def list_service_orders():
+        return {"orders": service_orders.list_orders()}
+
+    @app.post("/api/service-orders", status_code=201, dependencies=web_access)
+    async def create_service_order(body: ServiceOrderInput):
+        return service_orders.create_order(body.model_dump())
+
+    @app.put("/api/service-orders/{order_id}", dependencies=web_access)
+    async def update_service_order(order_id: str, body: ServiceOrderInput):
+        return service_orders.update_order(order_id, body.model_dump())
+
+    @app.post("/api/service-orders/{order_id}/milestones", dependencies=web_access)
+    async def add_service_order_milestone(order_id: str, body: ServiceOrderMilestoneInput):
+        return service_orders.add_milestone(order_id, body.model_dump())
 
     @app.get("/api/state", dependencies=web_access)
     async def state():
@@ -487,8 +520,11 @@ def create_app(
         # Keep the explicit order command available even when a follower has
         # another guided conversation in progress. Unrelated messages continue
         # through their existing appointment, lead, FAQ, and menu routes.
+        progress_reply = service_order_reply_for(text, sender, service_orders)
         lookup_reply = order_lookup_reply_for(text, config.state_dir)
-        if lookup_reply is not None:
+        if progress_reply is not None:
+            reply = progress_reply
+        elif lookup_reply is not None:
             reply = lookup_reply
         elif (
             appointment_conversation.has_active_conversation(sender)

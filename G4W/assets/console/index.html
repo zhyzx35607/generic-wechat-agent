@@ -116,5 +116,25 @@
       <div class="order-publish-row"><button id="order-publish" class="primary" type="button" disabled>Publish dataset</button><span id="order-publish-note">The current lookup data stays active until you publish this CSV.</span></div>
     </div>
   </section>
+  <section id="service-orders-panel" class="panel service-orders-panel">
+    <div class="panel-heading"><div><span class="eyebrow">WECHAT SERVICE PROGRESS</span><h2>Service orders</h2></div><div class="service-orders-heading-actions"><span id="service-orders-status" class="mode">Loading…</span><button id="service-orders-refresh" class="secondary" type="button">Refresh</button></div></div>
+    <div class="service-orders-content">
+      <section class="service-order-create" aria-label="Create service order">
+        <div class="service-orders-section-heading"><h3>Create an order</h3><span>Customers can send 订单进度 to check orders bound to their WeChat ID.</span></div>
+        <form id="service-order-create-form" class="service-order-form">
+          <label>WeChat customer ID<input name="customer_id" maxlength="200" placeholder="OpenID or follower ID" required></label>
+          <label>Order number<input name="order_number" maxlength="100" required></label>
+          <label>Service title<input name="title" maxlength="200" placeholder="例如：手机屏幕维修" required></label>
+          <label>Expected completion<input name="expected_completion" type="date" required></label>
+          <label class="service-order-milestones-field">Initial milestones<textarea name="milestones" rows="3" placeholder="每行一个节点，例如：已受理&#10;检测中" required></textarea><small>One milestone per line. You can edit titles and statuses after creating the order.</small></label>
+          <button class="primary" type="submit">Create service order</button>
+        </form>
+      </section>
+      <section class="service-order-list-section" aria-label="Manage service orders">
+        <div class="service-orders-section-heading"><h3>Orders and customer preview</h3><span>Save edits to the timeline or add a progress update.</span></div>
+        <div id="service-order-list" class="service-order-list empty" aria-live="polite">No service orders yet.</div>
+      </section>
+    </div>
+  </section>
 </main><footer>G4W · Your memory. Your device. <span>Long-term facts supersede older values; workflows record each step.</span></footer><dialog id="toast" aria-live="polite"></dialog>
 </body></html>
