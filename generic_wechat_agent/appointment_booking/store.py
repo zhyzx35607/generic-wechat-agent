@@ -1,9 +1,11 @@
 from __future__ import annotations
 
+import fcntl
 import re
 import string
 import threading
 import uuid
+from contextlib import contextmanager
 from datetime import date, datetime, time, timedelta
 from pathlib import Path
 
@@ -13,6 +15,18 @@ from G4W.core.storage import JsonStore
 _WEEKDAYS = ("mon", "tue", "wed", "thu", "fri", "sat", "sun")
 _TEMPLATE_FIELDS = {"service", "date", "time", "name", "phone"}
 _PHONE = re.compile(r"^[+()0-9 .-]{6,32}$")
+
+
+@contextmanager
+def _exclusive_file_lock(path: Path):
+    """Serialize appointment read-modify-write operations across app processes."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with path.open("a", encoding="utf-8") as lock_file:
+        fcntl.flock(lock_file.fileno(), fcntl.LOCK_EX)
+        try:
+            yield
+        finally:
+            fcntl.flock(lock_file.fileno(), fcntl.LOCK_UN)
 
 
 def default_settings() -> dict:
@@ -146,6 +160,7 @@ class AppointmentBookingStore:
         self.state_dir = Path(state_dir)
         self._settings = JsonStore(self.state_dir / "appointment-settings.json", default_settings())
         self._appointments = JsonStore(self.state_dir / "appointments.json", {"appointments": []})
+        self._transaction_lock = self.state_dir / "appointments.lock"
         self._lock = threading.RLock()
 
     def get_settings(self) -> dict:
@@ -153,7 +168,7 @@ class AppointmentBookingStore:
 
     def update_settings(self, payload: dict) -> dict:
         validated = validate_settings(payload)
-        with self._lock:
+        with self._lock, _exclusive_file_lock(self._transaction_lock):
             self._settings.write(validated)
         return validated
 
@@ -161,7 +176,7 @@ class AppointmentBookingStore:
         if isinstance(days, bool) or not isinstance(days, int) or not 1 <= days <= 60:
             raise ValueError("days must be an integer between 1 and 60.")
         start_day = self._date(start_date)
-        with self._lock:
+        with self._lock, _exclusive_file_lock(self._transaction_lock):
             settings = self.get_settings()
             service = self._service(settings, service_id)
             appointments = self._appointments.read().get("appointments", [])
@@ -176,7 +191,7 @@ class AppointmentBookingStore:
         if not _PHONE.fullmatch(contact_phone):
             raise ValueError("Phone must contain 6 to 32 digits or common phone punctuation.")
         slot_start = self._datetime(start)
-        with self._lock:
+        with self._lock, _exclusive_file_lock(self._transaction_lock):
             settings = self.get_settings()
             service = self._service(settings, service_id)
             appointments = self._read_appointments()
@@ -214,7 +229,7 @@ class AppointmentBookingStore:
     def list_appointments(self, status: str | None = None) -> list[dict]:
         if status is not None and status not in {"confirmed", "cancelled"}:
             raise ValueError("status must be confirmed or cancelled.")
-        with self._lock:
+        with self._lock, _exclusive_file_lock(self._transaction_lock):
             appointments = self._read_appointments()
             if status:
                 appointments = [item for item in appointments if item.get("status") == status]
@@ -234,7 +249,7 @@ class AppointmentBookingStore:
     def cancel_customer_booking(self, follower_id: str, code: str) -> dict | None:
         follower = str(follower_id or "").strip()
         booking_code = str(code or "").strip().upper()
-        with self._lock:
+        with self._lock, _exclusive_file_lock(self._transaction_lock):
             appointments = self._read_appointments()
             appointment = next(
                 (
@@ -252,7 +267,7 @@ class AppointmentBookingStore:
             return dict(appointment)
 
     def cancel_booking(self, appointment_id: str) -> dict:
-        with self._lock:
+        with self._lock, _exclusive_file_lock(self._transaction_lock):
             appointments = self._read_appointments()
             for appointment in appointments:
                 if appointment.get("id") != appointment_id:

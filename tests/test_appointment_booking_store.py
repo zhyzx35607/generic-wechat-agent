@@ -1,4 +1,6 @@
+from concurrent.futures import ThreadPoolExecutor
 from datetime import date
+from threading import Barrier
 
 import pytest
 
@@ -78,3 +80,25 @@ def test_invalid_schedule_and_unavailable_booking_are_rejected(tmp_path):
     store.update_settings(settings())
     with pytest.raises(ValueError, match="no longer available"):
         store.create_booking("follower-1", "consult", "2030-01-07T10:30", "Lin", "12345678")
+
+
+def test_concurrent_customers_cannot_take_the_same_last_place(tmp_path):
+    AppointmentBookingStore(tmp_path).update_settings(settings())
+    start_together = Barrier(2)
+
+    def book(follower_id):
+        store = AppointmentBookingStore(tmp_path)
+        start_together.wait()
+        try:
+            return store.create_booking(
+                follower_id, "consult", "2030-01-07T09:00", follower_id, "12345678",
+            )
+        except ValueError as error:
+            return str(error)
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        results = list(pool.map(book, ("follower-1", "follower-2")))
+
+    assert sum(isinstance(result, dict) for result in results) == 1
+    assert "no longer available" in next(result for result in results if isinstance(result, str))
+    assert len(AppointmentBookingStore(tmp_path).list_appointments("confirmed")) == 1
