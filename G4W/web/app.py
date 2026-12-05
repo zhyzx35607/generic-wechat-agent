@@ -362,6 +362,10 @@ def create_app(
     async def list_appointments(status: str | None = Query(default=None, max_length=20)):
         return {"appointments": appointments.list_appointments(status)}
 
+    @app.post("/api/appointments/{appointment_id}/confirm", dependencies=web_access)
+    async def confirm_appointment(appointment_id: str):
+        return appointments.confirm_booking(appointment_id)
+
     @app.post("/api/appointments/{appointment_id}/cancel", dependencies=web_access)
     async def cancel_appointment(appointment_id: str):
         return appointments.cancel_booking(appointment_id)

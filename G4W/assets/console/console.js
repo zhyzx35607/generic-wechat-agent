@@ -2100,6 +2100,18 @@
     if (Number.isNaN(parsed.getTime())) return String(value).replace("T", " ");
     return new Intl.DateTimeFormat(undefined, {dateStyle: "medium", timeStyle: "short"}).format(parsed);
   };
+  const updateAppointment = async (booking, action, button) => {
+    button.disabled = true;
+    try {
+      await api("/api/appointments/" + encodeURIComponent(booking.id) + "/" + action, {method: "POST"});
+      toast(action === "confirm" ? "Appointment confirmed" : "Appointment cancelled");
+      await loadAppointments();
+    } catch (error) {
+      showError(error);
+    } finally {
+      button.disabled = false;
+    }
+  };
   const renderAppointments = (appointments) => {
     const container = $("appointment-list");
     container.replaceChildren();
@@ -2117,8 +2129,9 @@
       service.textContent = booking.service_name || booking.service || booking.service_id || "Appointment";
       const status = document.createElement("span");
       const bookingStatus = String(booking.status || "confirmed").toLowerCase();
-      status.className = "appointment-booking-status" + (["cancelled", "canceled"].includes(bookingStatus) ? " cancelled" : "");
-      status.textContent = bookingStatus;
+      status.className = "appointment-booking-status" +
+        (bookingStatus === "pending" ? " pending" : (["cancelled", "canceled"].includes(bookingStatus) ? " cancelled" : ""));
+      status.textContent = bookingStatus === "pending" ? "Awaiting confirmation" : bookingStatus;
       top.append(service, status);
       const details = document.createElement("p");
       details.textContent = dateTimeLabel(booking);
@@ -2130,24 +2143,24 @@
         booking.follower_id,
       ].filter(Boolean).join(" · ") || "Contact not provided";
       item.append(top, details, contact);
-      if (bookingStatus === "confirmed") {
+      if (["pending", "confirmed"].includes(bookingStatus)) {
+        const actions = document.createElement("div");
+        actions.className = "appointment-actions";
+        if (bookingStatus === "pending") {
+          const confirm = document.createElement("button");
+          confirm.type = "button";
+          confirm.className = "primary";
+          confirm.textContent = "Confirm booking";
+          confirm.addEventListener("click", () => updateAppointment(booking, "confirm", confirm));
+          actions.append(confirm);
+        }
         const cancel = document.createElement("button");
         cancel.type = "button";
         cancel.className = "danger";
         cancel.textContent = "Cancel booking";
-        cancel.addEventListener("click", async () => {
-          cancel.disabled = true;
-          try {
-            await api("/api/appointments/" + encodeURIComponent(booking.id) + "/cancel", {method: "POST"});
-            toast("Appointment cancelled");
-            await loadAppointments();
-          } catch (error) {
-            showError(error);
-          } finally {
-            cancel.disabled = false;
-          }
-        });
-        item.append(cancel);
+        cancel.addEventListener("click", () => updateAppointment(booking, "cancel", cancel));
+        actions.append(cancel);
+        item.append(actions);
       }
       container.append(item);
     }
