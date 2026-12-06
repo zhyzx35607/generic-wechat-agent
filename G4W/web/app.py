@@ -8,6 +8,7 @@ import json
 import os
 import re
 import time
+import urllib.parse
 import xml.etree.ElementTree as ET
 from contextlib import asynccontextmanager
 from datetime import time as time_of_day
@@ -31,6 +32,7 @@ from generic_wechat_agent.order_lookup import publish_csv as publish_order_csv
 from generic_wechat_agent.service_menu import ServiceMenuStore
 from generic_wechat_agent.service_orders import ServiceOrderStore, reply_for as service_order_reply_for
 from generic_wechat_agent.lead_capture import LeadCaptureStore
+from generic_wechat_agent.resource_pickup import ResourcePickupStore
 
 from ..channels.adapters import CLIChannel, WebChatChannel, WebhookChannel, WeixinChannelAdapter
 from ..channels.base import ChannelRegistry, InboundMessage
@@ -164,6 +166,13 @@ class ServiceOrderInput(BaseModel):
     milestones: list[ServiceOrderMilestoneInput] = Field(default_factory=list, max_length=100)
 
 
+class ResourceInput(BaseModel):
+    name: str = Field(min_length=1, max_length=120)
+    description: str = Field(default="", max_length=2000)
+    keyword: str = Field(min_length=1, max_length=80)
+    download_url: str = Field(min_length=1, max_length=2000)
+
+
 _HUMAN_REQUEST = re.compile(
     r"转人工|人工客服|人工服务|真人客服|找真人|找客服|找工作人员|找人工|联系客服|联系工作人员|找人|"
     r"(?:talk|speak|connect|transfer)\s+(?:me\s+)?(?:to\s+)?(?:a\s+)?(?:human|person|agent)|"
@@ -231,6 +240,7 @@ def create_app(
     faq_catalog = FAQCatalog(config.state_dir)
     handoffs = HandoffStore(config.state_dir)
     service_orders = ServiceOrderStore(config.state_dir)
+    resources = ResourcePickupStore(config.state_dir)
 
     @asynccontextmanager
     async def lifespan(_):
@@ -249,6 +259,7 @@ def create_app(
     app.state.faq_catalog = faq_catalog
     app.state.handoffs = handoffs
     app.state.service_orders = service_orders
+    app.state.resources = resources
     if not access_token:
         app.add_middleware(TrustedHostMiddleware, allowed_hosts=["localhost", "127.0.0.1", "testserver"])
 
@@ -350,6 +361,44 @@ def create_app(
     @app.post("/api/appointments/{appointment_id}/cancel", dependencies=web_access)
     async def cancel_appointment(appointment_id: str):
         return appointments.cancel_booking(appointment_id)
+
+    @app.get("/api/resources", dependencies=web_access)
+    async def list_resources():
+        return {"resources": resources.list_resources()}
+
+    @app.post("/api/resources", status_code=201, dependencies=web_access)
+    async def create_resource(body: ResourceInput):
+        return resources.create_link(body.name, body.description, body.keyword, body.download_url)
+
+    @app.post("/api/resources/upload", status_code=201, dependencies=web_access)
+    async def upload_resource(
+        request: Request,
+        name: str = Query(min_length=1, max_length=120),
+        description: str = Query(default="", max_length=2000),
+        keyword: str = Query(min_length=1, max_length=80),
+    ):
+        file_name = urllib.parse.unquote(request.headers.get("x-file-name", ""))
+        content = await request.body()
+        return resources.create_upload(name, description, keyword, file_name, content)
+
+    @app.post("/api/resources/{resource_id}/publish", dependencies=web_access)
+    async def publish_resource(resource_id: str):
+        return resources.publish(resource_id)
+
+    @app.post("/api/resources/{resource_id}/unpublish", dependencies=web_access)
+    async def unpublish_resource(resource_id: str):
+        return resources.unpublish(resource_id)
+
+    @app.get("/resource-pickup/files/{resource_id}")
+    async def download_resource(resource_id: str):
+        resource = resources.get_active_resource(resource_id)
+        if not resource or resource.get("delivery_type") != "file":
+            raise HTTPException(404, detail="资料不存在或已下架。")
+        try:
+            path = resources.file_path(resource)
+        except FileNotFoundError as exc:
+            raise HTTPException(404, detail="资料文件不存在。") from exc
+        return FileResponse(path, filename=resource["file_name"])
 
     @app.get("/api/service-orders", dependencies=web_access)
     async def list_service_orders():
@@ -648,6 +697,21 @@ def create_app(
 
         faq_match = None
         progress_reply = service_order_reply_for(text, sender, service_orders)
+        lookup_reply = order_lookup_reply_for(text, config.state_dir)
+        lead_sessions = lead_capture.store.read().get("sessions", {})
+        resource_pickup = None
+        if (
+            progress_reply is None
+            and lookup_reply is None
+            and not _requests_human(text)
+            and not appointment_conversation.has_active_conversation(sender)
+            and sender not in lead_sessions
+            and not appointment_conversation.is_customer_command(text)
+            and not service_menu.handles_message(sender, text)
+        ):
+            resource_pickup = resources.handle_message(
+                text, request_id=f"{sender}:{message_id}" if message_id else "",
+            )
         if progress_reply is not None:
             reply = progress_reply
         elif _requests_human(text):
@@ -661,7 +725,6 @@ def create_app(
         else:
             # Keep explicit order commands available during another guided chat.
             progress_reply = service_order_reply_for(text, sender, service_orders)
-            lookup_reply = order_lookup_reply_for(text, config.state_dir)
             if progress_reply is not None:
                 reply = progress_reply
             elif lookup_reply is not None:
@@ -671,6 +734,13 @@ def create_app(
                 or appointment_conversation.is_customer_command(text)
             ):
                 reply = appointment_conversation.respond(sender, text)
+            elif resource_pickup is not None:
+                reply = resource_pickup["reply"]
+                if resource_pickup.get("kind") == "file":
+                    reply = f"《{resource_pickup['name']}》"
+                    if resource_pickup.get("description"):
+                        reply += f"\n说明：{resource_pickup['description']}"
+                    reply += f"\n下载资料：{request.base_url}resource-pickup/files/{resource_pickup['resource_id']}"
             else:
                 lead_result = lead_capture.respond(
                     sender, text, occurred_at=occurred_at, message_id=message_id,
