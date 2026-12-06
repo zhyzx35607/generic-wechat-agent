@@ -184,6 +184,16 @@ class ResourceInput(BaseModel):
     download_url: str = Field(min_length=1, max_length=2000)
 
 
+class CustomerFeedbackSettingsInput(BaseModel):
+    invitation_text: str = Field(min_length=1, max_length=500)
+
+
+class CustomerFeedbackUpdateInput(BaseModel):
+    status: str | None = Field(default=None, max_length=20)
+    follow_up_status: str | None = Field(default=None, max_length=20)
+    internal_note: str = Field(default="", max_length=2000)
+
+
 _HUMAN_REQUEST = re.compile(
     r"转人工|人工客服|人工服务|真人客服|找真人|找客服|找工作人员|找人工|联系客服|联系工作人员|找人|"
     r"(?:talk|speak|connect|transfer)\s+(?:me\s+)?(?:to\s+)?(?:a\s+)?(?:human|person|agent)|"
@@ -245,6 +255,8 @@ def create_app(
     registry.register(WeixinChannelAdapter(runtime))
     appointments = AppointmentBookingStore(config.state_dir)
     appointment_conversation = AppointmentConversation(appointments)
+    customer_feedback = CustomerFeedbackStore(config.state_dir)
+    feedback_conversation = FeedbackConversation(customer_feedback)
     faq_catalog = FAQCatalog(config.state_dir)
     handoffs = HandoffStore(config.state_dir)
     lead_capture = LeadCaptureStore(config.state_dir)
@@ -268,6 +280,7 @@ def create_app(
     app.state.channels = registry
     app.state.service_menu = service_menu
     app.state.appointments = appointments
+    app.state.customer_feedback = customer_feedback
     app.state.lead_capture = lead_capture
     app.state.faq_catalog = faq_catalog
     app.state.handoffs = handoffs
@@ -789,6 +802,11 @@ def create_app(
             )
         lookup_reply = order_lookup_reply_for(text, config.state_dir)
         lead_sessions = lead_capture.store.read().get("sessions", {})
+        feedback_reply = None
+        if not _requests_human(text):
+            feedback_reply = feedback_conversation.respond(
+                sender, text, occurred_at=occurred_at, message_id=message_id,
+            )
         resource_pickup = None
         if (
             progress_reply is None
@@ -796,8 +814,10 @@ def create_app(
             and lookup_reply is None
             and not _requests_human(text)
             and not appointment_conversation.has_active_conversation(sender)
+            and not feedback_conversation.has_active_conversation(sender)
             and sender not in lead_sessions
             and not appointment_conversation.is_customer_command(text)
+            and not feedback_conversation.is_customer_command(text)
             and not service_menu.handles_message(sender, text)
         ):
             resource_pickup = resources.handle_message(

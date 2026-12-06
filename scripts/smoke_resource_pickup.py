@@ -158,12 +158,27 @@ def main() -> None:
     web_token = uuid.uuid4().hex
     callback_token = uuid.uuid4().hex
     follower = f"smoke-{uuid.uuid4().hex[:12]}"
+    appointment_follower = f"smoke-appointment-{uuid.uuid4().hex[:12]}"
     process = None
     log_file = log_path.open("ab")
 
     try:
         process = _start_app(state_dir, port, web_token, callback_token, log_file)
         _wait_for_app(process, base_url, 30, log_path)
+
+        console = _request(base_url + "/").decode("utf-8")
+        if 'id="resource-pickup-panel"' not in console or "资料管理" not in console:
+            raise RuntimeError("管理控制台没有显示资料管理入口。")
+
+        feedback_reply = _callback(base_url, callback_token, follower, "评价")
+        if "请回复 1–5 分" not in feedback_reply:
+            raise RuntimeError(f"评价命令没有进入评分流程：{feedback_reply!r}")
+        feedback_exit = _callback(base_url, callback_token, follower, "0")
+        if "已退出本次评价" not in feedback_exit:
+            raise RuntimeError(f"评价退出命令没有保留原有行为：{feedback_exit!r}")
+        appointment_reply = _callback(base_url, callback_token, appointment_follower, "预约")
+        if "目前还没有可预约的服务" not in appointment_reply:
+            raise RuntimeError(f"预约命令没有保留原有行为：{appointment_reply!r}")
 
         query = urllib.parse.urlencode({
             "name": sample["name"],
