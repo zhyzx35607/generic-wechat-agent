@@ -194,6 +194,32 @@ class ResourceInput(BaseModel):
     download_url: str = Field(min_length=1, max_length=2000)
 
 
+class ResourceInput(BaseModel):
+    name: str = Field(min_length=1, max_length=120)
+    description: str = Field(default="", max_length=2000)
+    keyword: str = Field(min_length=1, max_length=80)
+    download_url: str = Field(min_length=1, max_length=2000)
+
+
+class ResourceUpdateInput(BaseModel):
+    name: str = Field(min_length=1, max_length=120)
+    description: str = Field(default="", max_length=2000)
+    keyword: str = Field(min_length=1, max_length=80)
+    download_url: str | None = Field(default=None, max_length=2000)
+
+
+class ReaderPollInput(BaseModel):
+    title: str = Field(min_length=1, max_length=200)
+    keyword: str = Field(min_length=1, max_length=80)
+    options: list[str] = Field(min_length=2, max_length=10)
+    deadline: str = Field(min_length=10, max_length=40)
+
+
+class ReaderPollVoteInput(BaseModel):
+    ticket: str = Field(min_length=1, max_length=128)
+    option_id: str = Field(min_length=1, max_length=64)
+
+
 _HUMAN_REQUEST = re.compile(
     r"转人工|人工客服|人工服务|真人客服|找真人|找客服|找工作人员|找人工|联系客服|联系工作人员|找人|"
     r"(?:talk|speak|connect|transfer)\s+(?:me\s+)?(?:to\s+)?(?:a\s+)?(?:human|person|agent)|"
@@ -371,9 +397,13 @@ def create_app(
 
     @app.get("/assets/{name}")
     async def asset(name: str):
-        if name not in {"console.css", "console.js", "icon.svg"}:
+        if name not in {"console.css", "console.js", "icon.svg", "reader-poll.css", "reader-poll.js"}:
             raise HTTPException(404)
         return FileResponse(ASSETS / name)
+
+    @app.get("/reader-polls/{poll_id}")
+    async def reader_poll_page(poll_id: str):
+        return FileResponse(ASSETS / "reader-poll.html")
 
     @app.get("/health")
     async def health():
@@ -397,6 +427,61 @@ def create_app(
         if not isinstance(menu, dict):
             raise HTTPException(400, detail="Menu body must be a JSON object.")
         return {"menu": service_menu.publish(menu), "published": True}
+
+    @app.get("/api/reader-polls", dependencies=web_access)
+    async def list_reader_polls():
+        return {"polls": reader_polls.list_polls()}
+
+    @app.post("/api/reader-polls", status_code=201, dependencies=web_access)
+    async def create_reader_poll(body: ReaderPollInput):
+        return reader_polls.create_poll(body.title, body.keyword, body.options, body.deadline)
+
+    @app.put("/api/reader-polls/{poll_id}", dependencies=web_access)
+    async def update_reader_poll(poll_id: str, body: ReaderPollInput):
+        return reader_polls.update_poll(poll_id, body.title, body.keyword, body.options, body.deadline)
+
+    @app.post("/api/reader-polls/{poll_id}/publish", dependencies=web_access)
+    async def publish_reader_poll(poll_id: str):
+        return reader_polls.publish(poll_id)
+
+    @app.post("/api/reader-polls/{poll_id}/close", dependencies=web_access)
+    async def close_reader_poll(poll_id: str):
+        return reader_polls.close(poll_id)
+
+    @app.get("/api/reader-polls/{poll_id}/results", dependencies=web_access)
+    async def reader_poll_results(poll_id: str):
+        return reader_polls.results(poll_id)
+
+    @app.get("/api/reader-polls/{poll_id}/export.csv", dependencies=web_access)
+    async def export_reader_poll(poll_id: str):
+        result = reader_polls.results(poll_id)
+        output = io.StringIO(newline="")
+        writer = csv.writer(output)
+        writer.writerow(["投票标题", "关键词", "截止时间", "选项", "票数", "占比"])
+        total = result["total"]
+
+        def safe_cell(value: str) -> str:
+            return "'" + value if value.startswith(("=", "+", "-", "@")) else value
+
+        for option in result["options"]:
+            text = safe_cell(option["text"])
+            writer.writerow([
+                safe_cell(result["poll"]["title"]), safe_cell(result["poll"]["keyword"]),
+                safe_cell(result["poll"]["deadline"]),
+                text, option["votes"], f"{option['votes'] / total:.1%}" if total else "0%",
+            ])
+        return Response(
+            "\ufeff" + output.getvalue(), media_type="text/csv; charset=utf-8",
+            headers={"Content-Disposition": f"attachment; filename=reader-poll-{poll_id}.csv"},
+        )
+
+    @app.get("/api/reader-polls/{poll_id}/public")
+    async def public_reader_poll(poll_id: str, ticket: str = Query(default="", max_length=128)):
+        return reader_polls.public_view(poll_id, ticket)
+
+    @app.post("/api/reader-polls/{poll_id}/vote")
+    async def vote_reader_poll(poll_id: str, body: ReaderPollVoteInput):
+        return reader_polls.vote(poll_id, body.ticket, body.option_id)
 
     @app.get("/api/appointments/settings", dependencies=web_access)
     async def get_appointment_settings():
@@ -901,6 +986,19 @@ def create_app(
         if not sender or not text:
             raise HTTPException(400, detail="WeChat text messages require a sender and content.")
 
+        poll_reply = reader_poll_conversation.respond(sender, text, str(request.base_url))
+        if poll_reply is not None:
+            response_xml = ET.Element("xml")
+            ET.SubElement(response_xml, "ToUserName").text = sender
+            ET.SubElement(response_xml, "FromUserName").text = recipient
+            ET.SubElement(response_xml, "CreateTime").text = str(int(time.time()))
+            ET.SubElement(response_xml, "MsgType").text = "text"
+            ET.SubElement(response_xml, "Content").text = poll_reply
+            return Response(
+                ET.tostring(response_xml, encoding="utf-8"),
+                media_type="application/xml; charset=utf-8",
+            )
+
         try:
             occurred_at = float(message_xml.findtext("CreateTime") or "")
         except ValueError:
@@ -955,6 +1053,24 @@ def create_app(
             and sender not in lead_sessions
             and not appointment_conversation.is_customer_command(text)
             and not feedback_conversation.has_active_conversation(sender)
+            and not feedback_conversation.is_customer_command(text)
+            and not service_menu.handles_message(sender, text)
+        ):
+            resource_pickup = resources.handle_message(
+                text, request_id=f"{sender}:{message_id}" if message_id else "",
+            )
+        lookup_reply = order_lookup_reply_for(text, config.state_dir)
+        lead_sessions = lead_capture.store.read().get("sessions", {})
+        resource_pickup = None
+        if (
+            progress_reply is None
+            and feedback_reply is None
+            and lookup_reply is None
+            and not _requests_human(text)
+            and not appointment_conversation.has_active_conversation(sender)
+            and not feedback_conversation.has_active_conversation(sender)
+            and sender not in lead_sessions
+            and not appointment_conversation.is_customer_command(text)
             and not feedback_conversation.is_customer_command(text)
             and not service_menu.handles_message(sender, text)
         ):

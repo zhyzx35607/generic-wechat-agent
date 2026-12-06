@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <title>微信读者投票</title>
+  <link rel="stylesheet" href="/assets/reader-poll.css">
+  <script src="/assets/reader-poll.js" defer></script>
+</head>
+<body>
+  <main class="poll-card" aria-live="polite">
+    <p class="eyebrow">读者投票</p>
+    <h1 id="poll-title">正在加载投票…</h1>
+    <p id="poll-deadline" class="deadline"></p>
+    <p id="poll-status" class="status"></p>
+    <form id="poll-form" hidden>
+      <fieldset id="poll-options">
+        <legend>请选择一项</legend>
+      </fieldset>
+      <button id="vote-button" type="submit">提交选择</button>
+    </form>
+    <p id="poll-message" class="message" role="status"></p>
+    <section id="poll-results" class="results" aria-label="投票结果">
+      <h2>投票结果 <span id="poll-total"></span></h2>
+      <div id="result-list"></div>
+    </section>
+  </main>
+</body>
+</html>

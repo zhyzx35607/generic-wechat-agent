@@ -24,6 +24,8 @@
   let orderCanPublish = false;
   let orderPublishPending = false;
   let serviceOrders = [];
+  let beginResourceEdit = null;
+  let readerPolls = [];
   const orderFields = [
     {key: "order_number", label: "Order number", required: true},
     {key: "phone_suffix", label: "Phone number suffix", required: true},
@@ -2657,6 +2659,7 @@
       await loadServiceInbox();
       await loadOrderLookupStatus();
       await loadServiceOrders();
+      await loadReaderPolls();
       await loadCustomerFeedbackPanel();
       $("auth-form").hidden = true;
       setConnection("Connected", true);
