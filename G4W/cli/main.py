@@ -89,15 +89,26 @@ def stop_service(config: Config) -> dict:
 
 
 def main():
-    parser = argparse.ArgumentParser(prog="python -m G4W")
-    parser.add_argument("command", choices=("start", "stop", "monitor", "login", "accounts", "doctor", "prepare", "key", "init-env", "sync-runtime-paths", "migrate", "bind-legacy", "export-public-sops", "web", "cli"), nargs="?", default="start")
-    parser.add_argument("--source", default="")
-    parser.add_argument("--target", default="")
-    parser.add_argument("--sender", default="")
-    parser.add_argument("--legacy-sender", default="")
-    parser.add_argument("--host", default="localhost", help="Web server listen address")
-    parser.add_argument("--port", type=int, default=8765, help="Web server port")
-    parser.add_argument("--use-model", action="store_true", help="Enable the configured Conductor for local channels")
+    parser = argparse.ArgumentParser(
+        prog="python -m G4W",
+        description="运行 G4W 微信智能助手、管理命令或本地控制台。",
+        add_help=False,
+    )
+    parser.add_argument("-h", "--help", action="help", help="显示此帮助信息并退出")
+    parser.add_argument(
+        "command",
+        choices=("start", "stop", "monitor", "login", "accounts", "doctor", "prepare", "key", "init-env", "sync-runtime-paths", "migrate", "bind-legacy", "export-public-sops", "web", "cli"),
+        nargs="?",
+        default="start",
+        help="要运行的命令，默认为 start",
+    )
+    parser.add_argument("--source", default="", help="迁移或导入时使用的来源目录")
+    parser.add_argument("--target", default="", help="导出时使用的目标目录")
+    parser.add_argument("--sender", default="", help="当前微信用户标识")
+    parser.add_argument("--legacy-sender", default="", help="旧数据中的微信用户标识")
+    parser.add_argument("--host", default="localhost", help="本地控制台监听地址")
+    parser.add_argument("--port", type=int, default=8765, help="本地控制台监听端口")
+    parser.add_argument("--use-model", action="store_true", help="为本地通道启用已配置的主控模型")
     args = parser.parse_args()
     if args.command == "web":
         import uvicorn
@@ -105,7 +116,7 @@ def main():
         from ..web.app import create_app
 
         if args.host not in {"localhost", "127.0.0.1", "::1"} and not os.getenv("G4W_WEB_TOKEN"):
-            parser.error("set G4W_WEB_TOKEN before binding the web server to a non-loopback address")
+            parser.error("监听非本机地址前，请先设置 G4W_WEB_TOKEN")
         uvicorn.run(create_app(use_model=args.use_model), host=args.host, port=args.port)
         return
     if args.command == "cli":

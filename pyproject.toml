@@ -32,6 +32,7 @@ namespaces = true
 [tool.setuptools.package-data]
 G4W = ["agents/*.json", "assets/*.zip", "assets/console/*", "memory/sop/**/*", "templates/**/*"]
 "generic_wechat_agent.service_menu" = ["*.json"]
+"generic_wechat_agent.resource_pickup" = ["*.json"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

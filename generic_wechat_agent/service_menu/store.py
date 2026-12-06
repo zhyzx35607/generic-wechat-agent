@@ -99,6 +99,15 @@ class ServiceMenuStore:
         menu = self._menu_store.read().get("menu")
         return validate_menu(menu) if menu else None
 
+    def handles_message(self, follower_id: str, text: str) -> bool:
+        follower = str(follower_id or "").strip()
+        message = str(text or "").strip().casefold()
+        if not follower or not message:
+            return False
+        menu = self.get_menu()
+        is_entry = bool(menu) and any(message == item.casefold() for item in menu["entry_keywords"])
+        return is_entry or follower in self._navigation_store.read()
+
     def publish(self, menu: dict) -> dict:
         validated = validate_menu(menu)
         with self._lock:

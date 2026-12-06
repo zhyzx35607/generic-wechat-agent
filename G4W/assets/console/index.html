@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en">
+<html lang="zh-CN">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -54,6 +54,31 @@
       <section class="menu-preview-wrap" aria-label="Menu preview">
         <div class="menu-section-heading"><strong>Follower preview</strong><span class="menu-preview-hint">Try the numbered choices and navigation controls</span></div>
         <div id="menu-preview" class="menu-preview" aria-live="polite"></div>
+      </section>
+    </div>
+  </section>
+  <section id="resource-pickup-panel" class="panel resource-pickup-panel">
+    <div class="panel-heading"><div><span class="eyebrow">微信资料领取</span><h2>资料管理</h2></div><div class="resource-heading-actions"><span id="resource-pickup-status" class="mode">正在加载…</span><button id="resource-pickup-refresh" class="secondary" type="button">刷新</button></div></div>
+    <div class="resource-pickup-content">
+      <section class="resource-editor" aria-label="新增资料">
+        <h3>新增资料</h3>
+        <form id="resource-create-form" class="resource-form">
+          <label>资料名称<input id="resource-name" maxlength="120" required></label>
+          <label>资料说明<textarea id="resource-description" maxlength="2000" rows="3" placeholder="简要介绍资料内容"></textarea></label>
+          <label>领取关键词<input id="resource-keyword" maxlength="80" placeholder="用户发送此关键词即可领取" required></label>
+          <fieldset class="resource-delivery-choice"><legend>资料形式</legend>
+            <label><input type="radio" name="resource-delivery-kind" value="link" checked> 下载链接</label>
+            <label><input type="radio" name="resource-delivery-kind" value="file"> 上传文件</label>
+          </fieldset>
+          <label id="resource-link-field">下载链接<input id="resource-download-url" type="url" maxlength="2000" placeholder="https://example.com/资料.pdf"></label>
+          <label id="resource-file-field" hidden>选择文件<input id="resource-file" type="file"></label>
+          <div id="resource-file-help" class="resource-form-help" hidden>文件将通过微信素材消息发送给用户。</div>
+          <button id="resource-create-button" class="primary" type="submit">保存并上架</button>
+        </form>
+      </section>
+      <section class="resource-list-section" aria-label="资料列表">
+        <div class="resource-list-heading"><h3>资料列表</h3><span>用户可发送「资料列表」查看上架内容</span></div>
+        <div id="resource-list" class="resource-list empty" aria-live="polite">暂无资料</div>
       </section>
     </div>
   </section>

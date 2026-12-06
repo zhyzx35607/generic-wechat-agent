@@ -1,99 +1,82 @@
-# G4W · Generic Agent for WeChat
+# G4W 微信智能助手
 
-> **把微信变成你的长期协作 AI 工作入口**：支持长期记忆检索、后台 Worker 异步执行、定时提醒与主动 Check-in、本地知识库摄取与可选向量检索。
+G4W 是一个可自托管的微信智能助手，提供本地管理控制台、微信公众号回调和微信消息通道。应用把对话、知识库、预约、资料领取、提醒与后台任务保存在本地工作区，管理员可按需启用模型能力。
 
----
+## 功能
 
-## ✨ 核心特性
+- **微信消息与可靠投递**：接收消息和命令，管理回复队列，并通过现有微信素材接口发送文件。
+- **电子资料领取**：管理员在控制台填写资料名称、说明和准确关键词，上传文件或填写下载链接，再即时发布或下架。用户发送「资料列表」查看已上架资料，发送准确关键词领取。控制台显示每份资料的领取次数。公众号回调以可访问的下载地址发送文件，微信机器人通道通过现有素材能力发送文件。
+- **预约与客户服务**：管理预约时段、容量和预约记录，接入关键词 FAQ 与人工转接，支持服务菜单、订单状态查询和需求收集。
+- **知识与长期协作**：支持本地文档知识库、长期记忆、定时提醒、主动 Check-in，以及由 Conductor 与后台 Worker 协作执行的任务。
+- **本地控制台与 API**：管理资料、预约、服务菜单、FAQ、工单、订单数据和运行状态。可通过访问令牌保护控制台与 Webhook。
 
-- **微信通道与可靠投递（`G4W/wechat/`）**：消息接收、命令路由、Outbox 回复合并与重传、媒体 AES-128-ECB 加解密。
-- **Conductor + Worker 分层执行（`G4W/agents/`）**：即时对话由 Conductor 编排，耗时研究/代码/文档任务派发给后台 Worker 异步执行并自动回传结果。
-- **定时调度与主动联系（`G4W/core/scheduler.py`, `G4W/memory/checkin.py`）**：支持一次性与周期性定时任务（`ScheduledStore` + `EventStore` 幂等去重队列）、专注监督与区间主动 Check-in。
-- **长期记忆与日记时间线（`G4W/memory/`, `G4W/core/records.py`）**：基于上下文与 L4 语义挖掘维护长期事实，自动分类生成日/周/月时间线与日记归档。
-- **本地知识库与向量检索（`G4W/knowledge/`, `G4W/memory/vector/`）**：支持 Markdown / TXT / PDF 质量门禁提取、标题/页码分块、HNSW 混合检索与确定性离线 Hash Embedding（可无缝切换 OpenAI / ARK 兼容接口）。
+## 安装与运行
 
----
-
-## 🏗️ 系统架构
-
-```mermaid
-flowchart TB
-    USER["WeChat User"] -->|"Message / Command"| CHANNEL["WeixinChannel & Outbox"]
-    CHANNEL --> SERVICE["G4WService (EventLoop · Scheduler · State)"]
-    SERVICE --> CONDUCTOR["Conductor (Context · Tool Routing)"]
-    CONDUCTOR -->|"Long Tasks"| WORKER["Background Worker"]
-    SERVICE --> FEATURES["Reminders · Diary · Timeline · Check-in"]
-    CONDUCTOR --> MEMORY["Long-Term Memory & SOPs"]
-    CONDUCTOR --> KB["Knowledge Store & Ingest"]
-    MEMORY -.-> VECTOR["Vector Index (Hash / OpenAI / ARK)"]
-    KB -.-> VECTOR
-```
-
----
-
-## 🚀 快速开始
-
-### 1. 环境准备
-
-要求 Python >= 3.11：
+要求 Python 3.11 或更高版本。下面把虚拟环境放在临时目录中，避免在仓库内生成环境目录。
 
 ```bash
-python -m venv .venv
-# Windows: .venv\Scripts\activate
-# Linux/macOS: source .venv/bin/activate
-
-pip install -e '.[dev]'
-```
-
-### 2. 启动 WebChat 或终端演示
-
-```bash
+python3 -m venv "${TMPDIR:-/tmp}/venv/g4w"
+source "${TMPDIR:-/tmp}/venv/g4w/bin/activate"
+python -m pip install -e '.[dev]'
 python -m G4W web
-python -m G4W cli
 ```
 
-浏览器打开 `http://localhost:8765`。WebChat、CLI 和 Webhook 使用同一个个人工作区。
-默认离线运行，通过 `--use-model` 启用已配置的模型。可在聊天输入 `/help` 查看命令，
-例如 `/remember me | current_city | Example City` 和 `/recall me`。
-控制台可查看事实演化、分块检索、提醒、DAG 任务和工具审核记录，并可审批主题擦除。
-Webhook 默认关闭，设置 `G4W_WEBHOOK_TOKEN` 后通过 `POST /webhook/messages` 接收带 Bearer 令牌的消息。
-官方账号关键词 FAQ 配置、回调接入与本地 XML 演示见 [关键词 FAQ 指南](docs/keyword-faq.md)。
-控制台中的 Guided help menu 编辑器可发布多级帮助菜单。公众号将回调地址配置为 `/wechat/callback`，并将 `G4W_WECHAT_CALLBACK_TOKEN` 设为同一校验令牌。关注者可通过菜单关键词进入，按数字浏览，并使用 `back`、`home` 和 `0` 返回或退出；退出后的消息继续走现有关键词 FAQ、知识库和模型回复路径。
-商家也可在控制台发布 CSV 订单数据，让关注者发送 `查单 订单号 手机尾号` 获取对应订单的物流状态和后续指引。命令行导入、列映射和授权测试关注者的完整流程见 [微信订单状态查询指南](docs/order-lookup.md)。
+打开 `http://127.0.0.1:8765` 使用控制台和 WebChat。默认以离线模式运行。完成模型配置后，可通过 `python -m G4W web --use-model` 启用模型；也可运行 `python -m G4W cli` 使用终端对话。
 
-控制台的 Appointments 区域可维护服务、每周开放时段、停约日期、每个时段的容量和确认消息模板。关注者发送「预约」后按编号选择服务和时段，再发送姓名与联系电话完成预约。确认消息会提供预约编号，关注者可发送「我的预约」查看状态，或发送「取消 编号」取消预约。预约记录和取消状态会显示在控制台。运行真实 XML 回调演示可使用 `bash tools/demo_appointment_booking.sh`，演示会发布合成服务、走完预约对话、查阅与取消预约，并核对时段重新开放。
+## 发布电子资料
 
-访客帮助菜单示例位于 `generic_wechat_agent/service_menu/sample_menu.json`。应用启动并在控制台发布菜单后，可运行签名回调 smoke：
+启动应用后，在控制台的「资料领取」区域新增资料。上传文件或填写下载链接，设置用户发送时需要匹配的准确关键词，然后发布。资料下架后不再出现在列表，也不会通过关键词发放。
+
+仓库提供了一份课程讲义示例，内容位于 [`generic_wechat_agent/resource_pickup/sample_resource.json`](generic_wechat_agent/resource_pickup/sample_resource.json)。发布后，微信用户可发送「资料列表」浏览资料，或发送资料对应的准确关键词直接领取。资料领取与下架流程可通过下列脚本端到端验证，脚本会在隔离的状态目录中启动应用并清理临时数据：
 
 ```bash
-python -m generic_wechat_agent.service_menu.smoke --base-url http://127.0.0.1:8000
+python scripts/smoke_resource_pickup.py
 ```
 
-Docker Compose 将控制台端口发布到本机并使用持久卷：
+公众号管理员可将消息回调地址设为 `/wechat/callback`，并在应用环境变量中设置 `G4W_WECHAT_CALLBACK_TOKEN` 为与平台一致的校验令牌。通过实际公网部署时，文件下载地址必须能由微信用户访问。微信机器人登录和账号配置见下文。
 
-```bash
-export G4W_WEB_TOKEN="$(python -c 'import secrets; print(secrets.token_urlsafe(32))')"
-docker compose up --build -d
-docker compose down --remove-orphans
-```
+当前验收环境没有配置微信测试号账号凭据，因此真实平台收件及微信素材文件发送尚未验收。Smoke 脚本验证的是应用真实 HTTP 回调入口和本地可访问下载地址。
 
-用 `G4W_WEB_TOKEN` 登录控制台。仅绑定回环地址的本地 Python 服务可省略该令牌。
+## 微信与控制台配置
 
-### 3. 配置环境变量
-
-复制 `.env.example` 为 `.env`，按需填写模型供应商与运行参数（仓库内不含任何硬编码密钥或个人账号信息）：
+复制环境变量模板并按需配置：
 
 ```bash
 cp .env.example .env
 ```
 
-常用配置项：
-- `G4W_WORKSPACE_ROOT`：工作区根目录（默认自动推导）
-- `G4W_CONDUCTOR_MODEL` / `G4W_WORKER_MODEL`：主控与后台 Worker 模型名称
-- `EMBEDDING_PROVIDER`：`hash`（默认离线确定性向量）或 `openai` / `ark`
-- `G4W_VECTOR_RETRIEVAL`：`1` 启用向量检索，`0` 一键回退
+常用变量如下：
 
-### 4. 运行离线单元测试
+- `G4W_WEB_TOKEN`：设置后，控制台 API 需要 Bearer 访问令牌。仅供本机使用时可留空。
+- `G4W_WEBHOOK_TOKEN`：启用 `/webhook/messages` 和 Webhook 事件查询时使用的 Bearer 令牌。
+- `G4W_WECHAT_CALLBACK_TOKEN`：微信公众号回调签名校验令牌。
+- `G4W_WORKSPACE_ROOT`：工作区根目录，默认为应用自动推导的位置。
+- `G4W_CONDUCTOR_MODEL` 与 `G4W_WORKER_MODEL`：主控和后台 Worker 使用的模型。
+- `EMBEDDING_PROVIDER`：可选 `hash`、`openai` 或 `ark`。默认哈希嵌入可离线使用。
+- `G4W_VECTOR_RETRIEVAL`：向量检索开关。
+
+使用微信机器人通道前，可运行 `python -m G4W login` 扫码登录，再用 `python -m G4W start` 启动服务。配置状态可用 `python -m G4W doctor` 查看。CLI 命令说明可通过 `python -m G4W --help` 查询。
+
+## 微信用户指令
+
+- 发送「资料列表」查看已上架的电子资料。
+- 发送资料对应的准确关键词领取文件或下载地址。
+- 发送「预约」选择服务和时段，发送「我的预约」查询记录，或发送「取消 编号」取消预约。
+- 发送「人工客服」转接工作人员。
+- 发送 `/help` 查看微信机器人通道的可用命令。
+
+资料关键词仅匹配已上架项目。资料领取不会触发营销群发，也不会建立新的客户管理流程。
+
+## 其他指南
+
+- [微信公众号关键词 FAQ](docs/keyword-faq.md)
+- [订单状态查询](docs/order-lookup.md)
+- [人工客服工单](docs/faq-handoff.md)
+- [长周期仿真基准](docs/long-horizon-benchmark.md)
+
+预约 XML 回调流程可运行 `bash tools/demo_appointment_booking.sh`。访客服务菜单示例位于 `generic_wechat_agent/service_menu/sample_menu.json`。启用签名校验后，可运行 `python -m generic_wechat_agent.service_menu.smoke --base-url http://127.0.0.1:8765` 验证真实 HTTP 回调。
+
+## 开发检查
 
 ```bash
 ruff check .
@@ -102,35 +85,23 @@ pytest -v
 python -m benchmarks.long_horizon_eval --check
 ```
 
-测试套件全部离线运行（不依赖外部网络或微信真实登录），覆盖存储原子写、事件去重、定时调度、日记分类、知识库质量门禁与分块、确定性向量编码、int8 量化、AES 加解密及远程异常处理，也覆盖时序记忆、DAG 恢复、工具权限、提醒和本地通道。虚拟 30 天基准报告见 [长周期仿真](docs/long-horizon-benchmark.md)。
+持续集成工作流位于 `.github/workflows/ci.yml`。应用数据保存在配置的状态目录中，仓库本身不包含微信账号凭据。
 
----
-
-## 📁 目录结构
+## 目录结构
 
 ```text
 generic-wechat-agent/
-├── G4W/
-│   ├── agents/             # Conductor、Worker 调度与回合日志
-│   ├── assets/             # 时间线仪表盘静态资源
-│   ├── cli/                # CLI 入口与监控工具
-│   ├── core/               # 配置加载、原子存储、事件队列、定时调度与日记时间线
-│   ├── features/           # 主动监督、位置感知、时间线发布等扩展能力
-│   ├── knowledge/          # 知识库质量门禁、分块摄取与检索存储
-│   ├── memory/             # 长期记忆维护、SOP 模板与向量索引引擎
-│   ├── templates/          # 初始化模板与提示词契约
-│   ├── tools/              # 存储观测等辅助工具
-│   └── wechat/             # 微信协议适配、AES 加解密与 Outbox 投递
-├── tools/                  # 向量环境注入与索引辅助脚本
-├── tests/                 # 离线测试
-├── .env.example            # 环境变量配置模板
-├── pyproject.toml
-├── LICENSE                 # MIT License
-└── .github/workflows/ci.yml
+├── G4W/                         # 微信通道、运行时、控制台和长期协作能力
+├── generic_wechat_agent/        # 预约、资料领取、FAQ、订单和服务菜单
+├── wechat_backend/              # 微信回调网关
+├── docs/                        # 功能指南
+├── examples/                    # 示例数据
+├── scripts/                     # 端到端验收脚本
+├── tests/                       # 自动化检查
+├── .env.example                 # 环境变量模板
+└── pyproject.toml               # 项目配置
 ```
 
----
-
-## 📄 开源协议
+## 开源协议
 
 本项目基于 [MIT License](LICENSE) 开源。

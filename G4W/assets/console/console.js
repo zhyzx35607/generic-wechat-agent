@@ -1969,6 +1969,151 @@
     });
     $("appointment-refresh").addEventListener("click", () => loadAppointments().catch(showError));
   };
+  const setResourceStatus = (text, ready = false) => {
+    const status = $("resource-pickup-status");
+    status.textContent = text;
+    status.classList.toggle("resource-ready", ready);
+  };
+  const renderResources = (resources) => {
+    const list = $("resource-list");
+    list.replaceChildren();
+    list.classList.toggle("empty", resources.length === 0);
+    if (!resources.length) {
+      list.textContent = "暂无资料，请在左侧新增并上架。";
+      return;
+    }
+    for (const resource of resources) {
+      const card = document.createElement("article");
+      card.className = "resource-card";
+      const heading = document.createElement("div");
+      heading.className = "resource-card-heading";
+      const name = document.createElement("strong");
+      name.textContent = resource.name || "未命名资料";
+      const state = document.createElement("span");
+      state.className = "resource-state" + (resource.active ? " active" : "");
+      state.textContent = resource.active ? "已上架" : "已下架";
+      heading.append(name, state);
+      card.append(heading);
+
+      if (resource.description) {
+        const description = document.createElement("p");
+        description.className = "resource-description";
+        description.textContent = resource.description;
+        card.append(description);
+      }
+
+      const metadata = document.createElement("div");
+      metadata.className = "resource-metadata";
+      const keyword = document.createElement("span");
+      keyword.textContent = "关键词：" + (resource.keyword || "");
+      const delivery = document.createElement("span");
+      if (resource.delivery_type === "file") {
+        delivery.textContent = "文件：" + (resource.file_name || "已上传");
+      } else {
+        delivery.textContent = "形式：下载链接";
+      }
+      const claims = document.createElement("span");
+      claims.textContent = "领取 " + (Number(resource.claim_count) || 0) + " 次";
+      metadata.append(keyword, delivery, claims);
+      card.append(metadata);
+
+      if (resource.delivery_type !== "file" && resource.download_url) {
+        const url = document.createElement("p");
+        url.className = "resource-url";
+        if (/^https?:\/\//i.test(resource.download_url)) {
+          url.innerHTML = '<a href="' + esc(resource.download_url) + '" target="_blank" rel="noopener noreferrer">' + esc(resource.download_url) + "</a>";
+        } else {
+          url.textContent = resource.download_url;
+        }
+        card.append(url);
+      }
+
+      const actions = document.createElement("div");
+      actions.className = "resource-card-actions";
+      const toggle = document.createElement("button");
+      toggle.type = "button";
+      toggle.className = resource.active ? "danger" : "secondary";
+      toggle.textContent = resource.active ? "下架资料" : "立即上架";
+      toggle.addEventListener("click", async () => {
+        toggle.disabled = true;
+        try {
+          await api("/api/resources/" + encodeURIComponent(resource.id) + (resource.active ? "/unpublish" : "/publish"), {method: "POST"});
+          await loadResources();
+          toast(resource.active ? "资料已下架" : "资料已上架");
+        } catch (error) {
+          showError(error);
+        } finally {
+          toggle.disabled = false;
+        }
+      });
+      actions.append(toggle);
+      card.append(actions);
+      list.append(card);
+    }
+  };
+  const loadResources = async () => {
+    const data = await api("/api/resources");
+    const resources = Array.isArray(data.resources) ? data.resources : [];
+    renderResources(resources);
+    const activeCount = resources.filter((resource) => resource.active).length;
+    setResourceStatus(resources.length + " 项资料 · " + activeCount + " 项上架", true);
+  };
+  const bindResourcePickup = () => {
+    const form = $("resource-create-form");
+    const linkField = $("resource-link-field");
+    const fileField = $("resource-file-field");
+    const fileHelp = $("resource-file-help");
+    const updateDeliveryFields = () => {
+      const isFile = document.querySelector('input[name="resource-delivery-kind"]:checked').value === "file";
+      linkField.hidden = isFile;
+      fileField.hidden = !isFile;
+      fileHelp.hidden = !isFile;
+      $("resource-download-url").required = !isFile;
+      $("resource-file").required = isFile;
+    };
+    document.querySelectorAll('input[name="resource-delivery-kind"]').forEach((input) => {
+      input.addEventListener("change", updateDeliveryFields);
+    });
+    form.addEventListener("submit", async (event) => {
+      event.preventDefault();
+      const button = $("resource-create-button");
+      button.disabled = true;
+      setResourceStatus("正在保存…");
+      try {
+        const fields = {
+          name: $("resource-name").value.trim(),
+          description: $("resource-description").value.trim(),
+          keyword: $("resource-keyword").value.trim(),
+        };
+        const kind = document.querySelector('input[name="resource-delivery-kind"]:checked').value;
+        if (kind === "file") {
+          const file = $("resource-file").files[0];
+          if (!file) throw new Error("请选择要上传的文件。");
+          const query = new URLSearchParams(fields);
+          await api("/api/resources/upload?" + query.toString(), {
+            method: "POST",
+            body: file,
+            headers: {"Content-Type": "application/octet-stream", "X-File-Name": encodeURIComponent(file.name)},
+          });
+        } else {
+          await api("/api/resources", {
+            method: "POST",
+            body: JSON.stringify({...fields, download_url: $("resource-download-url").value.trim()}),
+          });
+        }
+        form.reset();
+        updateDeliveryFields();
+        await loadResources();
+        toast("资料已保存并上架");
+      } catch (error) {
+        setResourceStatus("保存失败");
+        showError(error);
+      } finally {
+        button.disabled = false;
+      }
+    });
+    $("resource-pickup-refresh").addEventListener("click", () => loadResources().catch(showError));
+  };
   const setConnection = (label, online = false) => {
     $("connection").textContent = label;
     document.querySelector(".pulse").classList.toggle("online", online);
@@ -2024,6 +2169,7 @@
       await loadLeadForms();
       await loadFaqGroups();
       await loadServiceMenu();
+      await loadResources();
       await loadAppointmentSettings();
       await loadAppointments();
       await loadLeads();
@@ -2050,6 +2196,7 @@
     await connect();
   });
   bindServiceMenuEditor();
+  bindResourcePickup();
   bindAppointments();
   // Workflows can make progress between chat and reminder events.
   setInterval(() => {

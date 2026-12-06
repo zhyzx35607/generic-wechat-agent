@@ -28,6 +28,7 @@ from ..wechat.weixin_delivery import build_effective_reply_text, format_deferred
 from ..wechat.weixin import WeixinChannel
 from ..agents.workers import WorkerManager
 from ..features.xiaoyi import XiaoyiService
+from generic_wechat_agent.resource_pickup.store import ResourcePickupStore
 
 
 class G4WService:
@@ -38,6 +39,7 @@ class G4WService:
         self.events = EventStore(config.state_dir / "events.json")
         self.recovered_interventions = self.events.recover_intervening()
         self.outbox = OutboxStore(config.state_dir / "outbox.json")
+        self.resource_pickup = ResourcePickupStore(config.state_dir)
         self.delivery_lock = threading.RLock()
         self._file_delivery_slots = threading.BoundedSemaphore(2)
         self._outbox_thread_lock = threading.RLock()
@@ -310,6 +312,52 @@ class G4WService:
         self.wechat_maintenance.mark_user_message(
             sender_id, str(message.get("text") or ""), message.get("receivedAt", "")
         )
+        if not message.get("savedAttachments") and not message.get("attachmentFailures"):
+            message_id = str(message.get("messageId") or "")
+            request_id = f"{message.get('accountId', '')}:{message_id}" if message_id else ""
+            pickup = self.resource_pickup.handle_message(
+                str(message.get("text") or ""), request_id=request_id,
+            )
+            if pickup:
+                self.controller.cancel_active(sender_id)
+                with self.delivery_lock:
+                    stale_messages = self.outbox.defer_pending_for_sender(sender_id)
+                    for stale in stale_messages:
+                        stale_text = build_effective_reply_text(
+                            stale.get("deferredPrefix", ""), stale.get("text", ""),
+                        )
+                        if stale_text:
+                            self.deferred.add(
+                                key,
+                                sender_id,
+                                stale_text,
+                                kind=stale.get("deferredKind", "plain_reply"),
+                            )
+                request_key = f"resource-pickup:{request_id or time.time_ns()}"
+                self.outbox.prepare(
+                    key,
+                    sender_id,
+                    message.get("contextToken", ""),
+                    pickup["reply"],
+                    dedupe_key=f"{request_key}:reply",
+                    round_id=request_key,
+                    turn=1,
+                    round_final=True,
+                    source="resource_pickup",
+                )
+                if pickup.get("kind") == "file":
+                    self.outbox.prepare_file(
+                        key,
+                        sender_id,
+                        message.get("contextToken", ""),
+                        pickup["file_path"],
+                        dedupe_key=f"{request_key}:file",
+                        round_id=request_key,
+                        turn=1,
+                        round_final=True,
+                        source="resource_pickup",
+                    )
+                return
         if command and command[0] == "stop" and not message.get("savedAttachments"):
             result = self.controller.cancel_active(sender_id)
             with self.delivery_lock:
