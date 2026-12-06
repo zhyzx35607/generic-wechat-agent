@@ -93,7 +93,7 @@ def run(fixture_path: Path = _DEFAULT_FIXTURE) -> None:
                 assert generated.json()["response"]
                 inbox = client.get("/api/faq-handoff/tickets").json()["tickets"]
                 assert any(ticket["id"] == low_ticket["id"] for ticket in inbox)
-                print("FAQ answer, low-confidence handoff, human request, assignment, and reply generation passed.")
+                print("FAQ 答案、未命中转人工、用户请求人工、工单分配和建议回复检查通过。")
     finally:
         try:
             temporary_root.rmdir()
@@ -102,7 +102,7 @@ def run(fixture_path: Path = _DEFAULT_FIXTURE) -> None:
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description="Run a local WeChat FAQ handoff webhook fixture.")
+    parser = argparse.ArgumentParser(description="通过本地微信回调验证 FAQ 与人工转接流程。")
     parser.add_argument("--fixture", type=Path, default=_DEFAULT_FIXTURE)
     args = parser.parse_args(argv)
     run(args.fixture)

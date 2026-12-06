@@ -1,0 +1,293 @@
+from __future__ import annotations
+
+import threading
+import uuid
+from datetime import datetime, timezone
+from pathlib import Path
+
+from G4W.core.storage import JsonStore
+
+
+_STATUSES = {"pending", "active", "closed"}
+_OPEN_STATUSES = {"pending", "active"}
+
+
+def _timestamp(value: str | float | int | None = None) -> str:
+    if isinstance(value, (float, int)):
+        return datetime.fromtimestamp(value, timezone.utc).isoformat(timespec="seconds")
+    if isinstance(value, str) and value.strip():
+        try:
+            parsed = datetime.fromtimestamp(float(value), timezone.utc)
+        except ValueError:
+            try:
+                parsed = datetime.fromisoformat(value.strip().replace("Z", "+00:00"))
+            except ValueError as error:
+                raise ValueError("消息时间必须是 ISO 时间或 Unix 时间戳。") from error
+            if parsed.tzinfo is None:
+                parsed = parsed.replace(tzinfo=timezone.utc)
+        return parsed.astimezone(timezone.utc).isoformat(timespec="seconds")
+    return datetime.now(timezone.utc).isoformat(timespec="seconds")
+
+
+def _text(value: str, label: str, limit: int) -> str:
+    if not isinstance(value, str):
+        raise ValueError(f"{label}必须是文本。")
+    normalized = value.strip()
+    if not normalized or len(normalized) > limit or any(
+        ord(char) < 32 and char not in "\n\t" for char in normalized
+    ):
+        raise ValueError(f"{label}长度必须为 1 至 {limit} 个字符。")
+    return normalized
+
+
+class ServiceInboxStore:
+    """Persist one human-service conversation at a time for each WeChat follower."""
+
+    def __init__(self, state_dir: str | Path) -> None:
+        self._store = JsonStore(Path(state_dir) / "service-inbox.json", {
+            "conversations": [],
+            "message_ids": {},
+        })
+        self._lock = threading.RLock()
+
+    def request_handoff(
+        self,
+        follower_id: str,
+        text: str,
+        message_id: str = "",
+        occurred_at: str | float | int | None = None,
+        platform: str = "",
+    ) -> dict:
+        follower = _text(follower_id, "微信用户标识", 200)
+        message = _text(text, "消息", 4000)
+        platform_key = str(platform or "").strip()[:200]
+        timestamp = _timestamp(occurred_at)
+        return self._receive(follower, message, message_id, timestamp, platform_key, create=True)
+
+    def append_customer_message(
+        self,
+        follower_id: str,
+        text: str,
+        message_id: str = "",
+        occurred_at: str | float | int | None = None,
+        platform: str = "",
+    ) -> dict | None:
+        follower = _text(follower_id, "微信用户标识", 200)
+        message = _text(text, "消息", 4000)
+        platform_key = str(platform or "").strip()[:200]
+        return self._receive(
+            follower, message, message_id, _timestamp(occurred_at), platform_key, create=False,
+        )
+
+    def list_conversations(self, status: str | None = None, limit: int = 200) -> list[dict]:
+        if status is not None and status not in _STATUSES:
+            raise ValueError("状态必须是 pending、active 或 closed。")
+        if isinstance(limit, bool) or not isinstance(limit, int) or not 1 <= limit <= 1000:
+            raise ValueError("列表数量必须是 1 至 1000 的整数。")
+        conversations = self._store.read().get("conversations", [])
+        selected = [
+            dict(item) for item in conversations
+            if status is None or item.get("status") == status
+        ]
+        selected.sort(
+            key=lambda item: (item.get("last_message_at", ""), item.get("updated_at", "")),
+            reverse=True,
+        )
+        return selected[:limit]
+
+    def get_conversation(self, conversation_id: str) -> dict | None:
+        target = str(conversation_id or "").strip()
+        item = next(
+            (row for row in self._store.read().get("conversations", []) if row.get("id") == target),
+            None,
+        )
+        return dict(item) if item is not None else None
+
+    def get_open_conversation(self, follower_id: str, platform: str | None = None) -> dict | None:
+        follower = str(follower_id or "").strip()
+        platform_key = str(platform or "").strip() if platform is not None else None
+        conversations = self._store.read().get("conversations", [])
+        item = next((
+            row for row in reversed(conversations)
+            if row.get("follower_id") == follower
+            and row.get("status") in _OPEN_STATUSES
+            and (platform_key is None or row.get("platform", "") == platform_key)
+        ), None)
+        return dict(item) if item is not None else None
+
+    def claim(self, conversation_id: str, operator: str) -> dict:
+        assignee = _text(operator, "接待人员", 120)
+        return self._update_conversation(conversation_id, lambda item: self._claim(item, assignee))
+
+    def finish(self, conversation_id: str) -> dict:
+        def close(item: dict) -> None:
+            if item.get("status") == "closed":
+                return
+            item["status"] = "closed"
+            item["closed_at"] = _timestamp()
+
+        return self._update_conversation(conversation_id, close)
+
+    def record_sent_reply(
+        self,
+        conversation_id: str,
+        operator: str,
+        text: str,
+        platform: str,
+        platform_message_id: str = "",
+        sent_at: str | float | int | None = None,
+    ) -> dict:
+        assignee = _text(operator, "接待人员", 120)
+        reply = _text(text, "回复内容", 4000)
+        platform_key = _text(platform, "发送平台", 200)
+        timestamp = _timestamp(sent_at)
+
+        def append(item: dict) -> None:
+            if item.get("status") != "active":
+                raise ValueError("请先领取待处理咨询，再发送回复。")
+            item.setdefault("messages", []).append({
+                "role": "operator",
+                "operator": assignee,
+                "text": reply,
+                "created_at": timestamp,
+                "platform": platform_key,
+                "platform_message_id": str(platform_message_id or "").strip()[:200],
+                "delivery_status": "sent",
+            })
+            item["last_operator_message_at"] = timestamp
+
+        return self._update_conversation(conversation_id, append, timestamp=timestamp)
+
+    def update_reply_availability(
+        self,
+        conversation_id: str,
+        available: bool,
+        reason: str,
+        platform: str,
+        window_seconds: int,
+        checked_at: str | float | int | None = None,
+    ) -> dict:
+        if not isinstance(available, bool):
+            raise ValueError("可回复状态必须是布尔值。")
+        if isinstance(window_seconds, bool) or not isinstance(window_seconds, int) or window_seconds < 0:
+            raise ValueError("回复时限必须是非负整数。")
+        platform_key = _text(platform, "发送平台", 200)
+        explanation = str(reason or "").strip()[:500]
+        timestamp = _timestamp(checked_at)
+
+        def update(item: dict) -> None:
+            item["reply_availability"] = {
+                "available": available,
+                "reason": explanation,
+                "platform": platform_key,
+                "window_seconds": window_seconds,
+                "checked_at": timestamp,
+            }
+
+        return self._update_conversation(conversation_id, update, timestamp=timestamp)
+
+    def _receive(
+        self,
+        follower: str,
+        message: str,
+        message_id: str,
+        timestamp: str,
+        platform: str,
+        *,
+        create: bool,
+    ) -> dict | None:
+        key = self._message_key(message_id, platform)
+
+        def apply(state: dict) -> dict | None:
+            conversations = state.setdefault("conversations", [])
+            seen = state.setdefault("message_ids", {})
+            if key and key in seen:
+                existing = next(
+                    (item for item in conversations if item.get("id") == seen[key]), None,
+                )
+                return dict(existing) if existing is not None else None
+
+            conversation = next((
+                item for item in reversed(conversations)
+                if item.get("follower_id") == follower
+                and item.get("platform", "") == platform
+                and item.get("status") in _OPEN_STATUSES
+            ), None)
+            if conversation is None:
+                if not create:
+                    return None
+                conversation = {
+                    "id": uuid.uuid4().hex,
+                    "follower_id": follower,
+                    "platform": platform,
+                    "status": "pending",
+                    "assigned_to": "",
+                    "messages": [],
+                    "created_at": timestamp,
+                    "updated_at": timestamp,
+                    "closed_at": "",
+                    "last_customer_message_at": timestamp,
+                    "last_message_at": timestamp,
+                    "reply_availability": {
+                        "available": False,
+                        "reason": "尚未检查当前账号的客服消息发送能力。",
+                        "platform": platform,
+                        "window_seconds": 0,
+                        "checked_at": timestamp,
+                    },
+                }
+                conversations.append(conversation)
+
+            conversation.setdefault("messages", []).append({
+                "role": "customer",
+                "text": message,
+                "created_at": timestamp,
+                "message_id": str(message_id or "").strip()[:200],
+            })
+            conversation["updated_at"] = timestamp
+            conversation["last_message_at"] = timestamp
+            conversation["last_customer_message_at"] = timestamp
+            if key:
+                seen[key] = conversation["id"]
+                if len(seen) > 10000:
+                    retained = set(seen.keys())
+                    for old in list(seen)[:len(seen) - 8000]:
+                        retained.discard(old)
+                        del seen[old]
+            return dict(conversation)
+
+        with self._lock:
+            return self._store.update(apply)
+
+    @staticmethod
+    def _message_key(message_id: str, platform: str) -> str:
+        normalized = str(message_id or "").strip()[:200]
+        return f"{platform}:{normalized}" if normalized else ""
+
+    @staticmethod
+    def _claim(item: dict, operator: str) -> None:
+        if item.get("status") == "closed":
+            raise ValueError("已结束的咨询不能领取。")
+        item["status"] = "active"
+        item["assigned_to"] = operator
+        item["closed_at"] = ""
+
+    def _update_conversation(self, conversation_id: str, update, timestamp: str | None = None) -> dict:
+        target = str(conversation_id or "").strip()
+        if not target:
+            raise KeyError("未找到咨询。")
+        updated_at = timestamp or _timestamp()
+
+        def apply(state: dict) -> dict:
+            item = next((row for row in state.get("conversations", []) if row.get("id") == target), None)
+            if item is None:
+                raise KeyError(f"未找到咨询：{target}")
+            update(item)
+            item["updated_at"] = updated_at
+            item["last_message_at"] = item.get("last_customer_message_at", updated_at)
+            if item.get("messages") and item["messages"][-1].get("role") == "operator":
+                item["last_message_at"] = item["messages"][-1].get("created_at", updated_at)
+            return dict(item)
+
+        with self._lock:
+            return self._store.update(apply)

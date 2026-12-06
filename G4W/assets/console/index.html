@@ -154,13 +154,29 @@
     </div>
   </section>
   <section id="faq-handoff-panel" class="panel faq-handoff-panel">
-    <div class="panel-heading"><div><span class="eyebrow">HUMAN SUPPORT</span><h2>FAQ handoff inbox</h2></div><span id="faq-handoff-count" class="mode">Loading…</span></div>
+    <div class="panel-heading"><div><span class="eyebrow">FAQ 未命中</span><h2>未解决问题工单</h2></div><span id="faq-handoff-count" class="mode">正在加载…</span></div>
     <div class="faq-handoff-content">
       <div class="faq-handoff-toolbar">
-        <label>Status<select id="faq-handoff-filter"><option value="">Unresolved</option><option value="open">Open</option><option value="assigned">Assigned</option><option value="resolved">Resolved</option></select></label>
-        <button id="faq-handoff-refresh" type="button" class="secondary">Refresh</button>
+        <label>处理状态<select id="faq-handoff-filter"><option value="">待处理</option><option value="open">待分配</option><option value="assigned">已分配</option><option value="resolved">已处理</option></select></label>
+        <button id="faq-handoff-refresh" type="button" class="secondary">刷新</button>
       </div>
-      <div id="faq-handoff-list" class="faq-handoff-list empty" aria-live="polite">No handoff tickets yet.</div>
+      <div id="faq-handoff-list" class="faq-handoff-list empty" aria-live="polite">暂无未解决工单。</div>
+    </div>
+  </section>
+  <section id="service-inbox-panel" class="panel service-inbox-panel">
+    <div class="panel-heading"><div><span class="eyebrow">微信人工接待</span><h2>咨询收件箱</h2></div><div class="service-inbox-heading-actions"><span id="service-inbox-status" class="mode">正在加载…</span><button id="service-inbox-refresh" class="secondary" type="button">刷新</button></div></div>
+    <div class="service-inbox-content">
+      <section class="service-inbox-queue" aria-label="咨询列表">
+        <div class="service-inbox-filters" role="group" aria-label="按接待状态筛选">
+          <button type="button" class="service-inbox-filter active" data-inbox-status="pending" aria-pressed="true">待处理</button>
+          <button type="button" class="service-inbox-filter" data-inbox-status="active" aria-pressed="false">接待中</button>
+          <button type="button" class="service-inbox-filter" data-inbox-status="closed" aria-pressed="false">已结束</button>
+        </div>
+        <div id="service-inbox-list" class="service-inbox-list empty" aria-live="polite">正在加载咨询…</div>
+      </section>
+      <section class="service-inbox-thread" aria-label="会话详情">
+        <div id="service-inbox-detail" class="service-inbox-detail empty" aria-live="polite">选择一条咨询查看会话内容。</div>
+      </section>
     </div>
   </section>
   <section id="order-lookup-panel" class="panel order-lookup-panel">

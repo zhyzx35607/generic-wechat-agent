@@ -1801,6 +1801,247 @@
   };
   $("faq-handoff-filter").addEventListener("change", () => loadHandoffTickets().catch(showError));
   $("faq-handoff-refresh").addEventListener("click", () => loadHandoffTickets().catch(showError));
+  let serviceInboxStatus = "pending";
+  let serviceInboxSelectedId = "";
+  let serviceInboxCapability = {available: false, reason: "正在检查微信客服消息权限。"};
+  let serviceInboxDetailSignature = "";
+  const serviceInboxLabels = {pending: "待处理", active: "接待中", closed: "已结束"};
+  const inboxDate = (value) => {
+    if (!value) return "";
+    const date = new Date(value);
+    return Number.isNaN(date.getTime()) ? String(value) : date.toLocaleString("zh-CN");
+  };
+  const inboxMessageDate = (entry) => inboxDate(entry.created_at || entry.timestamp || entry.time);
+  const inboxReplyState = (conversation) => {
+    const availability = conversation.reply_availability || {};
+    const expiresAt = conversation.reply_window_expires_at || conversation.reply_expires_at || availability.window_expires_at || serviceInboxCapability.window_expires_at;
+    const expired = expiresAt && !Number.isNaN(new Date(expiresAt).getTime()) && new Date(expiresAt).getTime() <= Date.now();
+    const available = conversation.reply_available ?? conversation.can_reply ?? availability.available ?? serviceInboxCapability.available;
+    const reason = conversation.reply_unavailable_reason || conversation.reply_reason || availability.reason || serviceInboxCapability.reason;
+    return {available: Boolean(available) && !expired, expired, reason};
+  };
+  const renderServiceInboxList = (conversations) => {
+    const list = $("service-inbox-list");
+    list.replaceChildren();
+    list.classList.toggle("empty", conversations.length === 0);
+    $("service-inbox-status").textContent = conversations.length + " 条" + (serviceInboxLabels[serviceInboxStatus] || "咨询");
+    if (!conversations.length) {
+      list.textContent = serviceInboxStatus === "pending" ? "暂无待处理咨询" : "此状态下暂无会话";
+      return;
+    }
+    for (const conversation of conversations) {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.className = "service-inbox-card" + (conversation.id === serviceInboxSelectedId ? " selected" : "");
+      button.setAttribute("aria-current", conversation.id === serviceInboxSelectedId ? "true" : "false");
+      const heading = document.createElement("span");
+      heading.className = "service-inbox-card-heading";
+      const customer = document.createElement("strong");
+      customer.textContent = conversation.display_name || conversation.nickname || conversation.follower_id || conversation.customer_id || "微信用户";
+      const state = document.createElement("span");
+      state.className = "service-inbox-state " + (conversation.status || "pending");
+      state.textContent = serviceInboxLabels[conversation.status] || conversation.status || "待处理";
+      heading.append(customer, state);
+      const latest = Array.isArray(conversation.messages) ? conversation.messages.at(-1) : null;
+      const preview = document.createElement("span");
+      preview.className = "service-inbox-preview";
+      preview.textContent = latest?.text || conversation.last_message || conversation.original_question || "暂无消息内容";
+      const metadata = document.createElement("span");
+      metadata.className = "service-inbox-card-meta";
+      metadata.textContent = [conversation.assigned_to ? "接待人：" + conversation.assigned_to : "", inboxDate(conversation.last_customer_message_at || conversation.last_message_at || conversation.updated_at)].filter(Boolean).join(" · ");
+      button.append(heading, preview, metadata);
+      button.addEventListener("click", () => {
+        serviceInboxSelectedId = conversation.id;
+        serviceInboxDetailSignature = "";
+        renderServiceInboxList(conversations);
+        loadServiceInboxDetail().catch(showError);
+      });
+      list.append(button);
+    }
+  };
+  const renderServiceInboxDetail = (conversation) => {
+    const replyState = inboxReplyState(conversation);
+    const signature = JSON.stringify({
+      id: conversation.id, status: conversation.status, assigned_to: conversation.assigned_to,
+      messages: conversation.messages, capability: serviceInboxCapability,
+      reply_available: conversation.reply_available, can_reply: conversation.can_reply,
+      reply_availability: conversation.reply_availability,
+      reply_unavailable_reason: conversation.reply_unavailable_reason, reply_reason: conversation.reply_reason,
+      reply_window_expires_at: conversation.reply_window_expires_at, reply_expires_at: conversation.reply_expires_at,
+      reply_expired: replyState.expired,
+    });
+    if (signature === serviceInboxDetailSignature) return;
+    const detail = $("service-inbox-detail");
+    const previousInput = detail.querySelector("#service-inbox-reply-input");
+    const previousText = previousInput?.value || "";
+    const restoreFocus = previousInput === document.activeElement;
+    const selectionStart = previousInput?.selectionStart;
+    const selectionEnd = previousInput?.selectionEnd;
+    detail.replaceChildren();
+    detail.classList.toggle("empty", false);
+    const heading = document.createElement("div");
+    heading.className = "service-inbox-thread-heading";
+    const identity = document.createElement("div");
+    const title = document.createElement("strong");
+    title.textContent = conversation.display_name || conversation.nickname || "微信用户";
+    const customerId = document.createElement("small");
+    customerId.textContent = conversation.follower_id || conversation.customer_id || "";
+    identity.append(title, customerId);
+    const actions = document.createElement("div");
+    actions.className = "service-inbox-actions";
+    if (conversation.status === "pending") {
+      const claim = document.createElement("button");
+      claim.type = "button";
+      claim.className = "primary";
+      claim.textContent = "领取接待";
+      claim.addEventListener("click", () => updateServiceInbox(conversation.id, "claim", claim, "已领取接待"));
+      actions.append(claim);
+    } else if (conversation.status === "active") {
+      const finish = document.createElement("button");
+      finish.type = "button";
+      finish.className = "secondary";
+      finish.textContent = "结束接待";
+      finish.addEventListener("click", () => updateServiceInbox(conversation.id, "finish", finish, "已结束接待"));
+      actions.append(finish);
+    }
+    heading.append(identity, actions);
+    detail.append(heading);
+
+    const capability = document.createElement("p");
+    capability.className = "service-inbox-capability" + (replyState.available ? " available" : " unavailable");
+    if (!replyState.available) {
+      capability.textContent = replyState.expired
+        ? "已超出微信允许的客服消息回复时限，无法发送。" + (replyState.reason ? " " + replyState.reason : "")
+        : "当前微信账号暂不可主动回复。" + (replyState.reason ? " " + replyState.reason : "") ;
+    } else {
+      capability.textContent = "用户消息仍在微信允许的回复窗口内，账号接口权限会由微信在发送时确认。";
+    }
+    detail.append(capability);
+
+    const messages = document.createElement("div");
+    messages.className = "service-inbox-messages";
+    const entries = Array.isArray(conversation.messages) ? conversation.messages : [];
+    if (!entries.length) {
+      messages.classList.add("empty");
+      messages.textContent = "暂无会话消息";
+    }
+    for (const entry of entries) {
+      const item = document.createElement("article");
+      const fromStaff = ["operator", "staff", "agent", "客服"].includes(String(entry.role || entry.direction || "").toLowerCase());
+      item.className = "service-inbox-message " + (fromStaff ? "staff" : "customer");
+      const label = document.createElement("span");
+      label.textContent = fromStaff ? (entry.author || entry.operator || "客服") : "客户";
+      const text = document.createElement("p");
+      text.textContent = entry.text || entry.content || "";
+      const time = document.createElement("time");
+      time.textContent = inboxMessageDate(entry);
+      item.append(label, text, time);
+      messages.append(item);
+    }
+    detail.append(messages);
+
+    if (conversation.status === "active") {
+      const form = document.createElement("form");
+      form.className = "service-inbox-reply-form";
+      const label = document.createElement("label");
+      label.htmlFor = "service-inbox-reply-input";
+      label.textContent = "回复客户（单条不超过 2048 字节）";
+      const input = document.createElement("textarea");
+      input.id = "service-inbox-reply-input";
+      input.name = "text";
+      input.rows = 3;
+      input.maxLength = 2048;
+      input.required = true;
+      input.placeholder = "输入要发送给客户的内容";
+      input.value = previousText;
+      const send = document.createElement("button");
+      send.type = "submit";
+      send.className = "primary";
+      send.textContent = "发送回复";
+      send.disabled = !replyState.available;
+      if (!replyState.available) send.title = replyState.reason || capability.textContent;
+      form.append(label, input, send);
+      form.addEventListener("submit", async (event) => {
+        event.preventDefault();
+        const text = input.value.trim();
+        if (!text || !replyState.available) return;
+        send.disabled = true;
+        try {
+          const result = await api("/api/service-inbox/" + encodeURIComponent(conversation.id) + "/reply", {
+            method: "POST", body: JSON.stringify({text}),
+          });
+          if (result.sent === false || result.success === false) {
+            throw new Error(result.detail || result.reason || "微信客服消息未发送。");
+          }
+          input.value = "";
+          serviceInboxDetailSignature = "";
+          await loadServiceInbox();
+          toast("微信客服消息已发送");
+        } catch (error) {
+          showError(error);
+          send.disabled = false;
+        }
+      });
+      detail.append(form);
+      if (restoreFocus) {
+        input.focus();
+        if (selectionStart !== null && selectionEnd !== null) input.setSelectionRange(selectionStart, selectionEnd);
+      }
+    }
+    serviceInboxDetailSignature = signature;
+  };
+  const loadServiceInboxDetail = async () => {
+    if (!serviceInboxSelectedId) return;
+    const result = await api("/api/service-inbox/" + encodeURIComponent(serviceInboxSelectedId));
+    if (result.capability) serviceInboxCapability = result.capability;
+    const conversation = result.conversation || result;
+    renderServiceInboxDetail(conversation);
+  };
+  const loadServiceInbox = async () => {
+    const result = await api("/api/service-inbox?status=" + encodeURIComponent(serviceInboxStatus));
+    serviceInboxCapability = result.capability || serviceInboxCapability;
+    const conversations = Array.isArray(result) ? result : result.conversations || [];
+    if (!conversations.some((item) => item.id === serviceInboxSelectedId)) {
+      serviceInboxSelectedId = conversations[0]?.id || "";
+      serviceInboxDetailSignature = "";
+    }
+    renderServiceInboxList(conversations);
+    if (serviceInboxSelectedId) {
+      await loadServiceInboxDetail();
+    } else {
+      const detail = $("service-inbox-detail");
+      detail.classList.add("empty");
+      detail.textContent = "选择一条咨询查看会话内容。";
+      serviceInboxDetailSignature = "";
+    }
+  };
+  const updateServiceInbox = async (conversationId, action, button, successText) => {
+    button.disabled = true;
+    try {
+      const result = await api("/api/service-inbox/" + encodeURIComponent(conversationId) + "/" + action, {
+        method: "POST", body: JSON.stringify({}),
+      });
+      if (result.success === false) throw new Error(result.detail || "接待状态更新失败。");
+      serviceInboxDetailSignature = "";
+      await loadServiceInbox();
+      toast(successText);
+    } catch (error) {
+      showError(error);
+      button.disabled = false;
+    }
+  };
+  document.querySelectorAll(".service-inbox-filter").forEach((button) => button.addEventListener("click", () => {
+    serviceInboxStatus = button.dataset.inboxStatus;
+    document.querySelectorAll(".service-inbox-filter").forEach((filter) => {
+      const selected = filter === button;
+      filter.classList.toggle("active", selected);
+      filter.setAttribute("aria-pressed", String(selected));
+    });
+    serviceInboxSelectedId = "";
+    serviceInboxDetailSignature = "";
+    loadServiceInbox().catch(showError);
+  }));
+  $("service-inbox-refresh").addEventListener("click", () => loadServiceInbox().catch(showError));
   submitForm("chat-form", async (form) => {
     const text = String(form.get("text") || "");
     if (!text.trim() || $("send").disabled) return;
@@ -2413,6 +2654,7 @@
       await loadLeads();
       await loadFaqCatalog();
       await loadHandoffTickets();
+      await loadServiceInbox();
       await loadOrderLookupStatus();
       await loadServiceOrders();
       await loadCustomerFeedbackPanel();
@@ -2443,6 +2685,7 @@
       refresh().catch(showError);
       loadAppointments().catch(showError);
       loadHandoffTickets().catch(showError);
+      loadServiceInbox().catch(showError);
     }
   }, 2000);
   void connect();

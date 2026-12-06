@@ -1,0 +1,125 @@
+from __future__ import annotations
+
+import threading
+import time
+from datetime import datetime, timedelta, timezone
+
+import requests
+
+
+REPLY_WINDOW_SECONDS = 48 * 60 * 60
+_API_ROOT = "https://api.weixin.qq.com/cgi-bin"
+
+
+class OfficialAccountCustomerService:
+    """Send customer-service text through a WeChat Official Account."""
+
+    def __init__(self, app_id: str = "", app_secret: str = "") -> None:
+        self.app_id = str(app_id or "").strip()
+        self.app_secret = str(app_secret or "").strip()
+        self._access_token = ""
+        self._expires_at = 0.0
+        self._token_lock = threading.Lock()
+
+    @property
+    def configured(self) -> bool:
+        return bool(self.app_id and self.app_secret)
+
+    def reply_status(self, last_customer_message_at: str, platform: str = "") -> dict:
+        expires_at = ""
+        try:
+            received_at = datetime.fromisoformat(
+                str(last_customer_message_at or "").replace("Z", "+00:00")
+            )
+            if received_at.tzinfo is None:
+                received_at = received_at.replace(tzinfo=timezone.utc)
+        except ValueError:
+            return self._status(False, "缺少有效的微信用户最近消息时间，无法确认发送窗口。", expires_at)
+
+        deadline = received_at.astimezone(timezone.utc) + timedelta(seconds=REPLY_WINDOW_SECONDS)
+        expires_at = deadline.isoformat(timespec="seconds")
+        remaining = (deadline - datetime.now(timezone.utc)).total_seconds()
+        if remaining <= 0:
+            return self._status(False, "已超过微信客服消息允许的 48 小时回复窗口。", expires_at)
+        if not self.configured:
+            return self._status(False, "未配置公众号 AppID 和 AppSecret。", expires_at)
+        if not str(platform or "").strip():
+            return self._status(False, "缺少公众号标识，无法确认发送账号。", expires_at)
+        return self._status(
+            True,
+            "最近一条用户消息仍在 48 小时回复窗口内。微信会在发送时校验账号客服接口权限。",
+            expires_at,
+        )
+
+    def send_text(self, follower_id: str, text: str) -> dict:
+        access_token = self._get_access_token()
+        try:
+            response = requests.post(
+                f"{_API_ROOT}/message/custom/send",
+                params={"access_token": access_token},
+                json={"touser": follower_id, "msgtype": "text", "text": {"content": text}},
+                timeout=10,
+            )
+            result = response.json()
+        except requests.RequestException:
+            raise RuntimeError("连接微信客服消息接口失败，请检查服务器网络。") from None
+        except ValueError:
+            raise RuntimeError("微信客服消息接口返回了无法识别的响应。") from None
+        self._check_response(response.status_code, result, "发送客服消息")
+        return result
+
+    def _get_access_token(self) -> str:
+        if not self.configured:
+            raise RuntimeError("未配置公众号 AppID 和 AppSecret。")
+        with self._token_lock:
+            if self._access_token and time.monotonic() < self._expires_at:
+                return self._access_token
+            try:
+                response = requests.get(
+                    f"{_API_ROOT}/token",
+                    params={
+                        "grant_type": "client_credential",
+                        "appid": self.app_id,
+                        "secret": self.app_secret,
+                    },
+                    timeout=10,
+                )
+                result = response.json()
+            except requests.RequestException:
+                raise RuntimeError("连接微信令牌接口失败，请检查服务器网络。") from None
+            except ValueError:
+                raise RuntimeError("微信令牌接口返回了无法识别的响应。") from None
+            self._check_response(response.status_code, result, "获取公众号访问令牌")
+            token = str(result.get("access_token") or "").strip()
+            if not token:
+                raise RuntimeError("微信未返回公众号访问令牌，请核对 AppID 和 AppSecret。")
+            try:
+                lifetime = int(result.get("expires_in", 7200))
+            except (TypeError, ValueError):
+                lifetime = 7200
+            self._access_token = token
+            self._expires_at = time.monotonic() + max(0, lifetime - 300)
+            return token
+
+    @staticmethod
+    def _check_response(status_code: int, result: object, action: str) -> None:
+        if not isinstance(result, dict):
+            raise RuntimeError(f"微信{action}失败，接口返回格式无效。")
+        if status_code >= 400:
+            raise RuntimeError(f"微信{action}失败，接口 HTTP 状态码为 {status_code}。")
+        try:
+            error_code = int(result.get("errcode", 0) or 0)
+        except (TypeError, ValueError):
+            error_code = -1
+        if error_code:
+            message = str(result.get("errmsg") or "未知错误").strip()[:240]
+            raise RuntimeError(f"微信{action}失败（errcode {error_code}）：{message}")
+
+    @staticmethod
+    def _status(available: bool, reason: str, expires_at: str) -> dict:
+        return {
+            "available": available,
+            "reason": reason,
+            "window_seconds": REPLY_WINDOW_SECONDS,
+            "window_expires_at": expires_at,
+        }

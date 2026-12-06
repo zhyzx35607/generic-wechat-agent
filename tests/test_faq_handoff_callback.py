@@ -80,10 +80,11 @@ def test_real_wechat_callback_answers_faq_and_routes_unresolved_chats(tmp_path):
 
         tickets = client.get("/api/faq-handoff/tickets").json()["tickets"]
         low_ticket = next(ticket for ticket in tickets if ticket["follower_id"] == "low-customer")
-        human_ticket = next(ticket for ticket in tickets if ticket["follower_id"] == "human-customer")
         assert low_ticket["reason"] == "low_confidence"
         assert low_ticket["confidence"] == "low"
-        assert human_ticket["reason"] == "human_requested"
+        inbox = client.get("/api/service-inbox?status=pending").json()["conversations"]
+        human_conversation = next(item for item in inbox if item["follower_id"] == "human-customer")
+        assert human_conversation["messages"][0]["text"] == "人工"
 
         ticket_id = low_ticket["id"]
         assigned = client.patch(f"/api/faq-handoff/tickets/{ticket_id}", json={"assigned_to": "Operator A"})

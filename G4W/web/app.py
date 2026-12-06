@@ -34,6 +34,7 @@ from generic_wechat_agent.service_menu import ServiceMenuStore
 from generic_wechat_agent.service_orders import ServiceOrderStore, reply_for as service_order_reply_for
 from generic_wechat_agent.lead_capture import LeadCaptureStore
 from generic_wechat_agent.resource_pickup import ResourcePickupStore
+from generic_wechat_agent.service_inbox import ServiceInboxStore
 
 from ..channels.adapters import CLIChannel, WebChatChannel, WebhookChannel, WeixinChannelAdapter
 from ..channels.base import ChannelRegistry, InboundMessage
@@ -42,6 +43,7 @@ from ..core.config import Config
 from ..core.scheduler import QuietHours
 from ..core.storage import JsonStore
 from ..wechat.keyword_faq import faq_store, normalize_faq, reply_for
+from ..wechat.official_account import OfficialAccountCustomerService
 
 ASSETS = Path(__file__).resolve().parents[1] / "assets" / "console"
 
@@ -153,6 +155,24 @@ class HandoffResponseInput(BaseModel):
     text: str | None = Field(default=None, max_length=4000)
 
 
+class CustomerFeedbackSettingsInput(BaseModel):
+    invitation_text: str = Field(min_length=1, max_length=500)
+
+
+class CustomerFeedbackUpdateInput(BaseModel):
+    follow_up_status: str | None = Field(default=None, max_length=20)
+    status: str | None = Field(default=None, max_length=20)
+    internal_note: str = Field(default="", max_length=2000)
+
+
+class ServiceInboxClaimInput(BaseModel):
+    operator: str = Field(default="控制台客服", min_length=1, max_length=120)
+
+
+class ServiceInboxReplyInput(BaseModel):
+    text: str = Field(min_length=1, max_length=4000)
+
+
 class ServiceOrderMilestoneInput(BaseModel):
     title: str = Field(min_length=1, max_length=120)
     status: str = Field(min_length=1, max_length=20)
@@ -198,6 +218,36 @@ def _ticket_view(ticket: dict) -> dict:
     }
 
 
+def _service_inbox_view(conversation: dict, customer_service: OfficialAccountCustomerService) -> dict:
+    state = customer_service.reply_status(
+        conversation.get("last_customer_message_at", ""), conversation.get("platform", ""),
+    )
+    return {
+        **conversation,
+        "customer_id": conversation.get("follower_id", ""),
+        "reply_available": state["available"],
+        "reply_unavailable_reason": "" if state["available"] else state["reason"],
+        "reply_reason": state["reason"],
+        "reply_window_expires_at": state["window_expires_at"],
+    }
+
+
+def _wechat_reply_xml(recipient: str, account: str, text: str) -> bytes:
+    root = ET.Element("xml")
+    ET.SubElement(root, "ToUserName").text = recipient
+    ET.SubElement(root, "FromUserName").text = account
+    ET.SubElement(root, "CreateTime").text = str(int(time.time()))
+    ET.SubElement(root, "MsgType").text = "text"
+    ET.SubElement(root, "Content").text = text
+    return ET.tostring(root, encoding="utf-8")
+
+
+def _service_queue_position(inbox: ServiceInboxStore, conversation_id: str) -> int:
+    pending = inbox.list_conversations("pending", limit=1000)
+    pending.sort(key=lambda item: item.get("created_at", ""))
+    return next((index for index, item in enumerate(pending, 1) if item.get("id") == conversation_id), len(pending))
+
+
 def _render_faq_answer(entry: dict) -> str:
     return (
         f"{entry['answer'].strip()}\n来源：{entry['source_url']}\n匹配置信度：高\n"
@@ -235,11 +285,15 @@ def create_app(
     registry.register(WeixinChannelAdapter(runtime))
     appointments = AppointmentBookingStore(config.state_dir)
     appointment_conversation = AppointmentConversation(appointments)
+    customer_feedback = CustomerFeedbackStore(config.state_dir)
+    feedback_conversation = FeedbackConversation(customer_feedback)
     faq_catalog = FAQCatalog(config.state_dir)
     handoffs = HandoffStore(config.state_dir)
+    service_inbox = ServiceInboxStore(config.state_dir)
+    official_account_customer_service = OfficialAccountCustomerService(
+        config.wechat_app_id, config.wechat_app_secret,
+    )
     lead_capture = LeadCaptureStore(config.state_dir)
-    faq_catalog = FAQCatalog(config.state_dir)
-    handoffs = HandoffStore(config.state_dir)
     service_orders = ServiceOrderStore(config.state_dir)
     resources = ResourcePickupStore(config.state_dir)
 
@@ -256,9 +310,12 @@ def create_app(
     app.state.channels = registry
     app.state.service_menu = service_menu
     app.state.appointments = appointments
+    app.state.customer_feedback = customer_feedback
+    app.state.feedback_conversation = feedback_conversation
     app.state.lead_capture = lead_capture
     app.state.faq_catalog = faq_catalog
     app.state.handoffs = handoffs
+    app.state.service_inbox = service_inbox
     app.state.service_orders = service_orders
     app.state.resources = resources
     if not access_token:
@@ -487,6 +544,88 @@ def create_app(
             content, media_type="text/csv; charset=utf-8",
             headers={"Content-Disposition": "attachment; filename=customer-feedback.csv"},
         )
+
+    def service_inbox_capability() -> dict:
+        configured = official_account_customer_service.configured
+        return {
+            "configured": configured,
+            "available": configured,
+            "reason": (
+                "已配置公众号客服接口凭据。具体账号权限和每条会话的 48 小时窗口由微信在发送时校验。"
+                if configured else "未配置公众号 AppID 和 AppSecret，暂不能发送公众号客服消息。"
+            ),
+            "window_seconds": 48 * 60 * 60,
+        }
+
+    @app.get("/api/service-inbox", dependencies=web_access)
+    async def list_service_inbox(status: str | None = Query(default=None, max_length=20)):
+        conversations = service_inbox.list_conversations(status=status)
+        return {
+            "conversations": [
+                _service_inbox_view(conversation, official_account_customer_service)
+                for conversation in conversations
+            ],
+            "capability": service_inbox_capability(),
+        }
+
+    @app.get("/api/service-inbox/{conversation_id}", dependencies=web_access)
+    async def get_service_inbox_conversation(conversation_id: str):
+        conversation = service_inbox.get_conversation(conversation_id)
+        if conversation is None:
+            raise KeyError(f"未找到咨询：{conversation_id}")
+        return {
+            "conversation": _service_inbox_view(conversation, official_account_customer_service),
+            "capability": service_inbox_capability(),
+        }
+
+    @app.post("/api/service-inbox/{conversation_id}/claim", dependencies=web_access)
+    async def claim_service_inbox_conversation(
+        conversation_id: str, body: ServiceInboxClaimInput | None = None,
+    ):
+        conversation = service_inbox.claim(
+            conversation_id, body.operator if body else "控制台客服",
+        )
+        return {"conversation": _service_inbox_view(conversation, official_account_customer_service)}
+
+    @app.post("/api/service-inbox/{conversation_id}/finish", dependencies=web_access)
+    async def finish_service_inbox_conversation(conversation_id: str):
+        conversation = service_inbox.finish(conversation_id)
+        return {"conversation": _service_inbox_view(conversation, official_account_customer_service)}
+
+    @app.post("/api/service-inbox/{conversation_id}/reply", dependencies=web_access)
+    async def reply_to_service_inbox_conversation(
+        conversation_id: str, body: ServiceInboxReplyInput,
+    ):
+        reply_text = body.text.strip()
+        if not reply_text or any(ord(char) < 32 and char not in "\n\t" for char in reply_text):
+            raise HTTPException(422, detail="回复内容不能为空，且不能包含控制字符。")
+        if len(reply_text.encode("utf-8")) > 2048:
+            raise HTTPException(422, detail="公众号客服文本消息不能超过 2048 字节，请缩短后重试。")
+        conversation = service_inbox.get_conversation(conversation_id)
+        if conversation is None:
+            raise KeyError(f"未找到咨询：{conversation_id}")
+        if conversation.get("status") != "active":
+            raise HTTPException(409, detail="请先领取待处理咨询，再发送回复。")
+        status = official_account_customer_service.reply_status(
+            conversation.get("last_customer_message_at", ""), conversation.get("platform", ""),
+        )
+        if not status["available"]:
+            raise HTTPException(409, detail=status["reason"])
+        try:
+            result = await asyncio.to_thread(
+                official_account_customer_service.send_text,
+                conversation["follower_id"], reply_text,
+            )
+        except RuntimeError as exc:
+            raise HTTPException(502, detail=str(exc)) from exc
+        updated = service_inbox.record_sent_reply(
+            conversation_id, conversation.get("assigned_to") or "控制台客服", reply_text,
+            "微信公众号客服", str(result.get("msgid") or result.get("msg_id") or ""),
+        )
+        return {
+            "sent": True,
+            "conversation": _service_inbox_view(updated, official_account_customer_service),
+        }
 
     @app.get("/api/state", dependencies=web_access)
     async def state():
@@ -767,18 +906,56 @@ def create_app(
         except ValueError:
             occurred_at = None
 
+        if _requests_human(text):
+            conversation = service_inbox.request_handoff(
+                sender, text, message_id=message_id, occurred_at=occurred_at, platform=recipient,
+            )
+            if conversation["status"] == "closed":
+                reply = "这条咨询已结束。如需再次咨询，请重新发送「转人工」。"
+            elif conversation["status"] == "active":
+                reply = "您的咨询正在由工作人员接待，补充消息已转达。"
+            else:
+                position = _service_queue_position(service_inbox, conversation["id"])
+                reply = (
+                    f"已为您转交人工客服，当前排队序号为第 {position} 位。客服会尽快回复您。"
+                    "等待期间可继续发送消息，工作人员会一并查看。"
+                )
+            return Response(
+                _wechat_reply_xml(sender, recipient, reply),
+                media_type="application/xml; charset=utf-8",
+            )
+
+        open_conversation = service_inbox.get_open_conversation(sender, recipient)
+        if open_conversation is not None:
+            conversation = service_inbox.append_customer_message(
+                sender, text, message_id=message_id, occurred_at=occurred_at, platform=recipient,
+            ) or open_conversation
+            if conversation["status"] == "pending":
+                position = _service_queue_position(service_inbox, conversation["id"])
+                reply = f"已收到您的补充消息，当前排队序号为第 {position} 位，请稍候。"
+                return Response(
+                    _wechat_reply_xml(sender, recipient, reply),
+                    media_type="application/xml; charset=utf-8",
+                )
+            return Response("success", media_type="text/plain; charset=utf-8")
+
         faq_match = None
         progress_reply = service_order_reply_for(text, sender, service_orders)
         lookup_reply = order_lookup_reply_for(text, config.state_dir)
+        feedback_reply = feedback_conversation.respond(
+            sender, text, occurred_at=occurred_at, message_id=message_id,
+        )
         lead_sessions = lead_capture.store.read().get("sessions", {})
         resource_pickup = None
         if (
             progress_reply is None
             and lookup_reply is None
-            and not _requests_human(text)
+            and feedback_reply is None
             and not appointment_conversation.has_active_conversation(sender)
             and sender not in lead_sessions
             and not appointment_conversation.is_customer_command(text)
+            and not feedback_conversation.has_active_conversation(sender)
+            and not feedback_conversation.is_customer_command(text)
             and not service_menu.handles_message(sender, text)
         ):
             resource_pickup = resources.handle_message(
@@ -786,14 +963,6 @@ def create_app(
             )
         if progress_reply is not None:
             reply = progress_reply
-        elif _requests_human(text):
-            ticket = handoffs.create_ticket(
-                sender, text, "human_requested", message_id=message_id, occurred_at=occurred_at,
-            )
-            reply = (
-                f"已为您转交人工客服，工作人员会尽快跟进。工单编号：{ticket['id']}\n"
-                "您可以继续发送消息补充问题。"
-            )
         elif feedback_reply is not None:
             reply = feedback_reply
         else:
@@ -876,13 +1045,10 @@ def create_app(
                         "您可以继续补充问题，工作人员会尽快跟进。"
                     )
 
-        response_xml = ET.Element("xml")
-        ET.SubElement(response_xml, "ToUserName").text = sender
-        ET.SubElement(response_xml, "FromUserName").text = recipient
-        ET.SubElement(response_xml, "CreateTime").text = str(int(time.time()))
-        ET.SubElement(response_xml, "MsgType").text = "text"
-        ET.SubElement(response_xml, "Content").text = reply
-        return Response(ET.tostring(response_xml, encoding="utf-8"), media_type="application/xml; charset=utf-8")
+        return Response(
+            _wechat_reply_xml(sender, recipient, reply),
+            media_type="application/xml; charset=utf-8",
+        )
 
     @app.post("/webhook/messages", dependencies=webhook_access)
     async def webhook_chat(body: WebhookInput):
