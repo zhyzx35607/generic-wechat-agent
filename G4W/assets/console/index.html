@@ -57,6 +57,26 @@
       </section>
     </div>
   </section>
+  <section id="reader-polls-panel" class="panel reader-polls-panel">
+    <div class="panel-heading"><div><span class="eyebrow">微信读者投票</span><h2>投票管理</h2></div><div class="reader-polls-heading-actions"><span id="reader-polls-status" class="mode">正在加载…</span><button id="reader-polls-refresh" class="secondary" type="button">刷新</button></div></div>
+    <div class="reader-polls-content">
+      <section class="reader-poll-editor" aria-label="投票编辑器">
+        <h3 id="reader-poll-editor-title">创建投票</h3>
+        <form id="reader-poll-form" class="reader-poll-form">
+          <input id="reader-poll-id" type="hidden">
+          <label>投票问题<input id="reader-poll-title" maxlength="200" placeholder="例如：下一期想看什么主题？" required></label>
+          <label>微信触发关键词<input id="reader-poll-keyword" maxlength="80" placeholder="用户发送关键词即可参与" required></label>
+          <label>选项（2–10 项，每行一项）<textarea id="reader-poll-options" maxlength="2000" rows="5" placeholder="例如：产品观察&#10;使用技巧" required></textarea></label>
+          <label>截止时间<input id="reader-poll-deadline" type="datetime-local" required></label>
+          <div class="reader-poll-form-actions"><button id="reader-poll-save" class="primary" type="submit">保存投票</button><button id="reader-poll-cancel" class="secondary" type="button" hidden>取消编辑</button></div>
+        </form>
+      </section>
+      <section class="reader-poll-list-section" aria-label="投票列表">
+        <div class="reader-poll-list-heading"><h3>已创建的投票</h3><span>发布后，用户发送完整关键词即可打开投票页</span></div>
+        <div id="reader-poll-list" class="reader-poll-list empty" aria-live="polite">暂无投票</div>
+      </section>
+    </div>
+  </section>
   <section id="resource-pickup-panel" class="panel resource-pickup-panel">
     <div class="panel-heading"><div><span class="eyebrow">微信资料领取</span><h2>资料管理</h2></div><div class="resource-heading-actions"><span id="resource-pickup-status" class="mode">正在加载…</span><button id="resource-pickup-refresh" class="secondary" type="button">刷新</button></div></div>
     <div class="resource-pickup-content">

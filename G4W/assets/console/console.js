@@ -25,6 +25,7 @@
   let orderPublishPending = false;
   let serviceOrders = [];
   let beginResourceEdit = null;
+  let readerPolls = [];
   const orderFields = [
     {key: "order_number", label: "Order number", required: true},
     {key: "phone_suffix", label: "Phone number suffix", required: true},
@@ -2405,6 +2406,154 @@
     cancelEdit.addEventListener("click", resetEditor);
     $("resource-pickup-refresh").addEventListener("click", () => loadResources().catch(showError));
   };
+  const localDateTimeValue = (value) => {
+    if (!value) return "";
+    const date = new Date(value);
+    if (Number.isNaN(date.getTime())) return "";
+    const pad = (number) => String(number).padStart(2, "0");
+    return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
+  };
+  const pollStatusLabel = (status) => ({draft: "草稿", published: "进行中", active: "进行中", closed: "已关闭", expired: "已截止"})[status] || status || "未知状态";
+  const renderReaderPollResults = (container, result) => {
+    const heading = document.createElement("div");
+    heading.className = "reader-poll-results-heading";
+    const total = Number(result.total || 0);
+    heading.innerHTML = `<strong>投票结果</strong><span>${total} 人参与</span>`;
+    const options = document.createElement("div");
+    options.className = "reader-poll-results";
+    for (const option of result.options || []) {
+      const votes = Number(option.votes || 0);
+      const percent = total ? Math.round(votes * 100 / total) : 0;
+      const row = document.createElement("div");
+      row.className = "reader-poll-result";
+      row.innerHTML = `<div class="reader-poll-result-label"><span>${esc(option.text)}</span><strong>${votes} 票 · ${percent}%</strong></div><div class="reader-poll-result-track"><span style="width:${percent}%"></span></div>`;
+      options.append(row);
+    }
+    container.replaceChildren(heading, options);
+  };
+  const renderReaderPolls = () => {
+    const container = $("reader-poll-list");
+    container.replaceChildren();
+    container.classList.toggle("empty", readerPolls.length === 0);
+    if (!readerPolls.length) {
+      container.textContent = "暂无投票";
+      return;
+    }
+    for (const poll of readerPolls) {
+      const id = String(poll.id ?? poll.poll_id ?? "");
+      const status = String(poll.status || "draft");
+      const options = Array.isArray(poll.options) ? poll.options.map((option) => typeof option === "string" ? option : option.text).filter(Boolean) : [];
+      const card = document.createElement("article");
+      card.className = "reader-poll-card";
+      card.dataset.pollId = id;
+      const heading = document.createElement("div");
+      heading.className = "reader-poll-card-heading";
+      heading.innerHTML = `<div><strong>${esc(poll.title)}</strong><small>关键词：${esc(poll.keyword)} · 截止：${esc(poll.deadline ? new Date(poll.deadline).toLocaleString() : "未设置")}</small></div><span class="reader-poll-state ${esc(status)}">${esc(pollStatusLabel(status))}</span>`;
+      const optionList = document.createElement("p");
+      optionList.className = "reader-poll-option-summary";
+      optionList.textContent = options.join(" / ");
+      const actions = document.createElement("div");
+      actions.className = "reader-poll-actions";
+      if (status === "draft") actions.innerHTML = `<button class="secondary" data-action="edit" type="button">编辑</button><button class="primary" data-action="publish" type="button">发布</button>`;
+      if (status === "published" || status === "active") actions.innerHTML = `<button class="secondary" data-action="results" type="button">查看汇总</button><button class="secondary" data-action="csv" type="button">下载 CSV</button><button class="danger" data-action="close" type="button">关闭投票</button>`;
+      if (status === "closed" || status === "expired") actions.innerHTML = `<button class="secondary" data-action="results" type="button">查看汇总</button><button class="secondary" data-action="csv" type="button">下载 CSV</button>`;
+      const results = document.createElement("div");
+      results.className = "reader-poll-result-wrap";
+      card.append(heading, optionList, actions, results);
+      container.append(card);
+    }
+  };
+  const loadReaderPolls = async () => {
+    const data = await api("/api/reader-polls");
+    readerPolls = Array.isArray(data) ? data : data.polls || [];
+    renderReaderPolls();
+    const status = $("reader-polls-status");
+    status.textContent = `${readerPolls.length} 个投票`;
+    status.classList.toggle("menu-published", readerPolls.length > 0);
+  };
+  const resetReaderPollForm = () => {
+    $("reader-poll-form").reset();
+    $("reader-poll-id").value = "";
+    $("reader-poll-editor-title").textContent = "创建投票";
+    $("reader-poll-save").textContent = "保存投票";
+    $("reader-poll-cancel").hidden = true;
+  };
+  $("reader-poll-form").addEventListener("submit", async (event) => {
+    event.preventDefault();
+    const id = $("reader-poll-id").value;
+    const options = $("reader-poll-options").value.split(/\r?\n/).map((option) => option.trim()).filter(Boolean);
+    const deadline = new Date($("reader-poll-deadline").value);
+    if (options.length < 2) {
+      showError(new Error("请至少填写两个选项"));
+      return;
+    }
+    if (Number.isNaN(deadline.getTime())) {
+      showError(new Error("请设置有效的截止时间"));
+      return;
+    }
+    try {
+      await api(id ? `/api/reader-polls/${encodeURIComponent(id)}` : "/api/reader-polls", {
+        method: id ? "PUT" : "POST",
+        body: JSON.stringify({
+          title: $("reader-poll-title").value.trim(),
+          keyword: $("reader-poll-keyword").value.trim(),
+          options,
+          deadline: deadline.toISOString(),
+        }),
+      });
+      resetReaderPollForm();
+      await loadReaderPolls();
+      toast(id ? "投票已更新" : "投票已创建");
+    } catch (error) { showError(error); }
+  });
+  $("reader-poll-cancel").addEventListener("click", resetReaderPollForm);
+  $("reader-polls-refresh").addEventListener("click", () => loadReaderPolls().catch(showError));
+  $("reader-poll-list").addEventListener("click", async (event) => {
+    const button = event.target.closest("button[data-action]");
+    if (!button) return;
+    const card = button.closest(".reader-poll-card");
+    const id = card?.dataset.pollId;
+    const poll = readerPolls.find((item) => String(item.id ?? item.poll_id) === id);
+    if (!poll || !id) return;
+    const action = button.dataset.action;
+    if (action === "edit") {
+      $("reader-poll-id").value = id;
+      $("reader-poll-title").value = poll.title || "";
+      $("reader-poll-keyword").value = poll.keyword || "";
+      $("reader-poll-options").value = (poll.options || []).map((option) => typeof option === "string" ? option : option.text).join("\n");
+      $("reader-poll-deadline").value = localDateTimeValue(poll.deadline);
+      $("reader-poll-editor-title").textContent = "编辑投票";
+      $("reader-poll-save").textContent = "保存修改";
+      $("reader-poll-cancel").hidden = false;
+      $("reader-poll-title").focus();
+      return;
+    }
+    try {
+      if (action === "publish" || action === "close") {
+        const label = action === "publish" ? "发布" : "关闭";
+        if (!window.confirm(`确定${label}「${poll.title}」？`)) return;
+        await api(`/api/reader-polls/${encodeURIComponent(id)}/${action}`, {method: "POST"});
+        await loadReaderPolls();
+        toast(action === "publish" ? "投票已发布" : "投票已关闭");
+      } else if (action === "results") {
+        const result = await api(`/api/reader-polls/${encodeURIComponent(id)}/results`);
+        renderReaderPollResults(card.querySelector(".reader-poll-result-wrap"), result);
+      } else if (action === "csv") {
+        const response = await fetch(`/api/reader-polls/${encodeURIComponent(id)}/export.csv`, {headers: authHeaders()});
+        if (!response.ok) {
+          const data = await response.json().catch(() => ({}));
+          throw new Error(data.detail || "下载汇总失败");
+        }
+        const blob = await response.blob();
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement("a");
+        link.href = url;
+        link.download = `投票汇总-${id}.csv`;
+        link.click();
+        URL.revokeObjectURL(url);
+      }
+    } catch (error) { showError(error); }
+  });
   const setConnection = (label, online = false) => {
     $("connection").textContent = label;
     document.querySelector(".pulse").classList.toggle("online", online);
@@ -2468,6 +2617,7 @@
       await loadHandoffTickets();
       await loadOrderLookupStatus();
       await loadServiceOrders();
+      await loadReaderPolls();
       await loadCustomerFeedbackPanel();
       $("auth-form").hidden = true;
       setConnection("Connected", true);
