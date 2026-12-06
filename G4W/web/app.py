@@ -167,6 +167,16 @@ class ServiceOrderInput(BaseModel):
     milestones: list[ServiceOrderMilestoneInput] = Field(default_factory=list, max_length=100)
 
 
+class CustomerFeedbackSettingsInput(BaseModel):
+    invitation_text: str = Field(min_length=1, max_length=500)
+
+
+class CustomerFeedbackUpdateInput(BaseModel):
+    status: str | None = Field(default=None, max_length=20)
+    follow_up_status: str | None = Field(default=None, max_length=20)
+    internal_note: str | None = Field(default=None, max_length=2000)
+
+
 class ResourceInput(BaseModel):
     name: str = Field(min_length=1, max_length=120)
     description: str = Field(default="", max_length=2000)
@@ -241,6 +251,8 @@ def create_app(
     faq_catalog = FAQCatalog(config.state_dir)
     handoffs = HandoffStore(config.state_dir)
     service_orders = ServiceOrderStore(config.state_dir)
+    customer_feedback = CustomerFeedbackStore(config.state_dir)
+    feedback_conversation = FeedbackConversation(customer_feedback)
     resources = ResourcePickupStore(config.state_dir)
 
     @asynccontextmanager
@@ -260,6 +272,7 @@ def create_app(
     app.state.faq_catalog = faq_catalog
     app.state.handoffs = handoffs
     app.state.service_orders = service_orders
+    app.state.customer_feedback = customer_feedback
     app.state.resources = resources
     if not access_token:
         app.add_middleware(TrustedHostMiddleware, allowed_hosts=["localhost", "127.0.0.1", "testserver"])
@@ -769,11 +782,17 @@ def create_app(
 
         faq_match = None
         progress_reply = service_order_reply_for(text, sender, service_orders)
+        feedback_reply = None
+        if progress_reply is None and not _requests_human(text):
+            feedback_reply = feedback_conversation.respond(
+                sender, text, occurred_at=occurred_at, message_id=message_id,
+            )
         lookup_reply = order_lookup_reply_for(text, config.state_dir)
         lead_sessions = lead_capture.store.read().get("sessions", {})
         resource_pickup = None
         if (
             progress_reply is None
+            and feedback_reply is None
             and lookup_reply is None
             and not _requests_human(text)
             and not appointment_conversation.has_active_conversation(sender)
