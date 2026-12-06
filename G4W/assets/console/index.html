@@ -72,8 +72,9 @@
           </fieldset>
           <label id="resource-link-field">下载链接<input id="resource-download-url" type="url" maxlength="2000" placeholder="https://example.com/资料.pdf"></label>
           <label id="resource-file-field" hidden>选择文件<input id="resource-file" type="file"></label>
-          <div id="resource-file-help" class="resource-form-help" hidden>文件将通过微信素材消息发送给用户。</div>
+          <div id="resource-file-help" class="resource-form-help" hidden>公众号回调会回复文件下载链接，请确保服务器可从公网访问。</div>
           <button id="resource-create-button" class="primary" type="submit">保存并上架</button>
+          <button id="resource-cancel-edit" class="secondary" type="button" hidden>取消编辑</button>
         </form>
       </section>
       <section class="resource-list-section" aria-label="资料列表">

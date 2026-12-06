@@ -114,6 +114,34 @@ class ResourcePickupStore:
     def unpublish(self, resource_id: str) -> dict:
         return self._set_active(resource_id, False)
 
+    def update(
+        self,
+        resource_id: str,
+        name: str,
+        description: str,
+        keyword: str,
+        download_url: str | None = None,
+    ) -> dict:
+        normalized = self._metadata(name, description, keyword)
+        url = self._url(download_url) if download_url is not None else None
+        with self._lock, _exclusive_file_lock(self._transaction_lock):
+            state = self._store.read()
+            resources = state.get("resources", [])
+            resource = next((item for item in resources if item.get("id") == resource_id), None)
+            if resource is None:
+                raise KeyError(f"未找到资料：{resource_id}")
+            self._ensure_unique_keyword(resources, normalized["keyword"], exclude_id=resource_id)
+            if resource.get("delivery_type") == "link":
+                if url is None:
+                    raise ValueError("链接资料必须提供下载链接。")
+                resource["download_url"] = url
+            elif url is not None:
+                raise ValueError("上传文件资料不能设置下载链接。")
+            resource.update(normalized)
+            resource["updated_at"] = self._now()
+            self._store.write(state)
+            return dict(resource)
+
     def get_active_resource(self, resource_id: str) -> dict | None:
         resource = next((item for item in self.list_resources() if item.get("id") == resource_id), None)
         return resource if resource and resource.get("active") else None
@@ -244,9 +272,14 @@ class ResourcePickupStore:
         return result
 
     @staticmethod
-    def _ensure_unique_keyword(resources: list[dict], keyword: str) -> None:
+    def _ensure_unique_keyword(
+        resources: list[dict], keyword: str, *, exclude_id: str = "",
+    ) -> None:
         folded = keyword.casefold()
-        if any(str(item.get("keyword", "")).casefold() == folded for item in resources):
+        if any(
+            item.get("id") != exclude_id and str(item.get("keyword", "")).casefold() == folded
+            for item in resources
+        ):
             raise ValueError("领取关键词已被使用，请设置唯一关键词。")
 
     @staticmethod

@@ -199,6 +199,21 @@ def main() -> None:
         resource_id = str(created.get("id") or "")
         if not resource_id:
             raise RuntimeError(f"資料上傳接口没有返回资料编号：{created}")
+        file_keyword = f"{sample['keyword']}-{uuid.uuid4().hex[:6]}"
+        edited_file = _json_request(
+            base_url,
+            f"/api/resources/{resource_id}",
+            web_token,
+            method="PUT",
+            body={
+                "name": sample["name"],
+                "description": "已编辑：" + sample["description"],
+                "keyword": file_keyword,
+                "download_url": None,
+            },
+        )
+        if edited_file.get("delivery_type") != "file" or edited_file.get("file_name") != sample["file_name"]:
+            raise RuntimeError("编辑文件资料后，原有上传文件没有保留。")
         _json_request(base_url, f"/api/resources/{resource_id}/publish", web_token, method="POST")
 
         listed = _json_request(base_url, "/api/resources", web_token)
@@ -207,7 +222,7 @@ def main() -> None:
             raise RuntimeError("发布接口返回后，资料仍未上架。")
 
         list_reply = _callback(base_url, callback_token, follower, "资料列表")
-        if sample["name"] not in list_reply or sample["keyword"] not in list_reply:
+        if sample["name"] not in list_reply or file_keyword not in list_reply:
             raise RuntimeError(f"资料列表命令没有显示已发布资料：{list_reply!r}")
 
         link_keyword = f"接口说明-{uuid.uuid4().hex[:8]}"
@@ -226,16 +241,35 @@ def main() -> None:
         link_id = str(link_created.get("id") or "")
         if not link_id:
             raise RuntimeError(f"链接资料接口没有返回资料编号：{link_created}")
+        edited_link_keyword = f"更新后的接口说明-{uuid.uuid4().hex[:8]}"
+        edited_link = _json_request(
+            base_url,
+            f"/api/resources/{link_id}",
+            web_token,
+            method="PUT",
+            body={
+                "name": "已编辑的接口健康检查说明",
+                "description": "验证已编辑的下载链接可由微信用户实际打开。",
+                "keyword": edited_link_keyword,
+                "download_url": f"{base_url}/health?source=edited",
+            },
+        )
+        if edited_link.get("keyword") != edited_link_keyword:
+            raise RuntimeError("链接资料编辑后没有保存新关键词。")
         _json_request(base_url, f"/api/resources/{link_id}/publish", web_token, method="POST")
-        link_reply = _callback(base_url, callback_token, follower, link_keyword)
-        if "验证下载链接可由微信用户实际打开。" not in link_reply or f"{base_url}/health" not in link_reply:
+        link_reply = _callback(base_url, callback_token, follower, edited_link_keyword)
+        if "验证已编辑的下载链接可由微信用户实际打开。" not in link_reply or f"{base_url}/health?source=edited" not in link_reply:
             raise RuntimeError(f"链接关键词回调没有返回说明和可访问链接：{link_reply!r}")
-        health = json.loads(_request(f"{base_url}/health").decode("utf-8"))
+        health = json.loads(_request(f"{base_url}/health?source=edited").decode("utf-8"))
         if health.get("status") != "ok":
             raise RuntimeError("回调返回的下载链接没有返回预期内容。")
 
-        claim_reply = _callback(base_url, callback_token, follower, sample["keyword"])
-        if sample["description"] not in claim_reply:
+        old_link_reply = _callback(base_url, callback_token, follower, link_keyword)
+        if "已编辑的接口健康检查说明" in old_link_reply:
+            raise RuntimeError(f"资料关键词更新后，旧关键词仍发放了资料：{old_link_reply!r}")
+
+        claim_reply = _callback(base_url, callback_token, follower, file_keyword)
+        if "已编辑：" + sample["description"] not in claim_reply:
             raise RuntimeError(f"关键词回调没有返回资料说明：{claim_reply!r}")
         match = re.search(r"https?://[^\s<>]+", claim_reply)
         if match is None:
@@ -266,7 +300,7 @@ def main() -> None:
 
         _json_request(base_url, f"/api/resources/{resource_id}/unpublish", web_token, method="POST")
         _json_request(base_url, f"/api/resources/{link_id}/unpublish", web_token, method="POST")
-        withdrawn = _callback(base_url, callback_token, follower, sample["keyword"])
+        withdrawn = _callback(base_url, callback_token, follower, file_keyword)
         if sample["name"] in withdrawn or download_url in withdrawn:
             raise RuntimeError(f"资料下架后回调仍发放了资料：{withdrawn!r}")
         withdrawn_link = _callback(base_url, callback_token, follower, link_keyword)
@@ -278,7 +312,7 @@ def main() -> None:
         if entry.get("active") or link_entry.get("active"):
             raise RuntimeError("资料下架后仍显示为上架状态。")
 
-        print("资料领取 smoke 验收通过：已发布文件和链接资料，真实 HTTP 微信回调返回说明，文件内容与下载链接均可访问，领取次数在重启后仍为 1，两类资料下架后关键词均不再发放。")
+        print("资料领取 smoke 验收通过：已创建并编辑文件和链接资料，签名微信 HTTP 回调可按新关键词发放说明，文件内容与下载链接均可访问，领取次数在重启后仍为 1，两类资料下架后关键词均不再发放。")
     except Exception:
         if process is not None:
             _stop_app(process)

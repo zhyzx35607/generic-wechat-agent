@@ -24,6 +24,7 @@
   let orderCanPublish = false;
   let orderPublishPending = false;
   let serviceOrders = [];
+  let beginResourceEdit = null;
   const orderFields = [
     {key: "order_number", label: "Order number", required: true},
     {key: "phone_suffix", label: "Phone number suffix", required: true},
@@ -2268,6 +2269,11 @@
 
       const actions = document.createElement("div");
       actions.className = "resource-card-actions";
+      const edit = document.createElement("button");
+      edit.type = "button";
+      edit.className = "secondary";
+      edit.textContent = "编辑资料";
+      edit.addEventListener("click", () => beginResourceEdit?.(resource));
       const toggle = document.createElement("button");
       toggle.type = "button";
       toggle.className = resource.active ? "danger" : "secondary";
@@ -2284,7 +2290,7 @@
           toggle.disabled = false;
         }
       });
-      actions.append(toggle);
+      actions.append(edit, toggle);
       card.append(actions);
       list.append(card);
     }
@@ -2301,20 +2307,52 @@
     const linkField = $("resource-link-field");
     const fileField = $("resource-file-field");
     const fileHelp = $("resource-file-help");
+    const deliveryChoice = document.querySelector(".resource-delivery-choice");
+    const button = $("resource-create-button");
+    const cancelEdit = $("resource-cancel-edit");
+    const defaultFileHelp = "公众号回调会回复文件下载链接，请确保服务器可从公网访问。";
+    let editingResource = null;
+    const resetEditor = () => {
+      editingResource = null;
+      form.reset();
+      button.textContent = "保存并上架";
+      cancelEdit.hidden = true;
+      deliveryChoice.hidden = false;
+      fileHelp.textContent = defaultFileHelp;
+      updateDeliveryFields();
+    };
     const updateDeliveryFields = () => {
       const isFile = document.querySelector('input[name="resource-delivery-kind"]:checked').value === "file";
+      deliveryChoice.hidden = Boolean(editingResource);
       linkField.hidden = isFile;
-      fileField.hidden = !isFile;
+      fileField.hidden = !isFile || Boolean(editingResource);
       fileHelp.hidden = !isFile;
+      if (editingResource?.delivery_type === "file") {
+        fileHelp.textContent = "修改名称、说明或关键词不会替换已上传文件。";
+      } else {
+        fileHelp.textContent = defaultFileHelp;
+      }
       $("resource-download-url").required = !isFile;
-      $("resource-file").required = isFile;
+      $("resource-file").required = isFile && !editingResource;
+    };
+    beginResourceEdit = (resource) => {
+      editingResource = resource;
+      $("resource-name").value = resource.name || "";
+      $("resource-description").value = resource.description || "";
+      $("resource-keyword").value = resource.keyword || "";
+      $("resource-download-url").value = resource.download_url || "";
+      document.querySelector(`input[name="resource-delivery-kind"][value="${resource.delivery_type === "file" ? "file" : "link"}"]`).checked = true;
+      button.textContent = "保存修改";
+      cancelEdit.hidden = false;
+      updateDeliveryFields();
+      form.scrollIntoView({behavior: "smooth", block: "start"});
+      $("resource-name").focus({preventScroll: true});
     };
     document.querySelectorAll('input[name="resource-delivery-kind"]').forEach((input) => {
       input.addEventListener("change", updateDeliveryFields);
     });
     form.addEventListener("submit", async (event) => {
       event.preventDefault();
-      const button = $("resource-create-button");
       button.disabled = true;
       setResourceStatus("正在保存…");
       try {
@@ -2324,7 +2362,19 @@
           keyword: $("resource-keyword").value.trim(),
         };
         const kind = document.querySelector('input[name="resource-delivery-kind"]:checked').value;
-        if (kind === "file") {
+        if (editingResource) {
+          const payload = {
+            ...fields,
+            download_url: editingResource.delivery_type === "link" ? $("resource-download-url").value.trim() : null,
+          };
+          await api("/api/resources/" + encodeURIComponent(editingResource.id), {
+            method: "PUT",
+            body: JSON.stringify(payload),
+          });
+          resetEditor();
+          await loadResources();
+          toast("资料已更新");
+        } else if (kind === "file") {
           const file = $("resource-file").files[0];
           if (!file) throw new Error("请选择要上传的文件。");
           const query = new URLSearchParams(fields);
@@ -2333,16 +2383,18 @@
             body: file,
             headers: {"Content-Type": "application/octet-stream", "X-File-Name": encodeURIComponent(file.name)},
           });
+          resetEditor();
+          await loadResources();
+          toast("资料已保存并上架");
         } else {
           await api("/api/resources", {
             method: "POST",
             body: JSON.stringify({...fields, download_url: $("resource-download-url").value.trim()}),
           });
+          resetEditor();
+          await loadResources();
+          toast("资料已保存并上架");
         }
-        form.reset();
-        updateDeliveryFields();
-        await loadResources();
-        toast("资料已保存并上架");
       } catch (error) {
         setResourceStatus("保存失败");
         showError(error);
@@ -2350,6 +2402,7 @@
         button.disabled = false;
       }
     });
+    cancelEdit.addEventListener("click", resetEditor);
     $("resource-pickup-refresh").addEventListener("click", () => loadResources().catch(showError));
   };
   const setConnection = (label, online = false) => {

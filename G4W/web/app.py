@@ -184,6 +184,13 @@ class ResourceInput(BaseModel):
     download_url: str = Field(min_length=1, max_length=2000)
 
 
+class ResourceUpdateInput(BaseModel):
+    name: str = Field(min_length=1, max_length=120)
+    description: str = Field(default="", max_length=2000)
+    keyword: str = Field(min_length=1, max_length=80)
+    download_url: str | None = Field(default=None, max_length=2000)
+
+
 _HUMAN_REQUEST = re.compile(
     r"转人工|人工客服|人工服务|真人客服|找真人|找客服|找工作人员|找人工|联系客服|联系工作人员|找人|"
     r"(?:talk|speak|connect|transfer)\s+(?:me\s+)?(?:to\s+)?(?:a\s+)?(?:human|person|agent)|"
@@ -398,6 +405,12 @@ def create_app(
         file_name = urllib.parse.unquote(request.headers.get("x-file-name", ""))
         content = await request.body()
         return resources.create_upload(name, description, keyword, file_name, content)
+
+    @app.put("/api/resources/{resource_id}", dependencies=web_access)
+    async def update_resource(resource_id: str, body: ResourceUpdateInput):
+        return resources.update(
+            resource_id, body.name, body.description, body.keyword, body.download_url,
+        )
 
     @app.post("/api/resources/{resource_id}/publish", dependencies=web_access)
     async def publish_resource(resource_id: str):
