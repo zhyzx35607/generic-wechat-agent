@@ -202,7 +202,11 @@ class ServiceMenuStore:
             title += " · " + " · ".join(labels)
         lines = ([menu["welcome"], ""] if welcome else []) + [title]
         lines.extend(f"{node['number']}. {node['label']}" for node in nodes)
-        lines.extend(["", "回复数字选择，发送 back 返回上一级，home 回到首页，0 退出帮助。"])
+        lines.extend([
+            "",
+            "回复数字选择，发送 back 返回上一级，home 回到首页，0 退出帮助。",
+            "发送「评价」可为本次体验留下评分。",
+        ])
         return "\n".join(lines)
 
     @classmethod

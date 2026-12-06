@@ -36,7 +36,7 @@ def default_settings() -> dict:
         "blackout_dates": [],
         "slot_capacity": 1,
         "confirmation_template": (
-            "预约成功：{service}，{date} {time}。联系人 {name}，电话 {phone}。"
+            "预约申请已提交：{service}，{date} {time}。联系人 {name}，电话 {phone}。"
         ),
     }
 
@@ -203,7 +203,7 @@ class AppointmentBookingStore:
                 item.get("follower_id") == follower
                 and item.get("service_id") == service_id
                 and item.get("start") == slot["start"]
-                and item.get("status") == "confirmed"
+                and item.get("status") in {"pending", "confirmed"}
                 for item in appointments
             ):
                 raise ValueError("You already have this appointment.")
@@ -219,7 +219,7 @@ class AppointmentBookingStore:
                 "end": slot["end"],
                 "name": contact_name,
                 "phone": contact_phone,
-                "status": "confirmed",
+                "status": "pending",
                 "created_at": datetime.now().isoformat(timespec="seconds"),
             }
             appointments.append(booking)
@@ -227,8 +227,8 @@ class AppointmentBookingStore:
             return dict(booking)
 
     def list_appointments(self, status: str | None = None) -> list[dict]:
-        if status is not None and status not in {"confirmed", "cancelled"}:
-            raise ValueError("status must be confirmed or cancelled.")
+        if status is not None and status not in {"pending", "confirmed", "cancelled"}:
+            raise ValueError("status must be pending, confirmed, or cancelled.")
         with self._lock, _exclusive_file_lock(self._transaction_lock):
             appointments = self._read_appointments()
             if status:
@@ -279,6 +279,21 @@ class AppointmentBookingStore:
                 return dict(appointment)
         raise KeyError(appointment_id)
 
+    def confirm_booking(self, appointment_id: str) -> dict:
+        with self._lock, _exclusive_file_lock(self._transaction_lock):
+            appointments = self._read_appointments()
+            for appointment in appointments:
+                if appointment.get("id") != appointment_id:
+                    continue
+                if appointment.get("status") == "cancelled":
+                    raise ValueError("A cancelled appointment cannot be confirmed.")
+                if appointment.get("status") == "pending":
+                    appointment["status"] = "confirmed"
+                    appointment["confirmed_at"] = datetime.now().isoformat(timespec="seconds")
+                    self._appointments.write({"appointments": appointments})
+                return dict(appointment)
+        raise KeyError(appointment_id)
+
     def confirmation_text(self, booking: dict) -> str:
         settings = self.get_settings()
         start = self._datetime(booking["start"])
@@ -290,7 +305,7 @@ class AppointmentBookingStore:
             phone=booking.get("phone", ""),
         )
         return (
-            f"{message}\n预约编号：{booking['code']}\n"
+            f"{message}\n预约编号：{booking['code']}\n当前状态：等待商家确认。\n"
             f"发送「我的预约」查看状态，发送「取消 {booking['code']}」取消。"
         )
 
@@ -368,7 +383,7 @@ class AppointmentBookingStore:
                         1 for item in appointments
                         if item.get("service_id") == service["id"]
                         and item.get("start") == start_text
-                        and item.get("status") == "confirmed"
+                        and item.get("status") in {"pending", "confirmed"}
                     )
                     if cursor > now and occupied < capacity:
                         slots.append({

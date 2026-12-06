@@ -89,6 +89,7 @@
         <div class="appointment-section-heading"><h3>Services</h3><button id="appointment-add-service" type="button" class="secondary">Add service</button></div>
         <div id="appointment-services" class="appointment-services"></div>
         <div class="appointment-section-heading"><h3>Weekly availability</h3></div>
+        <p class="appointment-hint">Set opening windows. Each service’s duration divides a window into bookable slots.</p>
         <div id="appointment-weekly" class="appointment-weekly"></div>
         <div class="appointment-limits">
           <label class="menu-field">Capacity per slot<input id="appointment-capacity" type="number" min="1" max="100" value="1"></label>
@@ -124,6 +125,7 @@
           <label>Status<select id="lead-filter-status"><option value="">All statuses</option><option value="in_progress">In progress</option><option value="new">New</option><option value="qualified">Qualified</option><option value="completed">Completed</option><option value="declined">Declined</option></select></label>
           <label>Tag<input id="lead-filter-tag" maxlength="80" placeholder="Any tag"></label>
           <label>Assignee<input id="lead-filter-assignee" maxlength="120" placeholder="Any owner"></label>
+          <label>WeChat customer ID<input id="lead-filter-customer" maxlength="200" placeholder="OpenID or follower ID"></label>
           <button class="secondary" type="submit">Filter</button>
         </form>
         <div id="lead-list" class="lead-list empty">No requests yet.</div>
@@ -189,6 +191,30 @@
       <section class="service-order-list-section" aria-label="Manage service orders">
         <div class="service-orders-section-heading"><h3>Orders and customer preview</h3><span>Save edits to the timeline or add a progress update.</span></div>
         <div id="service-order-list" class="service-order-list empty" aria-live="polite">No service orders yet.</div>
+      </section>
+    </div>
+  </section>
+  <section id="customer-feedback-panel" class="panel customer-feedback-panel">
+    <div class="panel-heading"><div><span class="eyebrow">CUSTOMER VOICE</span><h2>Customer feedback</h2></div><div class="feedback-heading-actions"><span id="feedback-status" class="mode">Loading…</span><button id="feedback-refresh" class="secondary" type="button">Refresh</button><button id="feedback-export" class="secondary" type="button">Export CSV</button></div></div>
+    <div class="customer-feedback-content">
+      <section class="feedback-settings" aria-label="Feedback invitation settings">
+        <label class="feedback-field" for="feedback-invitation">Invitation text shown when a customer sends 评价<textarea id="feedback-invitation" maxlength="300" rows="3" placeholder="欢迎评价本次体验，请回复 1–5 选择评分。发送 0 可随时退出。"></textarea></label>
+        <div class="feedback-settings-actions"><span>Customers can leave a score and an optional short comment.</span><button id="feedback-invitation-save" class="secondary" type="button">Save invitation</button></div>
+      </section>
+      <section class="feedback-distribution-section" aria-label="Rating distribution">
+        <div class="feedback-section-heading"><h3>Rating distribution</h3><span id="feedback-total">0 ratings</span></div>
+        <div id="feedback-distribution" class="feedback-distribution" role="list" aria-label="Ratings by score"></div>
+      </section>
+      <section class="feedback-inbox" aria-label="Feedback inbox">
+        <form id="feedback-filters" class="feedback-filters">
+          <label>From<input id="feedback-filter-from" type="date"></label>
+          <label>To<input id="feedback-filter-to" type="date"></label>
+          <label>Score<select id="feedback-filter-score"><option value="">All scores</option><option value="5">5 stars</option><option value="4">4 stars</option><option value="3">3 stars</option><option value="2">2 stars</option><option value="1">1 star</option></select></label>
+          <label>WeChat customer ID<input id="feedback-filter-customer" maxlength="200" placeholder="Any customer"></label>
+          <label>Follow-up<select id="feedback-filter-status"><option value="">All statuses</option><option value="待跟进">待跟进</option><option value="跟进中">跟进中</option><option value="已完成">已完成</option></select></label>
+          <button class="secondary" type="submit">Filter</button>
+        </form>
+        <div id="feedback-list" class="feedback-list empty" aria-live="polite">No feedback yet.</div>
       </section>
     </div>
   </section>

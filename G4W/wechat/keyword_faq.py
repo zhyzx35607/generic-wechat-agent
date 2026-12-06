@@ -37,8 +37,8 @@ def help_reply(faq: dict) -> str:
         for group in faq["groups"]
     ]
     if not topics:
-        return "目前还没有可咨询的常见问题。"
-    return "可咨询的主题：" + "、".join(topics) + "。发送对应关键词即可查看详情。"
+        return "目前还没有可咨询的常见问题。发送「评价」可为本次体验打分。"
+    return "可咨询的主题：" + "、".join(topics) + "。发送对应关键词查看详情，或发送「评价」为本次体验打分。"
 
 
 def reply_for(faq: dict, text: str) -> tuple[str | None, str | None]:
