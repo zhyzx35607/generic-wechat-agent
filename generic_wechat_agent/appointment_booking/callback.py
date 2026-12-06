@@ -172,7 +172,7 @@ class AppointmentConversation:
         except ValueError as error:
             states.pop(follower, None)
             self._state.write(states)
-            return f"预约未能确认：{error}。发送「预约」重新选择时段。"
+            return f"预约未能提交：{error}。发送「预约」重新选择时段。"
 
         states.pop(follower, None)
         self._state.write(states)
@@ -184,12 +184,12 @@ class AppointmentConversation:
             return "目前没有预约记录。发送「预约」查看可预约服务。"
         lines = ["您的预约记录："]
         for booking in reversed(bookings[-5:]):
-            status = "已确认" if booking["status"] == "confirmed" else "已取消"
+            status = self._status_label(booking["status"])
             lines.append(
                 f"{booking['code']} · {booking['service_name']} · "
                 f"{self._format_slot(booking['start'])} · {status}"
             )
-        active = [booking for booking in bookings if booking["status"] == "confirmed"]
+        active = [booking for booking in bookings if booking["status"] in {"pending", "confirmed"}]
         if active:
             sample_code = active[-1]["code"]
             lines.append(
@@ -208,13 +208,21 @@ class AppointmentConversation:
         )
         if booking is None:
             return "没有找到该预约编号对应的记录。发送「我的预约」查看您的预约编号。"
-        status = "已确认" if booking["status"] == "confirmed" else "已取消"
+        status = self._status_label(booking["status"])
         return (
             f"预约编号：{booking['code']}\n"
             f"服务：{booking['service_name']}\n"
             f"时间：{self._format_slot(booking['start'])}\n"
             f"状态：{status}"
         )
+
+    @staticmethod
+    def _status_label(status: str) -> str:
+        return {
+            "pending": "待商家确认",
+            "confirmed": "已确认",
+            "cancelled": "已取消",
+        }.get(status, "处理中")
 
     def _cancel_customer_booking(self, follower: str, code: str) -> str:
         booking = self.store.cancel_customer_booking(follower, code)
@@ -228,7 +236,7 @@ class AppointmentConversation:
     def _cancel_instructions(self, follower: str) -> str:
         bookings = [
             item for item in self.store.customer_appointments(follower)
-            if item["status"] == "confirmed"
+            if item["status"] in {"pending", "confirmed"}
         ]
         if not bookings:
             return "目前没有可取消的预约。发送「我的预约」查看预约记录。"

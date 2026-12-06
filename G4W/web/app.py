@@ -24,6 +24,7 @@ from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from generic_wechat_agent.appointment_booking.callback import AppointmentConversation
 from generic_wechat_agent.appointment_booking.store import AppointmentBookingStore
+from generic_wechat_agent.customer_feedback import CustomerFeedbackStore, FeedbackConversation
 from generic_wechat_agent.faq_handoff.catalog import FAQCatalog
 from generic_wechat_agent.faq_handoff.handoff import HandoffStore
 from generic_wechat_agent.order_lookup import reply_for as order_lookup_reply_for
@@ -358,6 +359,10 @@ def create_app(
     async def list_appointments(status: str | None = Query(default=None, max_length=20)):
         return {"appointments": appointments.list_appointments(status)}
 
+    @app.post("/api/appointments/{appointment_id}/confirm", dependencies=web_access)
+    async def confirm_appointment(appointment_id: str):
+        return appointments.confirm_booking(appointment_id)
+
     @app.post("/api/appointments/{appointment_id}/cancel", dependencies=web_access)
     async def cancel_appointment(appointment_id: str):
         return appointments.cancel_booking(appointment_id)
@@ -415,6 +420,73 @@ def create_app(
     @app.post("/api/service-orders/{order_id}/milestones", dependencies=web_access)
     async def add_service_order_milestone(order_id: str, body: ServiceOrderMilestoneInput):
         return service_orders.add_milestone(order_id, body.model_dump())
+
+    @app.get("/api/customer-feedback", dependencies=web_access)
+    async def list_customer_feedback(
+        start_date: str | None = Query(default=None, alias="from", max_length=10),
+        end_date: str | None = Query(default=None, alias="to", max_length=10),
+        score: int | None = Query(default=None, ge=1, le=5),
+        status: str | None = Query(default=None, max_length=20),
+        follower_id: str | None = Query(default=None, max_length=200),
+    ):
+        feedback = customer_feedback.list_feedback(
+            start_date=start_date, end_date=end_date, score=score, status=status,
+        )
+        if follower_id:
+            feedback = [item for item in feedback if item["follower_id"] == follower_id]
+        for item in feedback:
+            item["customer_id"] = item["follower_id"]
+            item["customer_url"] = "/?customer=" + urllib.parse.quote(item["follower_id"], safe="") + "#lead-capture-panel"
+        distribution = customer_feedback.distribution(start_date=start_date, end_date=end_date)
+        distribution["total"] = sum(distribution.values())
+        return {"feedback": feedback, "distribution": distribution}
+
+    @app.get("/api/customer-feedback/settings", dependencies=web_access)
+    async def get_customer_feedback_settings():
+        return {"settings": customer_feedback.get_settings()}
+
+    @app.put("/api/customer-feedback/settings", dependencies=web_access)
+    async def put_customer_feedback_settings(body: CustomerFeedbackSettingsInput):
+        return {"settings": customer_feedback.update_settings(body.model_dump())}
+
+    @app.patch("/api/customer-feedback/{feedback_id}", dependencies=web_access)
+    async def update_customer_feedback(feedback_id: str, body: CustomerFeedbackUpdateInput):
+        values = body.model_dump(exclude_unset=True)
+        status = values.pop("follow_up_status", None) or values.pop("status", None)
+        if status is None:
+            raise HTTPException(422, detail="A follow-up status is required.")
+        feedback = customer_feedback.update_follow_up(feedback_id, status, values.get("internal_note", ""))
+        feedback["customer_id"] = feedback["follower_id"]
+        feedback["customer_url"] = "/?customer=" + urllib.parse.quote(feedback["follower_id"], safe="") + "#lead-capture-panel"
+        return {"feedback": feedback}
+
+    @app.get("/api/customer-feedback.csv", dependencies=web_access)
+    async def export_customer_feedback(
+        start_date: str | None = Query(default=None, alias="from", max_length=10),
+        end_date: str | None = Query(default=None, alias="to", max_length=10),
+        score: int | None = Query(default=None, ge=1, le=5),
+        status: str | None = Query(default=None, max_length=20),
+        follower_id: str | None = Query(default=None, max_length=200),
+    ):
+        entries = customer_feedback.list_feedback(
+            start_date=start_date, end_date=end_date, score=score, status=status,
+        )
+        if follower_id:
+            entries = [item for item in entries if item["follower_id"] == follower_id]
+        output = io.StringIO(newline="")
+        writer = csv.writer(output)
+        writer.writerow(["feedback_id", "follower_id", "score", "comment", "created_at", "follow_up_status", "internal_note"])
+        for item in entries:
+            writer.writerow([
+                item.get("id", ""), item.get("follower_id", ""), item.get("score", ""),
+                item.get("comment", ""), item.get("created_at", ""),
+                item.get("follow_up_status", ""), item.get("internal_note", ""),
+            ])
+        content = "\ufeff" + output.getvalue()
+        return Response(
+            content, media_type="text/csv; charset=utf-8",
+            headers={"Content-Disposition": "attachment; filename=customer-feedback.csv"},
+        )
 
     @app.get("/api/state", dependencies=web_access)
     async def state():
@@ -722,6 +794,8 @@ def create_app(
                 f"已为您转交人工客服，工作人员会尽快跟进。工单编号：{ticket['id']}\n"
                 "您可以继续发送消息补充问题。"
             )
+        elif feedback_reply is not None:
+            reply = feedback_reply
         else:
             # Keep explicit order commands available during another guided chat.
             progress_reply = service_order_reply_for(text, sender, service_orders)

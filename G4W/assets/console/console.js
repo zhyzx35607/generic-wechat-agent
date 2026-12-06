@@ -1033,6 +1033,229 @@
       toast("Service order created");
     } catch (error) { showError(error); }
   });
+  const feedbackStatuses = [
+    ["待跟进", "待跟进"], ["跟进中", "跟进中"], ["已完成", "已完成"],
+  ];
+  const feedbackFilterQuery = () => {
+    const params = new URLSearchParams();
+    const from = $("feedback-filter-from").value;
+    const to = $("feedback-filter-to").value;
+    const score = $("feedback-filter-score").value;
+    const customer = $("feedback-filter-customer").value.trim();
+    const status = $("feedback-filter-status").value;
+    if (from) params.set("from", from);
+    if (to) params.set("to", to);
+    if (score) params.set("score", score);
+    if (customer) params.set("follower_id", customer);
+    if (status) params.set("status", status);
+    return params;
+  };
+  const safeCustomerUrl = (value) => {
+    if (typeof value !== "string" || !value.startsWith("/") || value.startsWith("//") || value.startsWith("/\\")) return null;
+    try {
+      const url = new URL(value, window.location.origin);
+      return url.origin === window.location.origin ? url.pathname + url.search + url.hash : null;
+    } catch (_) { return null; }
+  };
+  const renderFeedbackDistribution = (distribution = {}) => {
+    const container = $("feedback-distribution");
+    container.replaceChildren();
+    let total = Number(distribution.total) || 0;
+    const counts = [5, 4, 3, 2, 1].map((score) => Number(distribution[score]) || 0);
+    if (!total) total = counts.reduce((sum, count) => sum + count, 0);
+    $("feedback-total").textContent = `${total} ${total === 1 ? "rating" : "ratings"}`;
+    for (const [index, score] of [5, 4, 3, 2, 1].entries()) {
+      const count = counts[index];
+      const row = document.createElement("div");
+      row.className = "feedback-distribution-row";
+      row.setAttribute("role", "listitem");
+      const label = document.createElement("span");
+      label.textContent = `${score} stars`;
+      const track = document.createElement("div");
+      track.className = "feedback-bar-track";
+      const bar = document.createElement("span");
+      bar.className = "feedback-bar";
+      bar.style.width = `${total ? Math.min(100, (count / total) * 100) : 0}%`;
+      bar.setAttribute("aria-hidden", "true");
+      track.append(bar);
+      const value = document.createElement("span");
+      value.className = "feedback-distribution-count";
+      value.textContent = String(count);
+      row.append(label, track, value);
+      container.append(row);
+    }
+  };
+  const feedbackStatusSelect = (value) => {
+    const select = document.createElement("select");
+    select.setAttribute("aria-label", "Feedback follow-up status");
+    for (const [key, label] of feedbackStatuses) {
+      const option = document.createElement("option");
+      option.value = key;
+      option.textContent = label;
+      select.append(option);
+    }
+    if (!feedbackStatuses.some(([key]) => key === value)) {
+      const option = document.createElement("option");
+      option.value = value || "待跟进";
+      option.textContent = value || "待跟进";
+      select.prepend(option);
+    }
+    select.value = value || "待跟进";
+    return select;
+  };
+  const feedbackReplyDraft = (item) => {
+    const comment = String(item.comment || "").trim();
+    const note = comment ? `您提到“${comment}”，我们会认真跟进。` : "我们会继续改进服务体验。";
+    return `您好，感谢您为本次体验打 ${item.score} 分。${note}如您愿意补充，也欢迎继续联系我们。`;
+  };
+  const renderFeedback = (items) => {
+    const list = $("feedback-list");
+    list.replaceChildren();
+    list.classList.toggle("empty", !items.length);
+    if (!items.length) {
+      list.textContent = "No feedback matches these filters.";
+      return;
+    }
+    for (const item of items) {
+      const card = document.createElement("article");
+      card.className = "feedback-card";
+      const heading = document.createElement("div");
+      heading.className = "feedback-card-heading";
+      const title = document.createElement("strong");
+      title.textContent = `${item.score} / 5 stars`;
+      const statusPill = document.createElement("span");
+      statusPill.className = "feedback-status-pill";
+      statusPill.textContent = feedbackStatuses.find(([key]) => key === item.follow_up_status)?.[1] || item.follow_up_status || "待跟进";
+      heading.append(title, statusPill);
+
+      const metadata = document.createElement("p");
+      metadata.className = "feedback-metadata";
+      metadata.textContent = [item.created_at || "", item.follower_id ? `WeChat ID: ${item.follower_id}` : ""].filter(Boolean).join(" · ");
+      card.append(heading, metadata);
+      if (item.comment) {
+        const comment = document.createElement("p");
+        comment.className = "feedback-comment";
+        comment.textContent = item.comment;
+        card.append(comment);
+      }
+      const customerUrl = safeCustomerUrl(item.customer_url);
+      if (customerUrl) {
+        const customerLink = document.createElement("a");
+        customerLink.className = "feedback-customer-link";
+        customerLink.href = customerUrl;
+        customerLink.textContent = "Open customer record";
+        card.append(customerLink);
+      }
+
+      const controls = document.createElement("div");
+      controls.className = "feedback-controls";
+      const status = feedbackStatusSelect(item.follow_up_status);
+      const note = document.createElement("textarea");
+      note.maxLength = 2000;
+      note.rows = 2;
+      note.value = item.internal_note || "";
+      note.placeholder = "Internal follow-up note";
+      note.setAttribute("aria-label", "Internal follow-up note");
+      const save = document.createElement("button");
+      save.type = "button";
+      save.className = "secondary";
+      save.textContent = "Save follow-up";
+      save.addEventListener("click", async () => {
+        save.disabled = true;
+        try {
+          await api("/api/customer-feedback/" + encodeURIComponent(item.id), {
+            method: "PATCH", body: JSON.stringify({follow_up_status: status.value, internal_note: note.value.trim()}),
+          });
+          await loadCustomerFeedback();
+          toast("Follow-up saved");
+        } catch (error) { showError(error); }
+        finally { save.disabled = false; }
+      });
+      controls.append(status, note, save);
+
+      const reply = document.createElement("div");
+      reply.className = "feedback-reply-draft";
+      const replyLabel = document.createElement("label");
+      replyLabel.textContent = "Reply draft (copy and send through your usual WeChat workflow)";
+      const draft = document.createElement("textarea");
+      draft.readOnly = true;
+      draft.rows = 2;
+      draft.value = feedbackReplyDraft(item);
+      replyLabel.append(draft);
+      const copy = document.createElement("button");
+      copy.type = "button";
+      copy.className = "secondary";
+      copy.textContent = "Copy reply draft";
+      copy.addEventListener("click", async () => {
+        try {
+          if (navigator.clipboard?.writeText) await navigator.clipboard.writeText(draft.value);
+          else {
+            draft.focus();
+            draft.select();
+            if (!document.execCommand("copy")) throw new Error("Copy is unavailable. Select and copy the draft manually.");
+          }
+          toast("Draft copied; send it through WeChat when ready");
+        } catch (error) {
+          draft.focus();
+          draft.select();
+          showError(error);
+        }
+      });
+      reply.append(replyLabel, copy);
+      card.append(controls, reply);
+      list.append(card);
+    }
+  };
+  const loadCustomerFeedback = async () => {
+    const params = feedbackFilterQuery();
+    const query = params.size ? "?" + params.toString() : "";
+    const result = await api("/api/customer-feedback" + query);
+    renderFeedback(Array.isArray(result) ? result : result.feedback || []);
+    renderFeedbackDistribution(result.distribution || {});
+    const count = Array.isArray(result) ? result.length : (result.feedback || []).length;
+    $("feedback-status").textContent = `${count} feedback entries`;
+  };
+  const loadFeedbackSettings = async () => {
+    const result = await api("/api/customer-feedback/settings");
+    const settings = result.settings || result;
+    $("feedback-invitation").value = settings.invitation_text || "";
+  };
+  const loadCustomerFeedbackPanel = async () => {
+    await Promise.all([loadCustomerFeedback(), loadFeedbackSettings()]);
+  };
+  const downloadFeedbackCsv = async () => {
+    const params = feedbackFilterQuery();
+    const response = await fetch("/api/customer-feedback.csv" + (params.size ? "?" + params.toString() : ""), {headers: authHeaders()});
+    if (!response.ok) {
+      const error = await response.json().catch(() => ({}));
+      throw new Error(error.detail || "CSV export failed");
+    }
+    const file = new Blob([await response.blob()], {type: "text/csv;charset=utf-8"});
+    const url = URL.createObjectURL(file);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = "customer-feedback.csv";
+    link.click();
+    URL.revokeObjectURL(url);
+  };
+  $("feedback-filters").addEventListener("submit", (event) => {
+    event.preventDefault();
+    loadCustomerFeedback().catch(showError);
+  });
+  $("feedback-refresh").addEventListener("click", () => loadCustomerFeedbackPanel().catch(showError));
+  $("feedback-export").addEventListener("click", () => downloadFeedbackCsv().catch(showError));
+  $("feedback-invitation-save").addEventListener("click", async (event) => {
+    const button = event.currentTarget;
+    button.disabled = true;
+    try {
+      const saved = await api("/api/customer-feedback/settings", {
+        method: "PUT", body: JSON.stringify({invitation_text: $("feedback-invitation").value.trim()}),
+      });
+      $("feedback-invitation").value = (saved.settings || saved).invitation_text || "";
+      toast("Invitation saved");
+    } catch (error) { showError(error); }
+    finally { button.disabled = false; }
+  });
   $("faq-add").addEventListener("click", () => renderFaqGroups([...readFaqGroups(), {name: "", keywords: [], answer: ""}]));
   $("faq-save").addEventListener("click", async () => {
     try { await saveFaqGroups(readFaqGroups(), "FAQ saved"); } catch(error) { showError(error); }
@@ -1082,12 +1305,14 @@
   ];
   const leadFilterQuery = () => {
     const params = new URLSearchParams();
-    for (const [key, id] of [["status", "lead-filter-status"], ["tag", "lead-filter-tag"], ["assignee", "lead-filter-assignee"]]) {
+    for (const [key, id] of [["status", "lead-filter-status"], ["tag", "lead-filter-tag"], ["assignee", "lead-filter-assignee"], ["q", "lead-filter-customer"]]) {
       const value = $(id).value.trim();
       if (value) params.set(key, value);
     }
     return params;
   };
+  const initialCustomerId = new URLSearchParams(window.location.search).get("customer");
+  if (initialCustomerId) $("lead-filter-customer").value = initialCustomerId;
   const leadDate = (value) => {
     if (!value) return "";
     const date = typeof value === "number" ? new Date(value < 10_000_000_000 ? value * 1000 : value) : new Date(value);
@@ -1117,7 +1342,7 @@
       heading.append(title, status);
       const metadata = document.createElement("p");
       metadata.className = "lead-metadata";
-      metadata.textContent = [formConfig?.name || lead.form_id || "Lead form", lead.source_menu ? "Source menu: " + lead.source_menu : "Direct request", leadDate(lead.created_at || lead.started_at)].filter(Boolean).join(" · ");
+      metadata.textContent = [formConfig?.name || lead.form_id || "Lead form", lead.follower_id ? "WeChat ID: " + lead.follower_id : "", lead.source_menu ? "Source menu: " + lead.source_menu : "Direct request", leadDate(lead.created_at || lead.started_at)].filter(Boolean).join(" · ");
       card.append(heading, metadata);
       const fields = document.createElement("dl");
       fields.className = "lead-data";
@@ -1875,6 +2100,18 @@
     if (Number.isNaN(parsed.getTime())) return String(value).replace("T", " ");
     return new Intl.DateTimeFormat(undefined, {dateStyle: "medium", timeStyle: "short"}).format(parsed);
   };
+  const updateAppointment = async (booking, action, button) => {
+    button.disabled = true;
+    try {
+      await api("/api/appointments/" + encodeURIComponent(booking.id) + "/" + action, {method: "POST"});
+      toast(action === "confirm" ? "Appointment confirmed" : "Appointment cancelled");
+      await loadAppointments();
+    } catch (error) {
+      showError(error);
+    } finally {
+      button.disabled = false;
+    }
+  };
   const renderAppointments = (appointments) => {
     const container = $("appointment-list");
     container.replaceChildren();
@@ -1892,8 +2129,9 @@
       service.textContent = booking.service_name || booking.service || booking.service_id || "Appointment";
       const status = document.createElement("span");
       const bookingStatus = String(booking.status || "confirmed").toLowerCase();
-      status.className = "appointment-booking-status" + (["cancelled", "canceled"].includes(bookingStatus) ? " cancelled" : "");
-      status.textContent = bookingStatus;
+      status.className = "appointment-booking-status" +
+        (bookingStatus === "pending" ? " pending" : (["cancelled", "canceled"].includes(bookingStatus) ? " cancelled" : ""));
+      status.textContent = bookingStatus === "pending" ? "Awaiting confirmation" : bookingStatus;
       top.append(service, status);
       const details = document.createElement("p");
       details.textContent = dateTimeLabel(booking);
@@ -1905,24 +2143,24 @@
         booking.follower_id,
       ].filter(Boolean).join(" · ") || "Contact not provided";
       item.append(top, details, contact);
-      if (bookingStatus === "confirmed") {
+      if (["pending", "confirmed"].includes(bookingStatus)) {
+        const actions = document.createElement("div");
+        actions.className = "appointment-actions";
+        if (bookingStatus === "pending") {
+          const confirm = document.createElement("button");
+          confirm.type = "button";
+          confirm.className = "primary";
+          confirm.textContent = "Confirm booking";
+          confirm.addEventListener("click", () => updateAppointment(booking, "confirm", confirm));
+          actions.append(confirm);
+        }
         const cancel = document.createElement("button");
         cancel.type = "button";
         cancel.className = "danger";
         cancel.textContent = "Cancel booking";
-        cancel.addEventListener("click", async () => {
-          cancel.disabled = true;
-          try {
-            await api("/api/appointments/" + encodeURIComponent(booking.id) + "/cancel", {method: "POST"});
-            toast("Appointment cancelled");
-            await loadAppointments();
-          } catch (error) {
-            showError(error);
-          } finally {
-            cancel.disabled = false;
-          }
-        });
-        item.append(cancel);
+        cancel.addEventListener("click", () => updateAppointment(booking, "cancel", cancel));
+        actions.append(cancel);
+        item.append(actions);
       }
       container.append(item);
     }
@@ -2177,6 +2415,7 @@
       await loadHandoffTickets();
       await loadOrderLookupStatus();
       await loadServiceOrders();
+      await loadCustomerFeedbackPanel();
       $("auth-form").hidden = true;
       setConnection("Connected", true);
       void followEvents(stream.signal);

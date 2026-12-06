@@ -46,19 +46,25 @@ def test_weekly_availability_blackouts_and_capacity(tmp_path):
     ]
     booking = store.create_booking("follower-1", "consult", slots[0]["start"], "Lin", "12345678")
     remaining = store.available_slots("consult", "2030-01-07", days=1)[0]["remaining"]
-    assert booking["status"] == "confirmed"
+    assert booking["status"] == "pending"
     assert remaining == 1
 
 
-def test_booking_confirmation_and_cancellation_release_capacity(tmp_path):
+def test_owner_confirmation_and_cancellation_release_capacity(tmp_path):
     store = AppointmentBookingStore(tmp_path)
     store.update_settings(settings())
     first = store.create_booking("follower-1", "consult", "2030-01-07T09:00", "Lin", "+86 12345678")
     confirmation = store.confirmation_text(first)
-    assert confirmation.startswith("咨询 2030-01-07 09:00 Lin +86 12345678\n预约编号：")
+    assert "咨询 2030-01-07 09:00" in confirmation
+    assert "等待商家确认" in confirmation
+    assert first["code"] in confirmation
     assert "发送「我的预约」" in confirmation
     assert f"发送「取消 {first['code']}」" in confirmation
     assert store.available_slots("consult", "2030-01-07", days=1)[0]["start"] == "2030-01-07T09:30"
+
+    confirmed = store.confirm_booking(first["id"])
+    assert confirmed["status"] == "confirmed"
+    assert store.list_appointments("confirmed")[0]["id"] == first["id"]
 
     cancelled = store.cancel_booking(first["id"])
     assert cancelled["status"] == "cancelled"
@@ -101,4 +107,4 @@ def test_concurrent_customers_cannot_take_the_same_last_place(tmp_path):
 
     assert sum(isinstance(result, dict) for result in results) == 1
     assert "no longer available" in next(result for result in results if isinstance(result, str))
-    assert len(AppointmentBookingStore(tmp_path).list_appointments("confirmed")) == 1
+    assert len(AppointmentBookingStore(tmp_path).list_appointments("pending")) == 1
