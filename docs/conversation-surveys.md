@@ -39,3 +39,9 @@ pytest -q tests/test_conversation_surveys_callback.py
 同日运行问卷、渠道、人工收件箱和关键词 FAQ 相关测试，共 66 项通过：`pytest -q tests/test_conversation_surveys_callback.py tests/test_v2_channels.py tests/test_service_inbox.py tests/test_service_inbox_store.py tests/test_wechat_keyword_faq_callback.py`。
 
 本次环境没有配置获准的微信测试账号、回调令牌或公网回调地址，因此尚未进行真实微信手机端验收。真实平台投递和手机操作仍需在测试账号配置完成后验证。
+
+### 第 3 轮环境核验（2026 年 12 月 8 日）
+
+复核运行环境时，`G4W_WECHAT_CALLBACK_TOKEN`、`G4W_WEB_TOKEN`、`G4W_PUBLIC_BASE_URL`、`G4W_WECHAT_APP_ID` 和 `G4W_WECHAT_APP_SECRET` 均未配置；没有提供获准的测试账号或可供微信平台访问的 HTTPS 回调。检测到的本机 8765 端口不是 G4W 问卷应用，且本机 HTTPS 健康检查不可用，因此未将本地 HTTP 测试冒充为真实微信验收。
+
+本轮运行上述 66 项问卷及相关回归测试，全部通过；`ruff check .`、`python3 tools/check_public_tree.py`（0 项发现）及 `gitleaks detect --source . --no-git --redact --no-banner --exit-code 1`（未发现凭据）均通过。因实机前置条件缺失，本轮没有通过微信聊天开始或续答问卷，没有核对真实后台答卷，也没有实际下载 CSV；未直接写入答案数据来替代用户流程。获准账号、HTTPS 回调和运行环境就绪后，仍需按真实聊天流程逐题作答、退出后继续，并在后台核验参与/完成统计、答案分布、逐份答卷及 CSV 下载。
