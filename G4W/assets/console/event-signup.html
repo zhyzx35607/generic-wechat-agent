@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <meta name="color-scheme" content="light">
+  <title>活动报名管理 · G4W</title>
+  <link rel="stylesheet" href="/assets/event-signup.css">
+  <script src="/assets/event-signup.js" defer></script>
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="/"><span class="brand-mark">G</span> G4W <span class="muted">运营控制台</span></a>
+    <a class="back-link" href="/">返回控制台</a>
+  </header>
+  <main class="page-layout">
+    <header class="page-heading">
+      <div><p class="eyebrow">微信活动报名</p><h1>活动管理</h1><p class="intro">发布后，微信用户发送报名关键词即可报名。到场时输入报名消息中的签到码完成登记。</p></div>
+      <button id="new-event" class="button secondary" type="button">新建活动</button>
+    </header>
+    <form id="auth-form" class="auth-box" hidden>
+      <label for="auth-token">控制台访问令牌<input id="auth-token" type="password" autocomplete="current-password" required></label>
+      <button class="button primary" type="submit">解锁</button>
+    </form>
+    <p id="notice" class="notice" role="status" aria-live="polite"></p>
+    <div class="event-columns">
+      <section class="panel editor-panel" aria-label="活动设置">
+        <div class="panel-heading"><div><p class="eyebrow">活动设置</p><h2 id="editor-heading">新建活动</h2></div><span id="editor-status" class="status-tag">草稿</span></div>
+        <form id="event-form">
+          <input id="event-id" type="hidden">
+          <label class="field">活动名称<input id="event-name" maxlength="100" placeholder="例如：周末读书会" required></label>
+          <label class="field">活动时间<input id="event-time" type="datetime-local" required></label>
+          <label class="field">活动地点<input id="event-location" maxlength="200" placeholder="例如：社区书房" required></label>
+          <div class="field-row">
+            <label class="field">报名名额<input id="event-capacity" type="number" min="1" max="10000" step="1" value="2" required></label>
+            <label class="field">报名关键词<input id="event-keyword" maxlength="80" placeholder="例如：读书会" required></label>
+          </div>
+          <p class="form-hint">发布时会检查资料领取、预约和其他已发布活动的关键词冲突。</p>
+          <div class="form-actions">
+            <button id="save-event" class="button secondary" type="submit">保存活动</button>
+            <button id="publish-event" class="button primary" type="button">发布报名</button>
+            <button id="stop-event" class="button danger" type="button" hidden>停止报名</button>
+          </div>
+        </form>
+      </section>
+      <section class="panel registrations-panel" aria-label="报名与签到">
+        <div class="panel-heading"><div><p class="eyebrow">到场登记</p><h2 id="registrations-heading">选择一项活动</h2></div><div class="heading-actions"><span id="registration-count" class="status-tag">0 人</span><button id="export-csv" class="button secondary" type="button" disabled>下载名单 CSV</button></div></div>
+        <form id="check-in-form" class="check-in-form">
+          <label for="check-in-code">签到码</label>
+          <input id="check-in-code" maxlength="16" autocomplete="off" placeholder="输入微信报名消息中的签到码" required>
+          <button id="check-in-button" class="button primary" type="submit" disabled>确认签到</button>
+        </form>
+        <p id="check-in-result" class="check-in-result" role="status" aria-live="polite"></p>
+        <div class="table-wrap"><table><thead><tr><th>报名状态</th><th>签到码</th><th>报名时间</th><th>到场时间</th></tr></thead><tbody id="registration-list"><tr><td colspan="4" class="empty-state">请先从右侧选择活动。</td></tr></tbody></table></div>
+      </section>
+      <aside class="panel list-panel" aria-label="活动列表">
+        <div class="panel-heading"><div><p class="eyebrow">活动</p><h2>已创建活动</h2></div><button id="refresh-events" class="button secondary" type="button">刷新</button></div>
+        <div id="event-list" class="event-list"><p class="empty-state">正在加载…</p></div>
+      </aside>
+    </div>
+  </main>
+</body>
+</html>
