@@ -25,6 +25,7 @@ from starlette.middleware.trustedhost import TrustedHostMiddleware
 from generic_wechat_agent.appointment_booking.callback import AppointmentConversation
 from generic_wechat_agent.appointment_booking.store import AppointmentBookingStore
 from generic_wechat_agent.customer_feedback import CustomerFeedbackStore, FeedbackConversation
+from generic_wechat_agent.coupon_redemption import CouponRedemptionStore
 from generic_wechat_agent.faq_handoff.catalog import FAQCatalog
 from generic_wechat_agent.faq_handoff.handoff import HandoffStore
 from generic_wechat_agent.order_lookup import reply_for as order_lookup_reply_for
@@ -214,6 +215,18 @@ class ReaderPollVoteInput(BaseModel):
     option_id: str = Field(min_length=1, max_length=64)
 
 
+class CouponCampaignInput(BaseModel):
+    name: str = Field(min_length=1, max_length=120)
+    keyword: str = Field(min_length=1, max_length=80)
+    valid_from: str = Field(min_length=10, max_length=40)
+    valid_until: str = Field(min_length=10, max_length=40)
+    instructions: str = Field(default="", max_length=2000)
+
+
+class CouponRedeemInput(BaseModel):
+    ticket: str = Field(min_length=1, max_length=4096)
+
+
 _HUMAN_REQUEST = re.compile(
     r"转人工|人工客服|人工服务|真人客服|找真人|找客服|找工作人员|找人工|联系客服|联系工作人员|找人|"
     r"(?:talk|speak|connect|transfer)\s+(?:me\s+)?(?:to\s+)?(?:a\s+)?(?:human|person|agent)|"
@@ -294,6 +307,11 @@ def create_app(
     config = config or Config.load()
     access_token = os.environ.get("G4W_WEB_TOKEN", "") if access_token is None else access_token
     webhook_token = os.environ.get("G4W_WEBHOOK_TOKEN", "") if webhook_token is None else webhook_token
+    coupon_public_base_url = os.environ.get("G4W_PUBLIC_BASE_URL", "").strip().rstrip("/")
+    if coupon_public_base_url:
+        public_url = urllib.parse.urlsplit(coupon_public_base_url)
+        if public_url.scheme not in {"http", "https"} or not public_url.netloc or public_url.username or public_url.password:
+            raise ValueError("G4W_PUBLIC_BASE_URL 必须是可信的 http:// 或 https:// 站点地址。")
     runtime = runtime or PersonalRuntime(
         config.state_dir, timeline_dir=config.timeline_dir, quiet_hours=quiet_hours_from_env(),
         responder=configured_responder(config.conductor_model) if use_model else None,
@@ -319,6 +337,7 @@ def create_app(
     lead_capture = LeadCaptureStore(config.state_dir)
     service_orders = ServiceOrderStore(config.state_dir)
     resources = ResourcePickupStore(config.state_dir)
+    coupons = CouponRedemptionStore(config.state_dir)
     reader_polls = ReaderPollStore(config.state_dir)
     reader_poll_conversation = ReaderPollConversation(reader_polls)
 
@@ -344,6 +363,7 @@ def create_app(
     app.state.service_orders = service_orders
     app.state.resources = resources
     app.state.reader_polls = reader_polls
+    app.state.coupons = coupons
     if not access_token:
         app.add_middleware(TrustedHostMiddleware, allowed_hosts=["localhost", "127.0.0.1", "testserver"])
 
@@ -397,13 +417,34 @@ def create_app(
 
     @app.get("/assets/{name}")
     async def asset(name: str):
-        if name not in {"console.css", "console.js", "icon.svg", "reader-poll.css", "reader-poll.js"}:
+        if name not in {
+            "console.css", "console.js", "icon.svg", "reader-poll.css", "reader-poll.js",
+            "coupon.css", "coupon.js", "coupon-redemption.js",
+        }:
             raise HTTPException(404)
         return FileResponse(ASSETS / name)
 
     @app.get("/reader-polls/{poll_id}")
     async def reader_poll_page(poll_id: str):
         return FileResponse(ASSETS / "reader-poll.html")
+
+    @app.get("/coupons/{coupon_id}")
+    async def coupon_page(coupon_id: str):
+        return FileResponse(ASSETS / "coupon.html")
+
+    @app.get("/coupon-redemption")
+    async def coupon_redemption_page():
+        return FileResponse(ASSETS / "coupon-redemption.html")
+
+    def coupon_entry_url(request: Request, coupon_id: str, ticket: str) -> str:
+        if access_token and not coupon_public_base_url:
+            raise HTTPException(
+                503,
+                detail="优惠券链接尚未配置可信站点地址，请由管理员设置 G4W_PUBLIC_BASE_URL。",
+            )
+        base_url = coupon_public_base_url or str(request.base_url).rstrip("/")
+        path = request.url_for("coupon_page", coupon_id=coupon_id).path
+        return f"{base_url}{path}?{urllib.parse.urlencode({'ticket': ticket})}"
 
     @app.get("/health")
     async def health():
@@ -412,6 +453,48 @@ def create_app(
     @app.get("/api/info")
     async def info():
         return {"token_required": bool(access_token), "mode": "model" if runtime.responder else "offline"}
+
+    @app.get("/api/coupons", dependencies=web_access)
+    async def list_coupons():
+        return coupons.summary()
+
+    @app.post("/api/coupons", status_code=201, dependencies=web_access)
+    async def create_coupon(body: CouponCampaignInput):
+        return coupons.create_campaign(
+            body.name, body.keyword, body.valid_from, body.valid_until, body.instructions,
+        )
+
+    @app.get("/api/coupons/{coupon_id}/detail")
+    async def coupon_detail(coupon_id: str, ticket: str = Query(default="", max_length=4096)):
+        if not ticket:
+            raise HTTPException(403, detail="请从微信领取链接打开此券，链接缺少个人凭据。")
+        try:
+            return coupons.get_coupon(coupon_id, ticket)
+        except (KeyError, ValueError) as exc:
+            raise HTTPException(403, detail="此券不属于当前链接，无法查看。") from exc
+
+    @app.get("/api/coupons/{coupon_id}/qr.svg")
+    async def coupon_qr(request: Request, coupon_id: str, ticket: str = Query(default="", max_length=4096)):
+        if not ticket:
+            raise HTTPException(403, detail="券码链接缺少个人凭据。")
+        try:
+            coupons.get_coupon(coupon_id, ticket)
+        except (KeyError, ValueError) as exc:
+            raise HTTPException(403, detail="此券不属于当前链接，无法生成券码。") from exc
+        try:
+            import qrcode
+            from qrcode.image.svg import SvgPathImage
+        except ImportError as exc:
+            raise HTTPException(503, detail="二维码组件未安装，请按项目依赖重新安装。") from exc
+        target = coupon_entry_url(request, coupon_id, ticket)
+        code = qrcode.make(target, image_factory=SvgPathImage, box_size=8, border=4)
+        output = io.BytesIO()
+        code.save(output)
+        return Response(output.getvalue(), media_type="image/svg+xml; charset=utf-8")
+
+    @app.post("/api/coupons/redeem", dependencies=web_access)
+    async def redeem_coupon(body: CouponRedeemInput):
+        return coupons.redeem(body.ticket)
 
     @app.get("/api/service-menu", dependencies=web_access)
     async def get_service_menu():
@@ -1068,6 +1151,39 @@ def create_app(
             resource_pickup = resources.handle_message(
                 text, request_id=f"{sender}:{message_id}" if message_id else "",
             )
+        if (
+            progress_reply is None
+            and lookup_reply is None
+            and feedback_reply is None
+            and resource_pickup is None
+            and not appointment_conversation.has_active_conversation(sender)
+            and not feedback_conversation.has_active_conversation(sender)
+            and sender not in lead_sessions
+            and not appointment_conversation.is_customer_command(text)
+            and not feedback_conversation.is_customer_command(text)
+            and not service_menu.handles_message(sender, text)
+            and lead_capture.find_trigger(text)[0] is None
+        ):
+            matched_coupon = coupons.match_keyword(text)
+            if matched_coupon and access_token and not coupon_public_base_url:
+                return Response(
+                    _wechat_reply_xml(sender, recipient, "优惠券暂时无法领取，请联系店主完成服务配置。"),
+                    media_type="application/xml; charset=utf-8",
+                )
+            else:
+                claimed_coupon = coupons.claim(sender, text)
+                if claimed_coupon is not None:
+                    ticket = claimed_coupon.get("ticket") or claimed_coupon.get("access_token") or ""
+                    coupon_url = coupon_entry_url(request, claimed_coupon["id"], ticket)
+                    reply = (
+                        f"已为您领取《{claimed_coupon.get('name', '优惠券')}》。"
+                        f"\n有效期至：{claimed_coupon.get('valid_until', '')}"
+                        f"\n个人券码：{coupon_url}"
+                    )
+                    return Response(_wechat_reply_xml(sender, recipient, reply), media_type="application/xml; charset=utf-8")
+                reply = None
+        else:
+            reply = None
         if progress_reply is not None:
             reply = progress_reply
         elif feedback_reply is not None:

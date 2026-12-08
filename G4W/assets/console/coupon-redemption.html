@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <title>优惠券扫码核销</title>
+  <link rel="stylesheet" href="/assets/coupon.css">
+  <script src="/assets/coupon-redemption.js" defer></script>
+</head>
+<body>
+  <main class="coupon-card staff-card">
+    <p class="eyebrow">店员工作台</p>
+    <h1>优惠券核销</h1>
+    <p id="staff-status" class="staff-status">正在连接管理控制台…</p>
+    <form id="staff-auth-form" class="staff-auth" hidden>
+      <label for="staff-token">控制台访问令牌</label>
+      <input id="staff-token" type="password" autocomplete="current-password" required>
+      <button type="submit">登录现有管理身份</button>
+    </form>
+    <section id="scanner" hidden>
+      <div class="scanner-actions">
+        <button id="camera-start" type="button">打开摄像头</button>
+        <button id="camera-stop" type="button" class="secondary" disabled>停止扫码</button>
+      </div>
+      <video id="camera-preview" playsinline muted hidden></video>
+      <p id="camera-hint" class="hint">使用 HTTPS 或 localhost 可调用摄像头；也可以扫描个人券码或粘贴券码。</p>
+      <form id="redeem-form" class="redeem-form">
+        <label for="coupon-value">券码或个人券页链接</label>
+        <input id="coupon-value" autocomplete="off" placeholder="扫描二维码或粘贴券码" required>
+        <button id="redeem-button" type="submit">确认核销</button>
+      </form>
+      <section id="redeem-result" class="redeem-result" aria-live="polite">核销结果会显示在这里。</section>
+    </section>
+    <a class="back-link" href="/">返回管理控制台</a>
+  </main>
+</body>
+</html>

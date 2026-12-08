@@ -82,6 +82,26 @@
       </section>
     </div>
   </section>
+  <section id="coupon-redemption-panel" class="panel coupon-redemption-panel">
+    <div class="panel-heading"><div><span class="eyebrow">微信优惠券</span><h2>优惠券活动</h2></div><div class="coupon-heading-actions"><span id="coupon-status" class="mode">正在加载…</span><a class="secondary coupon-staff-link" href="/coupon-redemption">店员扫码核销</a><button id="coupon-refresh" class="secondary" type="button">刷新</button></div></div>
+    <div class="coupon-content">
+      <section aria-label="新建优惠券活动">
+        <h3>新建活动</h3>
+        <form id="coupon-create-form" class="coupon-form">
+          <label>活动名称<input id="coupon-name" maxlength="120" required></label>
+          <label>领取关键词<input id="coupon-keyword" maxlength="80" placeholder="用户在微信中发送此关键词" required></label>
+          <label>开始时间<input id="coupon-valid-from" type="datetime-local" required></label>
+          <label>结束时间<input id="coupon-valid-until" type="datetime-local" required></label>
+          <label>使用说明<textarea id="coupon-instructions" maxlength="2000" rows="3" placeholder="到店出示券码，由店员扫码核销"></textarea></label>
+          <button id="coupon-create-button" class="primary" type="submit">创建活动</button>
+        </form>
+      </section>
+      <section aria-label="优惠券领取和核销情况">
+        <div class="coupon-list-heading"><h3>领取与核销</h3><span id="coupon-totals">领取 0 张 · 未使用 0 张 · 已核销 0 张 · 已过期 0 张</span></div>
+        <div id="coupon-list" class="coupon-list empty" aria-live="polite">暂无优惠券活动。</div>
+      </section>
+    </div>
+  </section>
   <section id="appointment-panel" class="panel appointment-panel">
     <div class="panel-heading"><div><span class="eyebrow">OFFICIAL ACCOUNT BOOKINGS</span><h2>Appointments</h2></div><span id="appointment-status" class="mode">Loading…</span></div>
     <div class="appointment-content">

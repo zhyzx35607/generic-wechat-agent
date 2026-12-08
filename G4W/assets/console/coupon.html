@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <title>我的优惠券</title>
+  <link rel="stylesheet" href="/assets/coupon.css">
+  <script src="/assets/coupon.js" defer></script>
+</head>
+<body>
+  <main class="coupon-card" aria-live="polite">
+    <p class="eyebrow">我的优惠券</p>
+    <h1 id="coupon-name">正在加载优惠券…</h1>
+    <p id="coupon-state" class="coupon-state">正在核对券码状态</p>
+    <dl class="coupon-info">
+      <dt>券码</dt><dd id="coupon-code">—</dd>
+      <dt>有效期至</dt><dd id="coupon-expiry">—</dd>
+      <dt>使用说明</dt><dd id="coupon-instructions">—</dd>
+      <dt id="coupon-used-label" hidden>核销时间</dt><dd id="coupon-used-at" hidden>—</dd>
+    </dl>
+    <section id="qr-section" class="qr-section" hidden>
+      <h2>到店出示二维码</h2>
+      <img id="coupon-qr" alt="个人优惠券二维码">
+      <p>请由店员使用管理控制台的扫码核销页面扫描。</p>
+    </section>
+    <p id="coupon-message" class="message" role="status"></p>
+    <a class="back-link" href="/">返回服务入口</a>
+  </main>
+</body>
+</html>

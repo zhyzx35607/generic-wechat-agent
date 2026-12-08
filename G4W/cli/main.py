@@ -92,6 +92,12 @@ def main():
     parser = argparse.ArgumentParser(
         prog="python -m G4W",
         description="运行 G4W 微信智能助手、管理命令或本地控制台。",
+        epilog=(
+            "优惠券活动在本地控制台创建和管理：先运行 `python -m G4W web`，\n"
+            "再打开 http://127.0.0.1:8765。用户通过公众号发送活动关键词领取，\n"
+            "店员可在控制台打开核销页扫描券码。详情见 docs/coupon-redemption.md。"
+        ),
+        formatter_class=argparse.RawDescriptionHelpFormatter,
         add_help=False,
     )
     parser.add_argument("-h", "--help", action="help", help="显示此帮助信息并退出")

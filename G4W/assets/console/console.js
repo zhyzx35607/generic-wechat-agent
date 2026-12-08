@@ -2606,6 +2606,72 @@
     });
     $("resource-pickup-refresh").addEventListener("click", () => loadResources().catch(showError));
   };
+  const couponDate = (value) => {
+    const date = new Date(value);
+    return Number.isNaN(date.getTime()) ? String(value || "") : new Intl.DateTimeFormat("zh-CN", {
+      year: "numeric", month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit",
+    }).format(date);
+  };
+  const loadCoupons = async () => {
+    const data = await api("/api/coupons");
+    const campaigns = Array.isArray(data.campaigns) ? data.campaigns : [];
+    const list = $("coupon-list");
+    list.replaceChildren();
+    list.classList.toggle("empty", campaigns.length === 0);
+    if (!campaigns.length) list.textContent = "暂无优惠券活动。";
+    for (const campaign of campaigns) {
+      const card = document.createElement("article");
+      card.className = "coupon-campaign";
+      const heading = document.createElement("div");
+      heading.className = "coupon-campaign-heading";
+      const name = document.createElement("strong");
+      name.textContent = campaign.name || "优惠券活动";
+      const state = document.createElement("span");
+      state.className = "coupon-campaign-state";
+      state.textContent = campaign.status === "expired" ? "已结束" : campaign.status === "upcoming" ? "未开始" : "进行中";
+      heading.append(name, state);
+      const meta = document.createElement("p");
+      meta.className = "coupon-campaign-meta";
+      meta.textContent = `关键词：${campaign.keyword || ""} · 有效期：${couponDate(campaign.valid_from || campaign.starts_at)} 至 ${couponDate(campaign.valid_until || campaign.ends_at)} · 领取 ${Number(campaign.claim_count) || 0} 张 · 未使用 ${Number(campaign.unused_count) || 0} 张 · 已核销 ${Number(campaign.redeemed_count) || 0} 张 · 已过期 ${Number(campaign.expired_count) || 0} 张`;
+      card.append(heading, meta);
+      if (campaign.instructions) {
+        const instructions = document.createElement("p");
+        instructions.className = "coupon-campaign-instructions";
+        instructions.textContent = campaign.instructions;
+        card.append(instructions);
+      }
+      list.append(card);
+    }
+    $("coupon-totals").textContent = `领取 ${Number(data.claimed_count) || 0} 张 · 未使用 ${Number(data.unused_count) || 0} 张 · 已核销 ${Number(data.redeemed_count) || 0} 张 · 已过期 ${Number(data.expired_count) || 0} 张`;
+    $("coupon-status").textContent = `${campaigns.length} 个活动`;
+  };
+  const bindCoupons = () => {
+    $("coupon-create-form").addEventListener("submit", async (event) => {
+      event.preventDefault();
+      const button = $("coupon-create-button");
+      button.disabled = true;
+      try {
+        await api("/api/coupons", {
+          method: "POST",
+          body: JSON.stringify({
+            name: $("coupon-name").value.trim(),
+            keyword: $("coupon-keyword").value.trim(),
+            valid_from: new Date($("coupon-valid-from").value).toISOString(),
+            valid_until: new Date($("coupon-valid-until").value).toISOString(),
+            instructions: $("coupon-instructions").value.trim(),
+          }),
+        });
+        event.currentTarget.reset();
+        await loadCoupons();
+        toast("优惠券活动已创建");
+      } catch (error) {
+        showError(error);
+      } finally {
+        button.disabled = false;
+      }
+    });
+    $("coupon-refresh").addEventListener("click", () => loadCoupons().catch(showError));
+  };
   const setConnection = (label, online = false) => {
     $("connection").textContent = label;
     document.querySelector(".pulse").classList.toggle("online", online);
@@ -2662,6 +2728,7 @@
       await loadFaqGroups();
       await loadServiceMenu();
       await loadResources();
+      await loadCoupons();
       await loadAppointmentSettings();
       await loadAppointments();
       await loadLeads();
@@ -2692,6 +2759,7 @@
   });
   bindServiceMenuEditor();
   bindResourcePickup();
+  bindCoupons();
   bindAppointments();
   // Workflows can make progress between chat and reminder events.
   setInterval(() => {
@@ -2700,6 +2768,7 @@
       loadAppointments().catch(showError);
       loadHandoffTickets().catch(showError);
       loadServiceInbox().catch(showError);
+      loadCoupons().catch(showError);
     }
   }, 2000);
   void connect();
