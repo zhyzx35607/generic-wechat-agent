@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "generic-wechat-agent"
 version = "2.0.0"
-description = "Generic Agent for WeChat (G4W) — Long-running personal AI assistant runtime with persistent memory, scheduled reminders, knowledge base ingestion, and vector retrieval."
+description = "G4W 微信智能助手：支持持久记忆、定时提醒、知识库检索和微信业务流程的本地运行时。"
 readme = "README.md"
 license = "MIT"
 requires-python = ">=3.11"
