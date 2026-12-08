@@ -59,7 +59,7 @@ def _normalize_questions(questions: list[dict]) -> list[dict]:
         if not isinstance(item, dict):
             raise ValueError("每道题都必须是对象。")
         kind = item.get("type")
-        if kind not in {"choice", "text"}:
+        if not isinstance(kind, str) or kind not in {"choice", "text"}:
             raise ValueError("题型仅支持单选和简答。")
         prompt = _clean_text(item.get("prompt"), "题目", 200)
         question_id = _clean_text(item.get("id") or uuid.uuid4().hex, "题目编号", 80)
@@ -174,6 +174,14 @@ class SurveyStore:
             )
             if conflict:
                 raise ValueError("已有问卷正在使用这个名称，请更换问卷名称。")
+            versions = survey.get("versions", [])
+            latest = versions[-1] if versions else None
+            if latest and all((
+                latest["title"] == survey["title"],
+                latest["keyword"] == survey["keyword"],
+                latest["questions"] == survey["questions"],
+            )):
+                return self._present(survey)
             version = len(survey.get("versions", [])) + 1
             snapshot = {
                 "version": version,
@@ -259,7 +267,7 @@ class SurveyStore:
                 question = snapshot["questions"][active["current_index"]]
                 if question["type"] == "choice":
                     answer_number = message.strip()
-                    if not re.fullmatch(r"[0-9]+", answer_number) or not 1 <= int(answer_number) <= len(question["options"]):
+                    if not re.fullmatch(r"[0-9]{1,2}", answer_number) or not 1 <= int(answer_number) <= len(question["options"]):
                         return "请回复有效的选项序号。\n" + self._question_prompt(snapshot, active["current_index"])
                     answer = (question["id"], question["options"][int(answer_number) - 1]["id"])
                 else:

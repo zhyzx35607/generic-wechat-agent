@@ -98,6 +98,7 @@ python scripts/smoke_resource_pickup.py
 ## 指南与示例
 
 - [微信公众号关键词常见问题](docs/keyword-faq.md)
+- [微信聊天问卷](docs/conversation-surveys.md)
 - [优惠券领取与扫码核销](docs/coupon-redemption.md)
 - [订单状态查询](docs/order-lookup.md)
 - [小型活动报名与签到](docs/event-signup.md)
