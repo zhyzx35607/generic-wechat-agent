@@ -165,6 +165,7 @@
 }
 .service-inbox-capability.available { background: #eaf8f2; color: #187553; }
 .service-inbox-capability.unavailable { background: #fff6e7; color: #845b16; }
+.service-inbox-capability.unverified { background: #edf2ff; color: #39527a; }
 .service-inbox-messages {
   display: grid;
   align-content: start;

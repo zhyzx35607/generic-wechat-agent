@@ -20,10 +20,31 @@ class OfficialAccountCustomerService:
         self._access_token = ""
         self._expires_at = 0.0
         self._token_lock = threading.Lock()
+        self._permission_state = "unverified" if self.configured else "unconfigured"
+        self._permission_reason = "客服消息接口权限尚未通过真实发送验证。"
 
     @property
     def configured(self) -> bool:
         return bool(self.app_id and self.app_secret)
+
+    def capability_status(self) -> dict:
+        if not self.configured:
+            return {
+                "configured": False,
+                "available": False,
+                "verified": False,
+                "permission_state": "unconfigured",
+                "reason": "未配置公众号 AppID 和 AppSecret。",
+                "window_seconds": REPLY_WINDOW_SECONDS,
+            }
+        return {
+            "configured": True,
+            "available": self._permission_state == "available",
+            "verified": self._permission_state == "available",
+            "permission_state": self._permission_state,
+            "reason": self._permission_reason,
+            "window_seconds": REPLY_WINDOW_SECONDS,
+        }
 
     def reply_status(self, last_customer_message_at: str, platform: str = "") -> dict:
         expires_at = ""
@@ -43,13 +64,16 @@ class OfficialAccountCustomerService:
             return self._status(False, "已超过微信客服消息允许的 48 小时回复窗口。", expires_at)
         if not self.configured:
             return self._status(False, "未配置公众号 AppID 和 AppSecret。", expires_at)
+        if self._permission_state == "unavailable":
+            return self._status(False, self._permission_reason, expires_at)
         if not str(platform or "").strip():
             return self._status(False, "缺少公众号标识，无法确认发送账号。", expires_at)
-        return self._status(
-            True,
-            "最近一条用户消息仍在 48 小时回复窗口内。微信会在发送时校验账号客服接口权限。",
-            expires_at,
+        reason = (
+            "客服消息接口已通过真实发送验证，且最近一条用户消息仍在 48 小时窗口内。"
+            if self._permission_state == "available"
+            else "用户消息仍在 48 小时窗口内，微信客服接口权限尚未验证。"
         )
+        return self._status(True, reason, expires_at)
 
     def send_text(self, follower_id: str, text: str) -> dict:
         access_token = self._get_access_token()
@@ -65,7 +89,19 @@ class OfficialAccountCustomerService:
             raise RuntimeError("连接微信客服消息接口失败，请检查服务器网络。") from None
         except ValueError:
             raise RuntimeError("微信客服消息接口返回了无法识别的响应。") from None
+        if isinstance(result, dict):
+            try:
+                error_code = int(result.get("errcode", 0) or 0)
+            except (TypeError, ValueError):
+                error_code = -1
+            if error_code in {48001, 48004}:
+                self._permission_state = "unavailable"
+                self._permission_reason = (
+                    "微信已拒绝客服消息接口调用，请在公众平台核实该账号的接口权限。"
+                )
         self._check_response(response.status_code, result, "发送客服消息")
+        self._permission_state = "available"
+        self._permission_reason = "客服消息接口已通过真实发送验证。"
         return result
 
     def _get_access_token(self) -> str:
@@ -115,11 +151,11 @@ class OfficialAccountCustomerService:
             message = str(result.get("errmsg") or "未知错误").strip()[:240]
             raise RuntimeError(f"微信{action}失败（errcode {error_code}）：{message}")
 
-    @staticmethod
-    def _status(available: bool, reason: str, expires_at: str) -> dict:
+    def _status(self, available: bool, reason: str, expires_at: str) -> dict:
         return {
             "available": available,
             "reason": reason,
             "window_seconds": REPLY_WINDOW_SECONDS,
             "window_expires_at": expires_at,
+            "permission_state": self._permission_state,
         }

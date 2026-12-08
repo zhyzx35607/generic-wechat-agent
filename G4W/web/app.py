@@ -34,6 +34,7 @@ from generic_wechat_agent.service_menu import ServiceMenuStore
 from generic_wechat_agent.service_orders import ServiceOrderStore, reply_for as service_order_reply_for
 from generic_wechat_agent.lead_capture import LeadCaptureStore
 from generic_wechat_agent.resource_pickup import ResourcePickupStore
+from generic_wechat_agent.reader_polls import ReaderPollConversation, ReaderPollStore
 from generic_wechat_agent.service_inbox import ServiceInboxStore
 
 from ..channels.adapters import CLIChannel, WebChatChannel, WebhookChannel, WeixinChannelAdapter
@@ -194,13 +195,6 @@ class ResourceInput(BaseModel):
     download_url: str = Field(min_length=1, max_length=2000)
 
 
-class ResourceInput(BaseModel):
-    name: str = Field(min_length=1, max_length=120)
-    description: str = Field(default="", max_length=2000)
-    keyword: str = Field(min_length=1, max_length=80)
-    download_url: str = Field(min_length=1, max_length=2000)
-
-
 class ResourceUpdateInput(BaseModel):
     name: str = Field(min_length=1, max_length=120)
     description: str = Field(default="", max_length=2000)
@@ -248,6 +242,7 @@ def _service_inbox_view(conversation: dict, customer_service: OfficialAccountCus
     state = customer_service.reply_status(
         conversation.get("last_customer_message_at", ""), conversation.get("platform", ""),
     )
+    capability = customer_service.capability_status()
     return {
         **conversation,
         "customer_id": conversation.get("follower_id", ""),
@@ -255,6 +250,8 @@ def _service_inbox_view(conversation: dict, customer_service: OfficialAccountCus
         "reply_unavailable_reason": "" if state["available"] else state["reason"],
         "reply_reason": state["reason"],
         "reply_window_expires_at": state["window_expires_at"],
+        "reply_permission_state": state["permission_state"],
+        "reply_permission_reason": capability["reason"],
     }
 
 
@@ -322,6 +319,8 @@ def create_app(
     lead_capture = LeadCaptureStore(config.state_dir)
     service_orders = ServiceOrderStore(config.state_dir)
     resources = ResourcePickupStore(config.state_dir)
+    reader_polls = ReaderPollStore(config.state_dir)
+    reader_poll_conversation = ReaderPollConversation(reader_polls)
 
     @asynccontextmanager
     async def lifespan(_):
@@ -344,6 +343,7 @@ def create_app(
     app.state.service_inbox = service_inbox
     app.state.service_orders = service_orders
     app.state.resources = resources
+    app.state.reader_polls = reader_polls
     if not access_token:
         app.add_middleware(TrustedHostMiddleware, allowed_hosts=["localhost", "127.0.0.1", "testserver"])
 
@@ -631,16 +631,7 @@ def create_app(
         )
 
     def service_inbox_capability() -> dict:
-        configured = official_account_customer_service.configured
-        return {
-            "configured": configured,
-            "available": configured,
-            "reason": (
-                "已配置公众号客服接口凭据。具体账号权限和每条会话的 48 小时窗口由微信在发送时校验。"
-                if configured else "未配置公众号 AppID 和 AppSecret，暂不能发送公众号客服消息。"
-            ),
-            "window_seconds": 48 * 60 * 60,
-        }
+        return official_account_customer_service.capability_status()
 
     @app.get("/api/service-inbox", dependencies=web_access)
     async def list_service_inbox(status: str | None = Query(default=None, max_length=20)):

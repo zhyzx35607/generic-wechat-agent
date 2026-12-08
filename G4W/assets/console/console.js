@@ -1820,7 +1820,8 @@
     const expired = expiresAt && !Number.isNaN(new Date(expiresAt).getTime()) && new Date(expiresAt).getTime() <= Date.now();
     const available = conversation.reply_available ?? conversation.can_reply ?? availability.available ?? serviceInboxCapability.available;
     const reason = conversation.reply_unavailable_reason || conversation.reply_reason || availability.reason || serviceInboxCapability.reason;
-    return {available: Boolean(available) && !expired, expired, reason};
+    const permissionState = conversation.reply_permission_state || serviceInboxCapability.permission_state || "unverified";
+    return {available: Boolean(available) && !expired, expired, reason, permissionState};
   };
   const renderServiceInboxList = (conversations) => {
     const list = $("service-inbox-list");
@@ -1869,6 +1870,7 @@
       reply_available: conversation.reply_available, can_reply: conversation.can_reply,
       reply_availability: conversation.reply_availability,
       reply_unavailable_reason: conversation.reply_unavailable_reason, reply_reason: conversation.reply_reason,
+      reply_permission_state: conversation.reply_permission_state,
       reply_window_expires_at: conversation.reply_window_expires_at, reply_expires_at: conversation.reply_expires_at,
       reply_expired: replyState.expired,
     });
@@ -1910,13 +1912,17 @@
     detail.append(heading);
 
     const capability = document.createElement("p");
-    capability.className = "service-inbox-capability" + (replyState.available ? " available" : " unavailable");
+    capability.className = "service-inbox-capability" + (
+      !replyState.available ? " unavailable" : replyState.permissionState === "available" ? " available" : " unverified"
+    );
     if (!replyState.available) {
       capability.textContent = replyState.expired
         ? "已超出微信允许的客服消息回复时限，无法发送。" + (replyState.reason ? " " + replyState.reason : "")
         : "当前微信账号暂不可主动回复。" + (replyState.reason ? " " + replyState.reason : "") ;
+    } else if (replyState.permissionState === "available") {
+      capability.textContent = "该公众号客服消息接口已通过真实发送验证，且当前仍在回复窗口内。";
     } else {
-      capability.textContent = "用户消息仍在微信允许的回复窗口内，账号接口权限会由微信在发送时确认。";
+      capability.textContent = "用户消息仍在回复窗口内，公众号接口权限尚未验证。发送后以微信实际响应为准。";
     }
     detail.append(capability);
 
@@ -1981,7 +1987,12 @@
           toast("微信客服消息已发送");
         } catch (error) {
           showError(error);
-          send.disabled = false;
+          serviceInboxDetailSignature = "";
+          try {
+            await loadServiceInboxDetail();
+          } catch (refreshError) {
+            showError(refreshError);
+          }
         }
       });
       detail.append(form);
