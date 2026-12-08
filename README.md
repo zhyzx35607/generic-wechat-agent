@@ -73,7 +73,7 @@ python3 scripts/smoke_keyword_replies.py
 应用首次启动时会创建原创的三题「满意度问卷」。本地回调检查命令如下：
 
 ```bash
-python -m pytest -q tests/test_conversation_surveys_callback.py
+python3 -m pytest -q tests/test_conversation_surveys_callback.py
 ```
 
 这项检查覆盖应用的 HTTP 回调流程，不代表微信平台实机验收。实际微信答题需要已获准的测试账号、微信客户端和可访问的 HTTPS 回调地址；当前是否完成实机验收以[问卷指南](docs/conversation-surveys.md)记录为准。

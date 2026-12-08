@@ -1317,7 +1317,7 @@ def create_app(
                 reply = appointment_conversation.respond(sender, text)
             elif survey_start or survey_resume:
                 service_menu.clear_navigation(sender)
-                reply = survey_conversation.respond(sender, text)
+                reply = survey_conversation.respond(sender, text, message_id=message_id)
             elif service_menu.handles_message(sender, text):
                 reply, form_id, source_menu = service_menu.respond_with_action(sender, text)
                 if form_id:
@@ -1330,7 +1330,7 @@ def create_app(
                     except KeyError:
                         reply = "此服务暂时无法提交需求，请稍后再试。"
             elif survey_active:
-                reply = survey_conversation.respond(sender, text)
+                reply = survey_conversation.respond(sender, text, message_id=message_id)
                 if reply is None:
                     faq = normalize_faq(faq_store(config.state_dir).read())
                     configured_reply, _ = reply_for(faq, text)
@@ -1391,9 +1391,9 @@ def create_app(
                                 elif faq_reply is not None:
                                     reply = faq_reply
                                 else:
-                                    reply = survey_conversation.respond(sender, text)
+                                    reply = survey_conversation.respond(sender, text, message_id=message_id)
                             else:
-                                reply = survey_conversation.respond(sender, text)
+                                reply = survey_conversation.respond(sender, text, message_id=message_id)
                                 if reply is None:
                                     keyword_rule = keyword_replies.match(text)
                                     if keyword_rule is not None:

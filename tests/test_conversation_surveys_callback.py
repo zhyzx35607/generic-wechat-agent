@@ -76,12 +76,20 @@ def test_published_survey_runs_through_wechat_and_yields_results_without_stealin
         assert unchanged["version_count"] == 1
 
         assert "整体体验如何？" in _send(client, "openid-one", "服务满意度", "one-start")
-        assert "请简单说说原因。" in _send(client, "openid-one", "1", "one-answer-1")
+        first_answer_reply = _send(client, "openid-one", "1", "one-answer-1")
+        assert "请简单说说原因。" in first_answer_reply
+        assert _send(client, "openid-one", "1", "one-answer-1") == first_answer_reply
+        in_progress = client.get(f"/api/conversation-surveys/{survey_id}/results").json()
+        first_response = in_progress["responses"][0]
+        assert first_response["answers"][0]["answer"] == "满意"
+        assert first_response["answers"][1]["answer"] == ""
         assert "目前没有预约记录" in _send(client, "openid-one", "我的预约", "one-booking-command")
         assert "暂停答题" in _send(client, "openid-one", "退出", "one-exit")
         assert "请简单说说原因。" in _send(client, "openid-one", "继续", "one-resume")
         assert "愿意推荐给朋友吗？" in _send(client, "openid-one", "资料问卷答案", "one-answer-2")
-        assert "完成" in _send(client, "openid-one", "1", "one-answer-3")
+        final_answer_reply = _send(client, "openid-one", "1", "one-answer-3")
+        assert "完成" in final_answer_reply
+        assert _send(client, "openid-one", "1", "one-answer-3") == final_answer_reply
 
         assert "整体体验如何？" in _send(client, "openid-two", "服务满意度", "two-start")
         assert "请简单说说原因。" in _send(client, "openid-two", "3", "two-answer-1")

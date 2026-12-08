@@ -32,6 +32,8 @@ SAMPLE_SATISFACTION_SURVEY = {
     ],
 }
 
+_MAX_PROCESSED_MESSAGES = 500
+
 
 def _now() -> str:
     return datetime.now(timezone.utc).isoformat(timespec="seconds")
@@ -101,6 +103,7 @@ class SurveyStore:
         self._data = JsonStore(Path(state_dir) / "conversation-surveys.json", {
             "surveys": [],
             "sessions": [],
+            "processed_messages": [],
         })
         self._lock = threading.RLock()
 
@@ -257,13 +260,34 @@ class SurveyStore:
                 for row in self._read()["sessions"]
             )
 
-    def respond(self, follower_id: str, text: str) -> str | None:
+    def respond(self, follower_id: str, text: str, message_id: str = "") -> str | None:
         follower = _clean_text(str(follower_id or ""), "微信用户标识", 200)
         message = str(text or "").strip()
+        message_key = str(message_id or "").strip()[:200]
         if not message:
             return None
         with self._lock:
             state = self._read()
+            processed_messages = state.setdefault("processed_messages", [])
+            if message_key:
+                previous = next((
+                    row for row in reversed(processed_messages)
+                    if row.get("follower_id") == follower and row.get("message_id") == message_key
+                ), None)
+                if previous is not None:
+                    return previous["reply"]
+
+            def finish(reply: str) -> str:
+                if message_key:
+                    processed_messages.append({
+                        "follower_id": follower,
+                        "message_id": message_key,
+                        "reply": reply,
+                    })
+                    del processed_messages[:-_MAX_PROCESSED_MESSAGES]
+                self._data.write(state)
+                return reply
+
             sessions = state["sessions"]
             active = next((row for row in reversed(sessions) if row["follower_id"] == follower and row["status"] == "active"), None)
             paused = next((row for row in reversed(sessions) if row["follower_id"] == follower and row["status"] == "paused"), None)
@@ -272,21 +296,20 @@ class SurveyStore:
                 if message in {"退出", "退出问卷"}:
                     active["status"] = "paused"
                     active["updated_at"] = _now()
-                    self._data.write(state)
-                    return "已暂停答题。发送「继续」可接着作答。"
+                    return finish("已暂停答题。发送「继续」可接着作答。")
                 snapshot = self._session_snapshot(state, active)
                 if message in {"继续", "继续答题"}:
-                    return "您正在答题中。\n" + self._question_prompt(snapshot, active["current_index"])
+                    return finish("您正在答题中。\n" + self._question_prompt(snapshot, active["current_index"]))
                 question = snapshot["questions"][active["current_index"]]
                 if question["type"] == "choice":
                     answer_number = message.strip()
                     if not re.fullmatch(r"[0-9]{1,2}", answer_number) or not 1 <= int(answer_number) <= len(question["options"]):
-                        return "请回复有效的选项序号。\n" + self._question_prompt(snapshot, active["current_index"])
+                        return finish("请回复有效的选项序号。\n" + self._question_prompt(snapshot, active["current_index"]))
                     answer = (question["id"], question["options"][int(answer_number) - 1]["id"])
                 else:
                     answer_text = message.strip()
                     if not answer_text or len(answer_text) > 500 or any(ord(char) < 32 and char not in "\n\t" for char in answer_text):
-                        return "请填写 1 至 500 个字符的简短文字。\n" + self._question_prompt(snapshot, active["current_index"])
+                        return finish("请填写 1 至 500 个字符的简短文字。\n" + self._question_prompt(snapshot, active["current_index"]))
                     answer = (question["id"], answer_text)
                 active["answers"][answer[0]] = answer[1]
                 active["current_index"] += 1
@@ -296,18 +319,15 @@ class SurveyStore:
                 if active["current_index"] >= len(questions):
                     active["status"] = "completed"
                     active["completed_at"] = active["updated_at"]
-                    self._data.write(state)
-                    return "感谢完成问卷，您的回答已记录。"
-                self._data.write(state)
-                return f"已记录。\n{self._question_prompt(snapshot, active['current_index'])}"
+                    return finish("感谢完成问卷，您的回答已记录。")
+                return finish(f"已记录。\n{self._question_prompt(snapshot, active['current_index'])}")
 
             if paused is not None and message in {"继续", "继续答题"}:
                 paused["status"] = "active"
                 paused["updated_at"] = _now()
-                self._data.write(state)
-                return f"已继续答题。\n{self._question_prompt(self._session_snapshot(state, paused), paused['current_index'])}"
+                return finish(f"已继续答题。\n{self._question_prompt(self._session_snapshot(state, paused), paused['current_index'])}")
             if paused is not None and message in {"退出", "退出问卷"}:
-                return "问卷目前已暂停。发送「继续」可接着作答。"
+                return finish("问卷目前已暂停。发送「继续」可接着作答。")
 
             snapshot = self._match_snapshot(state, message)
             if snapshot is None:
@@ -318,13 +338,12 @@ class SurveyStore:
             ), None)
             if existing is not None:
                 if existing["status"] == "completed":
-                    return "您已完成这份问卷，感谢参与。"
+                    return finish("您已完成这份问卷，感谢参与。")
                 if existing["status"] == "paused":
                     existing["status"] = "active"
                     existing["updated_at"] = _now()
-                    self._data.write(state)
-                    return f"已为您继续上次答题。\n{self._question_prompt(self._session_snapshot(state, existing), existing['current_index'])}"
-                return f"您正在填写这份问卷。\n{self._question_prompt(self._session_snapshot(state, existing), existing['current_index'])}"
+                    return finish(f"已为您继续上次答题。\n{self._question_prompt(self._session_snapshot(state, existing), existing['current_index'])}")
+                return finish(f"您正在填写这份问卷。\n{self._question_prompt(self._session_snapshot(state, existing), existing['current_index'])}")
 
             index = sum(row["survey_id"] == snapshot["survey_id"] for row in sessions) + 1
             session = {
@@ -339,8 +358,7 @@ class SurveyStore:
                 "updated_at": _now(),
             }
             sessions.append(session)
-            self._data.write(state)
-            return self._question_prompt(snapshot, intro=True)
+            return finish(self._question_prompt(snapshot, intro=True))
 
     def results(self, survey_id: str) -> dict:
         with self._lock:

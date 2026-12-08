@@ -9,10 +9,12 @@ class SurveyConversation:
     def __init__(self, store: SurveyStore) -> None:
         self.store = store
 
-    def respond(self, follower_id: str, text: str) -> str | None:
-        if not self.should_handle(follower_id, text):
+    def respond(self, follower_id: str, text: str, message_id: str = "") -> str | None:
+        # A retried completion may no longer look like an active survey message.
+        # Let the store replay its cached reply before checking the current state.
+        if not message_id and not self.should_handle(follower_id, text):
             return None
-        return self.store.respond(follower_id, text)
+        return self.store.respond(follower_id, text, message_id=message_id)
 
     def should_handle(self, follower_id: str, text: str) -> bool:
         """仅接管已开始的答题、明确继续操作或已发布问卷名称。"""

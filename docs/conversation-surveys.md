@@ -4,7 +4,7 @@
 
 ## 创建与发布
 
-运行 `python -m G4W web`，打开控制台的「聊天问卷」页面。创建问卷时填写名称、触发关键词和题目；单选题需有 2 至 10 个选项，短文本题不需要选项。保存后可继续编辑，发布后用户可发送问卷名称或关键词进入问卷。
+运行 `python3 -m G4W web`，打开控制台的「聊天问卷」页面。创建问卷时填写名称、触发关键词和题目；单选题需有 2 至 10 个选项，短文本题不需要选项。保存后可继续编辑，发布后用户可发送问卷名称或关键词进入问卷。
 
 应用首次启动时会自动创建并发布原创的三题「满意度问卷」，关键词也是「满意度问卷」：
 
@@ -29,16 +29,25 @@
 ## 本地启动与检查
 
 ```bash
-python -m G4W web --host 127.0.0.1 --port 8765
+python3 -m G4W web --host 127.0.0.1 --port 8765
 ```
 
 在浏览器访问 <http://127.0.0.1:8765/surveys> 管理问卷。回调、问卷状态、版本、统计和 CSV 检查可运行：
 
 ```bash
-python -m pytest -q tests/test_conversation_surveys_callback.py
+python3 -m pytest -q tests/test_conversation_surveys_callback.py
 ```
 
-自动化 HTTP 检查验证本地应用入口，不等于微信平台实机验收。要完成真实用户流程，还需在可操作的微信测试账号上由两名用户分别答题，并在控制台核对统计和 CSV，同时检查暂停继续、原有命令和人工接待行为。
+本轮本地冒烟结果：`5 passed`。测试通过管理 API 创建并发布问卷，再向真实应用的 `/wechat/callback` 发送微信 XML 文本回调，覆盖逐题答题、相同 `MsgId` 重投去重、退出后继续、题目版本固定、结果统计和 CSV；也检查预约命令与人工接待仍按原流程处理。该流程使用合成微信用户标识，只验证本地应用入口。
+
+## 实际代码入口
+
+- `G4W/web/app.py` 提供问卷创建、编辑、发布、结果和 CSV 导出 API，并解析微信 XML 回调，将微信 `MsgId` 传入问卷流程，供重投去重使用。
+- `generic_wechat_agent/conversation_surveys/store.py` 校验草稿、保存发布版本、记录逐题答案和暂停状态，生成参与/完成统计、选项分布、逐份答案及 CSV 行。
+- `G4W/assets/console/surveys.html` 与 `G4W/assets/console/surveys.js` 实现控制台创建、编辑、发布、结果查看和 CSV 下载界面。
+- `tests/test_conversation_surveys_callback.py` 通过 HTTP API 与微信 XML 回调检查上述流程，不调用模拟的问卷存储层。
+
+README、问卷指南和问卷管理界面的用户可见说明均使用简体中文。自动化 HTTP 检查不等于微信平台实机验收。要完成真实用户流程，还需在可操作的微信测试账号上由两名用户分别答题，并在控制台核对统计和 CSV，同时检查暂停继续、原有命令和人工接待行为。
 
 ## 验收状态
 
