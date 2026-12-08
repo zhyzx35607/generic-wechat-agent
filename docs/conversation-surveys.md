@@ -31,3 +31,11 @@ pytest -q tests/test_conversation_surveys_callback.py
 ```
 
 本地测试客户端验证的是应用回调入口和管理 API，不代表实际微信平台验收。真实验收还需用获准的公众号测试账号完成答题，并在控制台核对统计和导出结果。
+
+## 验收记录
+
+2026 年 12 月 8 日运行 `pytest -q tests/test_conversation_surveys_callback.py`，结果为 1 项通过。该测试经 FastAPI 本地回调完成问卷发布、按名称进入、逐题作答、暂停后继续、后台完成情况与答案核对，以及 CSV 导出检查。
+
+同日运行问卷、渠道、人工收件箱和关键词 FAQ 相关测试，共 66 项通过：`pytest -q tests/test_conversation_surveys_callback.py tests/test_v2_channels.py tests/test_service_inbox.py tests/test_service_inbox_store.py tests/test_wechat_keyword_faq_callback.py`。
+
+本次环境没有配置获准的微信测试账号、回调令牌或公网回调地址，因此尚未进行真实微信手机端验收。真实平台投递和手机操作仍需在测试账号配置完成后验证。

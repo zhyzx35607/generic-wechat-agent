@@ -144,7 +144,7 @@ def test_web_api_pages_security_headers_and_no_external_runtime(tmp_path):
     with TestClient(app) as client:
         response = client.get("/")
         assert response.status_code == 200
-        assert "WebChat" in response.text
+        assert "网页聊天" in response.text
         assert "content-security-policy" in response.headers
         assert client.get("/health").json() == {"status": "ok"}
         assert client.get("/api/info").json()["mode"] == "offline"
@@ -390,7 +390,7 @@ def test_reminder_api_rejects_timezone_less_iso_variants(tmp_path, value):
     with TestClient(app) as client:
         response = client.post("/api/reminders", json={"content": "check", "due_at": value})
         assert response.status_code == 400
-        assert "timezone" in response.json()["detail"]
+        assert "时区偏移量" in response.json()["detail"]
 
 
 def test_memory_form_forgets_erase_activity_in_browser_journal(tmp_path):
