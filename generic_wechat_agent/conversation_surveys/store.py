@@ -254,6 +254,8 @@ class SurveyStore:
                     self._data.write(state)
                     return "已暂停答题。发送「继续」可接着作答。"
                 snapshot = self._session_snapshot(state, active)
+                if message in {"继续", "继续答题"}:
+                    return "您正在答题中。\n" + self._question_prompt(snapshot, active["current_index"])
                 question = snapshot["questions"][active["current_index"]]
                 if question["type"] == "choice":
                     answer_number = message.strip()

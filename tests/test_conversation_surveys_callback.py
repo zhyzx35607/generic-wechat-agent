@@ -132,3 +132,37 @@ def test_published_survey_runs_through_wechat_and_yields_results_without_stealin
             any(answer["answer"] in {"资料问卷答案", "优惠券问卷答案"} for answer in response["answers"])
             for response in completed
         )
+def test_in_progress_response_keeps_the_version_that_was_opened(tmp_path):
+    config = Config(state_dir=tmp_path / "state")
+    app = create_app(config=config, runtime=PersonalRuntime(config.state_dir))
+    first_version = {
+        "title": "门店体验",
+        "keyword": "门店体验",
+        "questions": [
+            {"type": "choice", "prompt": "服务如何？", "options": ["很好", "一般"]},
+            {"type": "text", "prompt": "请补充意见。"},
+        ],
+    }
+
+    with TestClient(app) as client:
+        survey_id = client.post("/api/conversation-surveys", json=first_version).json()["id"]
+        assert client.post(f"/api/conversation-surveys/{survey_id}/publish").status_code == 200
+        assert "服务如何？" in _send(client, "openid-versioned", "门店体验", "start-v1")
+
+        second_version = {
+            **first_version,
+            "questions": [
+                {"type": "choice", "prompt": "新版服务如何？", "options": ["满意", "不满意"]},
+                {"type": "text", "prompt": "新版改进意见。"},
+            ],
+        }
+        assert client.put(f"/api/conversation-surveys/{survey_id}", json=second_version).status_code == 200
+        assert client.post(f"/api/conversation-surveys/{survey_id}/publish").status_code == 200
+
+        assert "请补充意见。" in _send(client, "openid-versioned", "1", "answer-v1-1")
+        assert "感谢完成问卷" in _send(client, "openid-versioned", "环境很整洁", "answer-v1-2")
+        results = client.get(f"/api/conversation-surveys/{survey_id}/results").json()
+        response = results["responses"][0]
+        assert response["version"] == 1
+        assert [answer["prompt"] for answer in response["answers"]] == ["服务如何？", "请补充意见。"]
+        assert response["answers"][1]["answer"] == "环境很整洁"
