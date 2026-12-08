@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import time
 import xml.etree.ElementTree as ET
+from datetime import datetime, timedelta, timezone
 
 from fastapi.testclient import TestClient
 
@@ -50,22 +51,41 @@ def test_published_survey_runs_through_wechat_and_yields_results_without_stealin
     }
 
     with TestClient(app) as client:
+        now = datetime.now(timezone.utc)
+        resource = client.post("/api/resources", json={
+            "name": "问卷答题资料",
+            "description": "",
+            "keyword": "资料问卷答案",
+            "download_url": "https://example.com/guide.pdf",
+        })
+        assert resource.status_code == 201
+        coupon = client.post("/api/coupons", json={
+            "name": "问卷答题优惠券",
+            "keyword": "优惠券问卷答案",
+            "valid_from": (now - timedelta(minutes=1)).isoformat(),
+            "valid_until": (now + timedelta(hours=1)).isoformat(),
+            "instructions": "",
+        })
+        assert coupon.status_code == 201
         created = client.post("/api/conversation-surveys", json=question_data)
         assert created.status_code == 201
         survey_id = created.json()["id"]
         assert client.post(f"/api/conversation-surveys/{survey_id}/publish").status_code == 200
+        unchanged = client.put(f"/api/conversation-surveys/{survey_id}", json=question_data).json()
+        assert unchanged["has_unpublished_changes"] is False
+        assert unchanged["version_count"] == 1
 
         assert "整体体验如何？" in _send(client, "openid-one", "服务满意度", "one-start")
         assert "请简单说说原因。" in _send(client, "openid-one", "1", "one-answer-1")
         assert "目前没有预约记录" in _send(client, "openid-one", "我的预约", "one-booking-command")
         assert "暂停答题" in _send(client, "openid-one", "退出", "one-exit")
         assert "请简单说说原因。" in _send(client, "openid-one", "继续", "one-resume")
-        assert "愿意推荐给朋友吗？" in _send(client, "openid-one", "响应很及时", "one-answer-2")
+        assert "愿意推荐给朋友吗？" in _send(client, "openid-one", "资料问卷答案", "one-answer-2")
         assert "完成" in _send(client, "openid-one", "1", "one-answer-3")
 
         assert "整体体验如何？" in _send(client, "openid-two", "服务满意度", "two-start")
         assert "请简单说说原因。" in _send(client, "openid-two", "3", "two-answer-1")
-        assert "愿意推荐给朋友吗？" in _send(client, "openid-two", "期待更快回复", "two-answer-2")
+        assert "愿意推荐给朋友吗？" in _send(client, "openid-two", "优惠券问卷答案", "two-answer-2")
         assert "完成" in _send(client, "openid-two", "3", "two-answer-3")
 
         updated = {
@@ -96,10 +116,19 @@ def test_published_survey_runs_through_wechat_and_yields_results_without_stealin
         version_one_questions = [question for question in result["questions"] if question["version"] == 1]
         assert version_one_questions[0]["options"][0]["count"] == 1
         assert version_one_questions[0]["options"][2]["count"] == 1
-        assert any(answer["answer"] == "响应很及时" for question in version_one_questions for answer in question["text_answers"])
+        assert {
+            answer["answer"]
+            for question in version_one_questions
+            for answer in question["text_answers"]
+        } == {"资料问卷答案", "优惠券问卷答案"}
         csv_response = client.get(f"/api/conversation-surveys/{survey_id}/export.csv")
         assert csv_response.status_code == 200
-        assert "响应很及时" in csv_response.text and "期待更快回复" in csv_response.text
+        assert "资料问卷答案" in csv_response.text and "优惠券问卷答案" in csv_response.text
         assert "openid-one" not in csv_response.text and "openid-two" not in csv_response.text
+        assert client.get("/api/resources").json()["resources"][0]["claim_count"] == 0
+        assert client.get("/api/coupons").json()["claimed_count"] == 0
         assert result["questions"][0]["options"][0]["count"] == 1
-        assert any(answer["answer"] == "响应很及时" for response in result["responses"] for answer in response["answers"])
+        assert all(
+            any(answer["answer"] in {"资料问卷答案", "优惠券问卷答案"} for answer in response["answers"])
+            for response in completed
+        )

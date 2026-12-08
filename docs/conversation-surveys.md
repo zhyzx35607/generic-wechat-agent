@@ -45,3 +45,7 @@ pytest -q tests/test_conversation_surveys_callback.py
 复核运行环境时，`G4W_WECHAT_CALLBACK_TOKEN`、`G4W_WEB_TOKEN`、`G4W_PUBLIC_BASE_URL`、`G4W_WECHAT_APP_ID` 和 `G4W_WECHAT_APP_SECRET` 均未配置；没有提供获准的测试账号或可供微信平台访问的 HTTPS 回调。检测到的本机 8765 端口不是 G4W 问卷应用，且本机 HTTPS 健康检查不可用，因此未将本地 HTTP 测试冒充为真实微信验收。
 
 本轮运行上述 66 项问卷及相关回归测试，全部通过；`ruff check .`、`python3 tools/check_public_tree.py`（0 项发现）及 `gitleaks detect --source . --no-git --redact --no-banner --exit-code 1`（未发现凭据）均通过。因实机前置条件缺失，本轮没有通过微信聊天开始或续答问卷，没有核对真实后台答卷，也没有实际下载 CSV；未直接写入答案数据来替代用户流程。获准账号、HTTPS 回调和运行环境就绪后，仍需按真实聊天流程逐题作答、退出后继续，并在后台核验参与/完成统计、答案分布、逐份答卷及 CSV 下载。
+
+### 本地应用 HTTP 冒烟（2026 年 12 月 8 日）
+
+在隔离状态目录启动应用，通过实际 HTTP 控制台/API 和 `/wechat/callback` 完成两名用户的不同答卷，并核对参与人数、完成人数、单选分布、文字反馈和 CSV。中途退出后继续、答题期间使用「我的预约」以及客服领取会话后不被问卷接管均通过。该流程验证本地应用入口，没有连接微信平台测试号；真实手机端问卷和后台实号核对仍未验收。

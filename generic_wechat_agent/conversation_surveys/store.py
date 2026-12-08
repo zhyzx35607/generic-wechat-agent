@@ -140,6 +140,21 @@ class SurveyStore:
         with self._lock:
             state = self._read()
             survey = self._find(state, survey_id)
+            for index, question in enumerate(normalized["questions"]):
+                if index >= len(survey["questions"]):
+                    break
+                previous = survey["questions"][index]
+                question["id"] = previous["id"]
+                if question["type"] != "choice" or previous["type"] != "choice":
+                    continue
+                previous_options = {
+                    _keyword(option["text"]): option["id"]
+                    for option in previous["options"]
+                }
+                for option in question["options"]:
+                    existing_id = previous_options.get(_keyword(option["text"]))
+                    if existing_id:
+                        option["id"] = existing_id
             survey.update(normalized)
             survey["status"] = "published" if survey.get("versions") else "draft"
             survey["updated_at"] = _now()
