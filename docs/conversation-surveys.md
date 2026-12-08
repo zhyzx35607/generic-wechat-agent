@@ -55,3 +55,15 @@ pytest -q tests/test_conversation_surveys_callback.py
 复核本轮运行环境时，仓库内没有 `.env` 文件，`G4W_WECHAT_CALLBACK_TOKEN`、`G4W_WEB_TOKEN`、`G4W_PUBLIC_BASE_URL`、`G4W_WECHAT_APP_ID` 和 `G4W_WECHAT_APP_SECRET` 均未设置；会话也没有微信客户端、图形桌面或微信/浏览器控制工具。检查到的本机 8765 端口提供的是「小汐管理台」，不是本问卷应用。环境未提供获准测试账号或可访问的问卷 HTTPS 回调地址。
 
 因此本轮没有通过真实微信聊天发送问卷答案，也没有从真实后台核对参与人数、答案或下载 CSV；此结果不能记作实机验收通过。同期问卷、渠道、人工收件箱及关键词 FAQ 回归测试为 66 项通过，`ruff check .`、`python3 tools/check_public_tree.py`（0 项发现）和 `gitleaks detect --source . --no-git --redact --no-banner --exit-code 1`（未发现凭据）均通过。获准账号及可操作入口和公网回调就绪后，仍需完成真实聊天、后台核对与 CSV 下载并另行记录验收结果。
+
+### 第三轮 HTTPS 临时部署核验（2026 年 12 月 8 日）
+
+本轮在隔离状态目录中以非特权用户运行问卷服务，并通过 HTTPS 隧道开放测试入口。当前入口为 [问卷管理台](https://558042d8444883.app.lhr.life/surveys)，微信回调为 `https://558042d8444883.app.lhr.life/wechat/callback`。隧道使用免费临时域名，域名会轮换且没有可用性保证，仅用于本轮联调。
+
+`G4W_WEB_TOKEN` 与 `G4W_WECHAT_CALLBACK_TOKEN` 由随机数生成并通过仓库外权限为 0600 的环境文件注入进程，凭据未写入仓库。HTTPS 实测中健康检查、问卷页及带访问令牌的问卷 API 返回 200；无令牌 API 返回 401；带正确签名的微信回调校验请求返回 200。管理令牌与回调令牌通过本次交付单独提供。
+
+Cloudflare Quick Tunnel 申请时返回 HTTP 429，Docker 镜像构建时配置的软件包索引未能解析 `setuptools>=77`。因此本次使用当前 Python 环境以非特权进程运行应用，并未使用 Docker 部署。
+
+当前环境仍没有可供本会话操作的微信客户端或已授权测试号。本轮尚未通过微信手机聊天开始和完成答卷，也未在真实微信后台核对参与人数、答案或下载 CSV。测试号需由持有人通过个人微信扫码创建并配置上述回调后，才能继续实机验收。本轮不能记为真实微信验收通过。
+
+本轮问卷及相关回归测试共 66 项通过。`ruff check .`、`python3 tools/check_public_tree.py`（0 项发现）及 `gitleaks detect --source . --no-git --redact --no-banner --exit-code 1`（未发现凭据）通过。
