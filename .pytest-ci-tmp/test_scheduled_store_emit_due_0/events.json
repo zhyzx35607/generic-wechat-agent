@@ -1,0 +1,34 @@
+{
+  "events": [
+    {
+      "id": "8dfcbe2a174c4c54851952bd9e87d61e",
+      "type": "system.scheduled",
+      "bindingKey": "bind:1",
+      "payload": {
+        "jobId": "schedule-2283d20a8c",
+        "kind": "reminder",
+        "content": "一次性任务",
+        "fireIndex": 1
+      },
+      "status": "pending",
+      "createdAt": 1796738567.183549,
+      "attempts": 0,
+      "dedupeKey": "system.scheduled:schedule-2283d20a8c:1"
+    },
+    {
+      "id": "738d0badfb6c49fdb6b4c944695cd364",
+      "type": "system.scheduled",
+      "bindingKey": "bind:1",
+      "payload": {
+        "jobId": "schedule-eaac710da8",
+        "kind": "reminder",
+        "content": "周期打卡",
+        "fireIndex": 1
+      },
+      "status": "pending",
+      "createdAt": 1796738567.184042,
+      "attempts": 0,
+      "dedupeKey": "system.scheduled:schedule-eaac710da8:1"
+    }
+  ]
+}

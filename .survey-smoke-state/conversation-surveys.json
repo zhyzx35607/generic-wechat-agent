@@ -1,0 +1,243 @@
+{
+  "surveys": [
+    {
+      "id": "5df1a0a4f1494322ab2b20c6d1daea69",
+      "title": "满意度问卷",
+      "keyword": "满意度问卷",
+      "questions": [
+        {
+          "id": "4b11d33ec13249f7a00d0f2e04fb63a2",
+          "type": "choice",
+          "prompt": "您对这次服务的整体体验满意吗？",
+          "options": [
+            {
+              "id": "c3966dfcc8e3431bbb3d2950939d23a4",
+              "text": "非常满意"
+            },
+            {
+              "id": "5930f3dae8794af0adc7fdf35b7d30b4",
+              "text": "比较满意"
+            },
+            {
+              "id": "2490ddea3ca144eda6fafb3d2d4509d9",
+              "text": "一般"
+            },
+            {
+              "id": "78df168bd5df4f9ebdb93e604bf75b4d",
+              "text": "不太满意"
+            }
+          ]
+        },
+        {
+          "id": "eeefddae79304714bd01a044cfc7eaee",
+          "type": "choice",
+          "prompt": "这次服务中，哪一点对您最有帮助？",
+          "options": [
+            {
+              "id": "010b346baf0b4e6f8ceaeeeffe5d0406",
+              "text": "响应速度"
+            },
+            {
+              "id": "7eb728e489cc4bf28cdaf93008bdf5c7",
+              "text": "问题解答"
+            },
+            {
+              "id": "c5a5fd9a21c2413c902f44853cd6bd6f",
+              "text": "办理流程"
+            },
+            {
+              "id": "955552e884a3467e92dea15df321f6c4",
+              "text": "后续跟进"
+            }
+          ]
+        },
+        {
+          "id": "67cacc5a5e224322a7e3f61d32671a36",
+          "type": "text",
+          "prompt": "您希望我们优先改进什么？",
+          "options": []
+        }
+      ],
+      "status": "published",
+      "sample": true,
+      "created_at": "2026-12-08T13:40:30+00:00",
+      "updated_at": "2026-12-08T13:40:30+00:00",
+      "versions": [
+        {
+          "version": 1,
+          "title": "满意度问卷",
+          "keyword": "满意度问卷",
+          "questions": [
+            {
+              "id": "4b11d33ec13249f7a00d0f2e04fb63a2",
+              "type": "choice",
+              "prompt": "您对这次服务的整体体验满意吗？",
+              "options": [
+                {
+                  "id": "c3966dfcc8e3431bbb3d2950939d23a4",
+                  "text": "非常满意"
+                },
+                {
+                  "id": "5930f3dae8794af0adc7fdf35b7d30b4",
+                  "text": "比较满意"
+                },
+                {
+                  "id": "2490ddea3ca144eda6fafb3d2d4509d9",
+                  "text": "一般"
+                },
+                {
+                  "id": "78df168bd5df4f9ebdb93e604bf75b4d",
+                  "text": "不太满意"
+                }
+              ]
+            },
+            {
+              "id": "eeefddae79304714bd01a044cfc7eaee",
+              "type": "choice",
+              "prompt": "这次服务中，哪一点对您最有帮助？",
+              "options": [
+                {
+                  "id": "010b346baf0b4e6f8ceaeeeffe5d0406",
+                  "text": "响应速度"
+                },
+                {
+                  "id": "7eb728e489cc4bf28cdaf93008bdf5c7",
+                  "text": "问题解答"
+                },
+                {
+                  "id": "c5a5fd9a21c2413c902f44853cd6bd6f",
+                  "text": "办理流程"
+                },
+                {
+                  "id": "955552e884a3467e92dea15df321f6c4",
+                  "text": "后续跟进"
+                }
+              ]
+            },
+            {
+              "id": "67cacc5a5e224322a7e3f61d32671a36",
+              "type": "text",
+              "prompt": "您希望我们优先改进什么？",
+              "options": []
+            }
+          ],
+          "published_at": "2026-12-08T13:40:30+00:00"
+        }
+      ]
+    },
+    {
+      "id": "5c8241ef14e94296b8b3bebf23004ad9",
+      "title": "本地双用户验收",
+      "keyword": "本地验收问卷-20261208",
+      "questions": [
+        {
+          "id": "5cd6a2cf22324bc7b037d54c466c3d0b",
+          "type": "choice",
+          "prompt": "整体体验如何？",
+          "options": [
+            {
+              "id": "d003fe6edd3344eab73ded211efc20f0",
+              "text": "满意"
+            },
+            {
+              "id": "1c0931f45e3545bb8ae323f2a7e2280b",
+              "text": "一般"
+            },
+            {
+              "id": "cacb31a19aec44cba87fbaa1f8dc2117",
+              "text": "不满意"
+            }
+          ]
+        },
+        {
+          "id": "41030a991d70445bb0cdb675b2a17903",
+          "type": "text",
+          "prompt": "请留下建议。",
+          "options": []
+        }
+      ],
+      "status": "published",
+      "versions": [
+        {
+          "version": 1,
+          "title": "本地双用户验收",
+          "keyword": "本地验收问卷-20261208",
+          "questions": [
+            {
+              "id": "5cd6a2cf22324bc7b037d54c466c3d0b",
+              "type": "choice",
+              "prompt": "整体体验如何？",
+              "options": [
+                {
+                  "id": "d003fe6edd3344eab73ded211efc20f0",
+                  "text": "满意"
+                },
+                {
+                  "id": "1c0931f45e3545bb8ae323f2a7e2280b",
+                  "text": "一般"
+                },
+                {
+                  "id": "cacb31a19aec44cba87fbaa1f8dc2117",
+                  "text": "不满意"
+                }
+              ]
+            },
+            {
+              "id": "41030a991d70445bb0cdb675b2a17903",
+              "type": "text",
+              "prompt": "请留下建议。",
+              "options": []
+            }
+          ],
+          "published_at": "2026-12-08T13:41:00+00:00"
+        }
+      ],
+      "sample": false,
+      "created_at": "2026-12-08T13:41:00+00:00",
+      "updated_at": "2026-12-08T13:41:00+00:00"
+    }
+  ],
+  "sessions": [
+    {
+      "survey_id": "5c8241ef14e94296b8b3bebf23004ad9",
+      "follower_id": "openid-local-one",
+      "version": 1,
+      "status": "completed",
+      "current_index": 2,
+      "answers": {
+        "5cd6a2cf22324bc7b037d54c466c3d0b": "d003fe6edd3344eab73ded211efc20f0",
+        "41030a991d70445bb0cdb675b2a17903": "=2+2"
+      },
+      "response_id": "答卷-00001",
+      "started_at": "2026-12-08T13:41:00+00:00",
+      "updated_at": "2026-12-08T13:41:00+00:00",
+      "completed_at": "2026-12-08T13:41:00+00:00"
+    },
+    {
+      "survey_id": "5c8241ef14e94296b8b3bebf23004ad9",
+      "follower_id": "openid-local-two",
+      "version": 1,
+      "status": "completed",
+      "current_index": 2,
+      "answers": {
+        "5cd6a2cf22324bc7b037d54c466c3d0b": "1c0931f45e3545bb8ae323f2a7e2280b",
+        "41030a991d70445bb0cdb675b2a17903": "服务流程很清楚"
+      },
+      "response_id": "答卷-00002",
+      "started_at": "2026-12-08T13:41:00+00:00",
+      "updated_at": "2026-12-08T13:41:00+00:00",
+      "completed_at": "2026-12-08T13:41:00+00:00"
+    },
+    {
+      "survey_id": "5c8241ef14e94296b8b3bebf23004ad9",
+      "follower_id": "openid-local-three",
+      "version": 1,
+      "status": "active",
+      "current_index": 0,
+      "answers": {},
+      "response_id": "答卷-00003",
+      "started_at": "2026-12-08T13:41:00+00:00",
+      "updated_at": "2026-12-08T13:41:00+00:00"
+    }
+  ]
+}

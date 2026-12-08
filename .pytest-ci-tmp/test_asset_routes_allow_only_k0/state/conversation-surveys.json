@@ -1,0 +1,130 @@
+{
+  "surveys": [
+    {
+      "id": "7e0cc0b39e634481bd5b9ace4dc2f61c",
+      "title": "满意度问卷",
+      "keyword": "满意度问卷",
+      "questions": [
+        {
+          "id": "da434c19a22c4b5b8d82f3a60e1b1e86",
+          "type": "choice",
+          "prompt": "您对这次服务的整体体验满意吗？",
+          "options": [
+            {
+              "id": "abdd77a8b2ad4dfa878b2d9e9d2cb7d6",
+              "text": "非常满意"
+            },
+            {
+              "id": "de688f2253354aeaabdb5de520114e34",
+              "text": "比较满意"
+            },
+            {
+              "id": "518f247a8d894bedb93c9d7f2c2744a9",
+              "text": "一般"
+            },
+            {
+              "id": "74d4376f3bb147a8ae83690047cd4514",
+              "text": "不太满意"
+            }
+          ]
+        },
+        {
+          "id": "13aebb9022394d538f2df6b1d1063e72",
+          "type": "choice",
+          "prompt": "这次服务中，哪一点对您最有帮助？",
+          "options": [
+            {
+              "id": "36d23b55b53b4abfb5f4966b65549535",
+              "text": "响应速度"
+            },
+            {
+              "id": "41b0775405ed4023bb82bd4b735b51e7",
+              "text": "问题解答"
+            },
+            {
+              "id": "911e606ea2db4dafb8e0dd15460e321b",
+              "text": "办理流程"
+            },
+            {
+              "id": "4ab3f9c2b81f4d7493f070807936b087",
+              "text": "后续跟进"
+            }
+          ]
+        },
+        {
+          "id": "4d08d43dc0414946adb0f09dc4d73a39",
+          "type": "text",
+          "prompt": "您希望我们优先改进什么？",
+          "options": []
+        }
+      ],
+      "status": "published",
+      "sample": true,
+      "created_at": "2026-12-08T14:04:14+00:00",
+      "updated_at": "2026-12-08T14:04:14+00:00",
+      "versions": [
+        {
+          "version": 1,
+          "title": "满意度问卷",
+          "keyword": "满意度问卷",
+          "questions": [
+            {
+              "id": "da434c19a22c4b5b8d82f3a60e1b1e86",
+              "type": "choice",
+              "prompt": "您对这次服务的整体体验满意吗？",
+              "options": [
+                {
+                  "id": "abdd77a8b2ad4dfa878b2d9e9d2cb7d6",
+                  "text": "非常满意"
+                },
+                {
+                  "id": "de688f2253354aeaabdb5de520114e34",
+                  "text": "比较满意"
+                },
+                {
+                  "id": "518f247a8d894bedb93c9d7f2c2744a9",
+                  "text": "一般"
+                },
+                {
+                  "id": "74d4376f3bb147a8ae83690047cd4514",
+                  "text": "不太满意"
+                }
+              ]
+            },
+            {
+              "id": "13aebb9022394d538f2df6b1d1063e72",
+              "type": "choice",
+              "prompt": "这次服务中，哪一点对您最有帮助？",
+              "options": [
+                {
+                  "id": "36d23b55b53b4abfb5f4966b65549535",
+                  "text": "响应速度"
+                },
+                {
+                  "id": "41b0775405ed4023bb82bd4b735b51e7",
+                  "text": "问题解答"
+                },
+                {
+                  "id": "911e606ea2db4dafb8e0dd15460e321b",
+                  "text": "办理流程"
+                },
+                {
+                  "id": "4ab3f9c2b81f4d7493f070807936b087",
+                  "text": "后续跟进"
+                }
+              ]
+            },
+            {
+              "id": "4d08d43dc0414946adb0f09dc4d73a39",
+              "type": "text",
+              "prompt": "您希望我们优先改进什么？",
+              "options": []
+            }
+          ],
+          "published_at": "2026-12-08T14:04:14+00:00"
+        }
+      ]
+    }
+  ],
+  "sessions": []
+}

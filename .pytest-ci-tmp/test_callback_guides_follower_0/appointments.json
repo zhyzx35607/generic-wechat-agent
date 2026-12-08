@@ -1,0 +1,19 @@
+{
+  "appointments": [
+    {
+      "id": "bb7a9126afbb448a9ec7db8a52519742",
+      "code": "FA5AF31E",
+      "follower_id": "follower-1",
+      "service_id": "consultation",
+      "service_name": "咨询服务",
+      "start": "2026-12-09T09:00",
+      "end": "2026-12-09T10:00",
+      "name": "张三",
+      "phone": "13800138000",
+      "status": "cancelled",
+      "created_at": "2026-12-08T14:02:32",
+      "confirmed_at": "2026-12-08T14:02:32",
+      "cancelled_at": "2026-12-08T14:02:32"
+    }
+  ]
+}

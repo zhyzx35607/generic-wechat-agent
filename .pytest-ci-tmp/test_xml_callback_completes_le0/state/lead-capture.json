@@ -1,0 +1,400 @@
+{
+  "forms": [
+    {
+      "id": "consult",
+      "name": "咨询申请",
+      "consent_text": "我同意为处理本次咨询收集并使用这些信息。",
+      "fields": [
+        {
+          "key": "name",
+          "label": "怎么称呼您",
+          "required": true
+        },
+        {
+          "key": "phone",
+          "label": "联系电话",
+          "required": true
+        },
+        {
+          "key": "request_type",
+          "label": "需求类型",
+          "required": true
+        },
+        {
+          "key": "preferred_time",
+          "label": "方便联系时间",
+          "required": false
+        },
+        {
+          "key": "requirements",
+          "label": "其他要求",
+          "required": false
+        }
+      ]
+    }
+  ],
+  "keyword_triggers": [],
+  "leads": [
+    {
+      "id": "5fa5b26b2aec4b0f9cdb5646119245d4",
+      "follower_id": "openid_demo_user",
+      "form_id": "consult",
+      "form_name": "咨询申请",
+      "source_menu": "关键词 FAQ：预约咨询",
+      "source_keyword": "我要预约咨询",
+      "consent_text": "我同意为处理本次咨询收集并使用这些信息。",
+      "consent_given": true,
+      "data": {
+        "name": "王女士",
+        "phone": "13800138000",
+        "request_type": "到店咨询",
+        "preferred_time": "周五下午",
+        "requirements": "需要无障碍停车位"
+      },
+      "status": "completed",
+      "assigned_to": "客服甲",
+      "tag": "预约",
+      "started_at": "2023-11-14T22:13:20+00:00",
+      "conversation_timestamps": [
+        "2023-11-14T22:13:20+00:00",
+        "2023-11-14T22:13:20+00:00",
+        "2023-11-14T22:13:20+00:00",
+        "2023-11-14T22:13:20+00:00",
+        "2023-11-14T22:13:20+00:00",
+        "2023-11-14T22:13:20+00:00",
+        "2023-11-14T22:13:20+00:00"
+      ],
+      "last_message_at": "2023-11-14T22:13:20+00:00",
+      "created_at": "2023-11-14T22:13:20+00:00",
+      "updated_at": "2026-12-08T14:06:08.084973+00:00",
+      "submitted_at": "2023-11-14T22:13:20+00:00",
+      "completed_at": "2026-12-08T14:06:08.084973+00:00",
+      "consent_at": "2023-11-14T22:13:20+00:00"
+    },
+    {
+      "id": "d79bcce9de2d40689949e45cd78fad0b",
+      "follower_id": "openid_demo_user",
+      "form_id": "consult",
+      "form_name": "咨询申请",
+      "source_menu": "访客帮助 / 提交需求",
+      "source_keyword": "1",
+      "consent_text": "我同意为处理本次咨询收集并使用这些信息。",
+      "consent_given": false,
+      "data": {},
+      "status": "in_progress",
+      "assigned_to": "",
+      "tag": "",
+      "started_at": "2023-11-14T22:13:20+00:00",
+      "conversation_timestamps": [
+        "2023-11-14T22:13:20+00:00"
+      ],
+      "last_message_at": "2023-11-14T22:13:20+00:00",
+      "created_at": "2023-11-14T22:13:20+00:00",
+      "updated_at": "2023-11-14T22:13:20+00:00",
+      "submitted_at": null,
+      "completed_at": null
+    }
+  ],
+  "sessions": {
+    "openid_demo_user": {
+      "lead_id": "d79bcce9de2d40689949e45cd78fad0b",
+      "form": {
+        "id": "consult",
+        "name": "咨询申请",
+        "consent_text": "我同意为处理本次咨询收集并使用这些信息。",
+        "fields": [
+          {
+            "key": "name",
+            "label": "怎么称呼您",
+            "required": true
+          },
+          {
+            "key": "phone",
+            "label": "联系电话",
+            "required": true
+          },
+          {
+            "key": "request_type",
+            "label": "需求类型",
+            "required": true
+          },
+          {
+            "key": "preferred_time",
+            "label": "方便联系时间",
+            "required": false
+          },
+          {
+            "key": "requirements",
+            "label": "其他要求",
+            "required": false
+          }
+        ]
+      },
+      "awaiting_consent": true,
+      "field_index": 0
+    }
+  },
+  "messages": {
+    "lead-1": {
+      "reply": "咨询申请需要先征得您的同意。我同意为处理本次咨询收集并使用这些信息。 回复“同意”继续，回复“不同意”停止。",
+      "lead": {
+        "id": "5fa5b26b2aec4b0f9cdb5646119245d4",
+        "follower_id": "openid_demo_user",
+        "form_id": "consult",
+        "form_name": "咨询申请",
+        "source_menu": "关键词 FAQ：预约咨询",
+        "source_keyword": "我要预约咨询",
+        "consent_text": "我同意为处理本次咨询收集并使用这些信息。",
+        "consent_given": false,
+        "data": {},
+        "status": "in_progress",
+        "assigned_to": "",
+        "tag": "",
+        "started_at": "2023-11-14T22:13:20+00:00",
+        "conversation_timestamps": [
+          "2023-11-14T22:13:20+00:00"
+        ],
+        "last_message_at": "2023-11-14T22:13:20+00:00",
+        "created_at": "2023-11-14T22:13:20+00:00",
+        "updated_at": "2023-11-14T22:13:20+00:00",
+        "submitted_at": null,
+        "completed_at": null
+      }
+    },
+    "lead-2": {
+      "reply": "怎么称呼您？",
+      "lead": {
+        "id": "5fa5b26b2aec4b0f9cdb5646119245d4",
+        "follower_id": "openid_demo_user",
+        "form_id": "consult",
+        "form_name": "咨询申请",
+        "source_menu": "关键词 FAQ：预约咨询",
+        "source_keyword": "我要预约咨询",
+        "consent_text": "我同意为处理本次咨询收集并使用这些信息。",
+        "consent_given": true,
+        "data": {},
+        "status": "in_progress",
+        "assigned_to": "",
+        "tag": "",
+        "started_at": "2023-11-14T22:13:20+00:00",
+        "conversation_timestamps": [
+          "2023-11-14T22:13:20+00:00",
+          "2023-11-14T22:13:20+00:00"
+        ],
+        "last_message_at": "2023-11-14T22:13:20+00:00",
+        "created_at": "2023-11-14T22:13:20+00:00",
+        "updated_at": "2023-11-14T22:13:20+00:00",
+        "submitted_at": null,
+        "completed_at": null,
+        "consent_at": "2023-11-14T22:13:20+00:00"
+      },
+      "completed": false
+    },
+    "lead-3": {
+      "reply": "联系电话？",
+      "lead": {
+        "id": "5fa5b26b2aec4b0f9cdb5646119245d4",
+        "follower_id": "openid_demo_user",
+        "form_id": "consult",
+        "form_name": "咨询申请",
+        "source_menu": "关键词 FAQ：预约咨询",
+        "source_keyword": "我要预约咨询",
+        "consent_text": "我同意为处理本次咨询收集并使用这些信息。",
+        "consent_given": true,
+        "data": {
+          "name": "王女士"
+        },
+        "status": "in_progress",
+        "assigned_to": "",
+        "tag": "",
+        "started_at": "2023-11-14T22:13:20+00:00",
+        "conversation_timestamps": [
+          "2023-11-14T22:13:20+00:00",
+          "2023-11-14T22:13:20+00:00",
+          "2023-11-14T22:13:20+00:00"
+        ],
+        "last_message_at": "2023-11-14T22:13:20+00:00",
+        "created_at": "2023-11-14T22:13:20+00:00",
+        "updated_at": "2023-11-14T22:13:20+00:00",
+        "submitted_at": null,
+        "completed_at": null,
+        "consent_at": "2023-11-14T22:13:20+00:00"
+      },
+      "completed": false
+    },
+    "lead-4": {
+      "reply": "需求类型？",
+      "lead": {
+        "id": "5fa5b26b2aec4b0f9cdb5646119245d4",
+        "follower_id": "openid_demo_user",
+        "form_id": "consult",
+        "form_name": "咨询申请",
+        "source_menu": "关键词 FAQ：预约咨询",
+        "source_keyword": "我要预约咨询",
+        "consent_text": "我同意为处理本次咨询收集并使用这些信息。",
+        "consent_given": true,
+        "data": {
+          "name": "王女士",
+          "phone": "13800138000"
+        },
+        "status": "in_progress",
+        "assigned_to": "",
+        "tag": "",
+        "started_at": "2023-11-14T22:13:20+00:00",
+        "conversation_timestamps": [
+          "2023-11-14T22:13:20+00:00",
+          "2023-11-14T22:13:20+00:00",
+          "2023-11-14T22:13:20+00:00",
+          "2023-11-14T22:13:20+00:00"
+        ],
+        "last_message_at": "2023-11-14T22:13:20+00:00",
+        "created_at": "2023-11-14T22:13:20+00:00",
+        "updated_at": "2023-11-14T22:13:20+00:00",
+        "submitted_at": null,
+        "completed_at": null,
+        "consent_at": "2023-11-14T22:13:20+00:00"
+      },
+      "completed": false
+    },
+    "lead-5": {
+      "reply": "方便联系时间？",
+      "lead": {
+        "id": "5fa5b26b2aec4b0f9cdb5646119245d4",
+        "follower_id": "openid_demo_user",
+        "form_id": "consult",
+        "form_name": "咨询申请",
+        "source_menu": "关键词 FAQ：预约咨询",
+        "source_keyword": "我要预约咨询",
+        "consent_text": "我同意为处理本次咨询收集并使用这些信息。",
+        "consent_given": true,
+        "data": {
+          "name": "王女士",
+          "phone": "13800138000",
+          "request_type": "到店咨询"
+        },
+        "status": "in_progress",
+        "assigned_to": "",
+        "tag": "",
+        "started_at": "2023-11-14T22:13:20+00:00",
+        "conversation_timestamps": [
+          "2023-11-14T22:13:20+00:00",
+          "2023-11-14T22:13:20+00:00",
+          "2023-11-14T22:13:20+00:00",
+          "2023-11-14T22:13:20+00:00",
+          "2023-11-14T22:13:20+00:00"
+        ],
+        "last_message_at": "2023-11-14T22:13:20+00:00",
+        "created_at": "2023-11-14T22:13:20+00:00",
+        "updated_at": "2023-11-14T22:13:20+00:00",
+        "submitted_at": null,
+        "completed_at": null,
+        "consent_at": "2023-11-14T22:13:20+00:00"
+      },
+      "completed": false
+    },
+    "lead-6": {
+      "reply": "其他要求？",
+      "lead": {
+        "id": "5fa5b26b2aec4b0f9cdb5646119245d4",
+        "follower_id": "openid_demo_user",
+        "form_id": "consult",
+        "form_name": "咨询申请",
+        "source_menu": "关键词 FAQ：预约咨询",
+        "source_keyword": "我要预约咨询",
+        "consent_text": "我同意为处理本次咨询收集并使用这些信息。",
+        "consent_given": true,
+        "data": {
+          "name": "王女士",
+          "phone": "13800138000",
+          "request_type": "到店咨询",
+          "preferred_time": "周五下午"
+        },
+        "status": "in_progress",
+        "assigned_to": "",
+        "tag": "",
+        "started_at": "2023-11-14T22:13:20+00:00",
+        "conversation_timestamps": [
+          "2023-11-14T22:13:20+00:00",
+          "2023-11-14T22:13:20+00:00",
+          "2023-11-14T22:13:20+00:00",
+          "2023-11-14T22:13:20+00:00",
+          "2023-11-14T22:13:20+00:00",
+          "2023-11-14T22:13:20+00:00"
+        ],
+        "last_message_at": "2023-11-14T22:13:20+00:00",
+        "created_at": "2023-11-14T22:13:20+00:00",
+        "updated_at": "2023-11-14T22:13:20+00:00",
+        "submitted_at": null,
+        "completed_at": null,
+        "consent_at": "2023-11-14T22:13:20+00:00"
+      },
+      "completed": false
+    },
+    "lead-7": {
+      "reply": "已收到您的需求，信息摘要如下：怎么称呼您：王女士；联系电话：13800138000；需求类型：到店咨询；方便联系时间：周五下午；其他要求：需要无障碍停车位。我们会尽快与您联系。",
+      "lead": {
+        "id": "5fa5b26b2aec4b0f9cdb5646119245d4",
+        "follower_id": "openid_demo_user",
+        "form_id": "consult",
+        "form_name": "咨询申请",
+        "source_menu": "关键词 FAQ：预约咨询",
+        "source_keyword": "我要预约咨询",
+        "consent_text": "我同意为处理本次咨询收集并使用这些信息。",
+        "consent_given": true,
+        "data": {
+          "name": "王女士",
+          "phone": "13800138000",
+          "request_type": "到店咨询",
+          "preferred_time": "周五下午",
+          "requirements": "需要无障碍停车位"
+        },
+        "status": "new",
+        "assigned_to": "",
+        "tag": "",
+        "started_at": "2023-11-14T22:13:20+00:00",
+        "conversation_timestamps": [
+          "2023-11-14T22:13:20+00:00",
+          "2023-11-14T22:13:20+00:00",
+          "2023-11-14T22:13:20+00:00",
+          "2023-11-14T22:13:20+00:00",
+          "2023-11-14T22:13:20+00:00",
+          "2023-11-14T22:13:20+00:00",
+          "2023-11-14T22:13:20+00:00"
+        ],
+        "last_message_at": "2023-11-14T22:13:20+00:00",
+        "created_at": "2023-11-14T22:13:20+00:00",
+        "updated_at": "2023-11-14T22:13:20+00:00",
+        "submitted_at": "2023-11-14T22:13:20+00:00",
+        "completed_at": null,
+        "consent_at": "2023-11-14T22:13:20+00:00"
+      },
+      "completed": true
+    },
+    "menu-2": {
+      "reply": "咨询申请需要先征得您的同意。我同意为处理本次咨询收集并使用这些信息。 回复“同意”继续，回复“不同意”停止。",
+      "lead": {
+        "id": "d79bcce9de2d40689949e45cd78fad0b",
+        "follower_id": "openid_demo_user",
+        "form_id": "consult",
+        "form_name": "咨询申请",
+        "source_menu": "访客帮助 / 提交需求",
+        "source_keyword": "1",
+        "consent_text": "我同意为处理本次咨询收集并使用这些信息。",
+        "consent_given": false,
+        "data": {},
+        "status": "in_progress",
+        "assigned_to": "",
+        "tag": "",
+        "started_at": "2023-11-14T22:13:20+00:00",
+        "conversation_timestamps": [
+          "2023-11-14T22:13:20+00:00"
+        ],
+        "last_message_at": "2023-11-14T22:13:20+00:00",
+        "created_at": "2023-11-14T22:13:20+00:00",
+        "updated_at": "2023-11-14T22:13:20+00:00",
+        "submitted_at": null,
+        "completed_at": null
+      }
+    }
+  }
+}

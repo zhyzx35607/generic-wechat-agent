@@ -1,0 +1,33 @@
+{
+  "entries": [
+    {
+      "answer": "工作日 9:00 至 18:00。",
+      "source_url": "https://example.com/hours",
+      "question": "营业时间是什么？",
+      "keywords": [
+        "营业时间",
+        "几点开门"
+      ],
+      "effective_date": "2026-12-08",
+      "category": "营业信息",
+      "id": "f67db26149c448e38f09fe3d9ad2cbcb",
+      "status": "published",
+      "created_at": "2026-12-08T14:03:09",
+      "updated_at": "2026-12-08T14:03:09"
+    },
+    {
+      "answer": "请联系客服预约。",
+      "source_url": "https://example.com/booking",
+      "question": "如何预约？",
+      "keywords": [
+        "预约服务"
+      ],
+      "effective_date": "2999-01-01",
+      "category": "服务",
+      "id": "00bde843ad47453e878eebf8fbaa9da7",
+      "status": "published",
+      "created_at": "2026-12-08T14:03:09",
+      "updated_at": "2026-12-08T14:03:09"
+    }
+  ]
+}

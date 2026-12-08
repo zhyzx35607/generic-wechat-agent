@@ -165,11 +165,14 @@ class SurveyStore:
         with self._lock:
             state = self._read()
             survey = self._find(state, survey_id)
-            wanted = _keyword(survey["keyword"])
+            wanted = {_keyword(survey["title"]), _keyword(survey["keyword"])}
             conflict = any(
                 other["id"] != survey_id
                 and other.get("versions")
-                and _keyword(other["versions"][-1]["keyword"]) == wanted
+                and wanted.intersection({
+                    _keyword(other["versions"][-1]["title"]),
+                    _keyword(other["versions"][-1]["keyword"]),
+                })
                 for other in state["surveys"]
             )
             if conflict:
@@ -232,15 +235,25 @@ class SurveyStore:
         keyword = _keyword(str(text or ""))
         with self._lock:
             for survey in self._read()["surveys"]:
-                if survey.get("versions") and _keyword(survey["versions"][-1]["keyword"]) == keyword:
-                    return self._snapshot(survey)
+                if survey.get("versions"):
+                    latest = survey["versions"][-1]
+                    if keyword in {_keyword(latest["title"]), _keyword(latest["keyword"])}:
+                        return self._snapshot(survey)
         return None
 
     def has_active_conversation(self, follower_id: str) -> bool:
         follower = str(follower_id or "")
         with self._lock:
             return any(
-                row["follower_id"] == follower and row["status"] in {"active", "paused"}
+                row["follower_id"] == follower and row["status"] == "active"
+                for row in self._read()["sessions"]
+            )
+
+    def has_paused_conversation(self, follower_id: str) -> bool:
+        follower = str(follower_id or "")
+        with self._lock:
+            return any(
+                row["follower_id"] == follower and row["status"] == "paused"
                 for row in self._read()["sessions"]
             )
 
@@ -473,10 +486,12 @@ class SurveyStore:
         if not wanted:
             return None
         for survey in state["surveys"]:
-            if survey.get("versions") and _keyword(survey["versions"][-1]["keyword"]) == wanted:
-                snapshot = deepcopy(survey["versions"][-1])
-                snapshot["survey_id"] = survey["id"]
-                return snapshot
+            if survey.get("versions"):
+                latest = survey["versions"][-1]
+                if wanted in {_keyword(latest["title"]), _keyword(latest["keyword"])}:
+                    snapshot = deepcopy(latest)
+                    snapshot["survey_id"] = survey["id"]
+                    return snapshot
         return None
 
     @staticmethod

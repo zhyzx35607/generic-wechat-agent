@@ -1,0 +1,28 @@
+{
+  "events": [
+    {
+      "id": "e04a32eb0a6e4b54a8471c66a9dce917",
+      "type": "msg.in",
+      "bindingKey": "user:1",
+      "payload": {
+        "text": "hello"
+      },
+      "status": "pending",
+      "createdAt": 1796738567.1748629,
+      "attempts": 0,
+      "dedupeKey": "k1"
+    },
+    {
+      "id": "617fb2f304634d919fed1495fcc2f8cb",
+      "type": "msg.in",
+      "bindingKey": "user:1",
+      "payload": {
+        "text": "world"
+      },
+      "status": "pending",
+      "createdAt": 1796738567.1757214,
+      "attempts": 0,
+      "dedupeKey": "k2"
+    }
+  ]
+}

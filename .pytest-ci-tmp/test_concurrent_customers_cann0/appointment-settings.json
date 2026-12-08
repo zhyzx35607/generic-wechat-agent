@@ -1,0 +1,28 @@
+{
+  "services": [
+    {
+      "id": "consult",
+      "name": "咨询",
+      "description": "",
+      "duration_minutes": 30,
+      "active": true
+    }
+  ],
+  "weekly_availability": {
+    "mon": [
+      {
+        "start": "09:00",
+        "end": "10:30"
+      }
+    ],
+    "tue": [],
+    "wed": [],
+    "thu": [],
+    "fri": [],
+    "sat": [],
+    "sun": []
+  },
+  "blackout_dates": [],
+  "slot_capacity": 1,
+  "confirmation_template": "{service} {date} {time} {name} {phone}"
+}

@@ -1,0 +1,34 @@
+{
+  "events": [
+    {
+      "id": "2f2b00110b2a4124bdc9ed19539d0535",
+      "type": "system.scheduled",
+      "bindingKey": "binding",
+      "payload": {
+        "jobId": "schedule-585dd7a71f",
+        "kind": "reminder",
+        "content": "weekly",
+        "fireIndex": 1
+      },
+      "status": "pending",
+      "createdAt": 1796738712.2639136,
+      "attempts": 0,
+      "dedupeKey": "system.scheduled:schedule-585dd7a71f:1"
+    },
+    {
+      "id": "8bf011a50dfe4ebcab1e4841fc013f7b",
+      "type": "system.scheduled",
+      "bindingKey": "binding",
+      "payload": {
+        "jobId": "schedule-585dd7a71f",
+        "kind": "reminder",
+        "content": "weekly",
+        "fireIndex": 2
+      },
+      "status": "pending",
+      "createdAt": 1796738712.2649148,
+      "attempts": 0,
+      "dedupeKey": "system.scheduled:schedule-585dd7a71f:2"
+    }
+  ]
+}

@@ -14,3 +14,6 @@ class SurveyConversation:
 
     def has_active_conversation(self, follower_id: str) -> bool:
         return self.store.has_active_conversation(follower_id)
+
+    def has_paused_conversation(self, follower_id: str) -> bool:
+        return self.store.has_paused_conversation(follower_id)

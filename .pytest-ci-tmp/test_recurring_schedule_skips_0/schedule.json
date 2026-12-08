@@ -1,0 +1,18 @@
+{
+  "jobs": {
+    "schedule-585dd7a71f": {
+      "id": "schedule-585dd7a71f",
+      "bindingKey": "binding",
+      "senderId": "sender",
+      "kind": "reminder",
+      "content": "weekly",
+      "dueAt": 110099.0,
+      "recurrenceSeconds": 100,
+      "status": "scheduled",
+      "createdAt": 100000.0,
+      "updatedAt": 110000.0,
+      "fireIndex": 2,
+      "lastFiredAt": 110000.0
+    }
+  }
+}

@@ -1,0 +1,69 @@
+{
+  "conversations": [
+    {
+      "id": "222165c065cc4037991d0c9fea24e848",
+      "follower_id": "openid-local-three",
+      "platform": "gh_local_test",
+      "status": "pending",
+      "assigned_to": "",
+      "messages": [
+        {
+          "role": "customer",
+          "text": "人工客服",
+          "created_at": "2026-12-08T13:41:00+00:00",
+          "message_id": "local-three-handoff"
+        },
+        {
+          "role": "customer",
+          "text": "补充给人工客服",
+          "created_at": "2026-12-08T13:41:00+00:00",
+          "message_id": "local-three-followup"
+        }
+      ],
+      "created_at": "2026-12-08T13:41:00+00:00",
+      "updated_at": "2026-12-08T13:41:00+00:00",
+      "closed_at": "",
+      "last_customer_message_at": "2026-12-08T13:41:00+00:00",
+      "last_message_at": "2026-12-08T13:41:00+00:00",
+      "reply_availability": {
+        "available": false,
+        "reason": "尚未检查当前账号的客服消息发送能力。",
+        "platform": "gh_local_test",
+        "window_seconds": 0,
+        "checked_at": "2026-12-08T13:41:00+00:00"
+      }
+    },
+    {
+      "id": "e3c6f505f5b447aebf29198d97b4a9c4",
+      "follower_id": "openid-human-debug",
+      "platform": "gh_local_test",
+      "status": "pending",
+      "assigned_to": "",
+      "messages": [
+        {
+          "role": "customer",
+          "text": "人工客服",
+          "created_at": "2026-12-08T13:44:30+00:00",
+          "message_id": "human-debug-1"
+        }
+      ],
+      "created_at": "2026-12-08T13:44:30+00:00",
+      "updated_at": "2026-12-08T13:44:30+00:00",
+      "closed_at": "",
+      "last_customer_message_at": "2026-12-08T13:44:30+00:00",
+      "last_message_at": "2026-12-08T13:44:30+00:00",
+      "reply_availability": {
+        "available": false,
+        "reason": "尚未检查当前账号的客服消息发送能力。",
+        "platform": "gh_local_test",
+        "window_seconds": 0,
+        "checked_at": "2026-12-08T13:44:30+00:00"
+      }
+    }
+  ],
+  "message_ids": {
+    "gh_local_test:local-three-handoff": "222165c065cc4037991d0c9fea24e848",
+    "gh_local_test:local-three-followup": "222165c065cc4037991d0c9fea24e848",
+    "gh_local_test:human-debug-1": "e3c6f505f5b447aebf29198d97b4a9c4"
+  }
+}

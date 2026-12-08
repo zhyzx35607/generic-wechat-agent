@@ -1,0 +1,30 @@
+{
+  "tickets": [
+    {
+      "id": "85a8a798dbf149d8893583a1552cba63",
+      "conversation_id": "openid-resume",
+      "follower_id": "openid-resume",
+      "original_question": "体验回访问卷",
+      "reason": "uncovered",
+      "confidence": "none",
+      "status": "open",
+      "assigned_to": "",
+      "messages": [
+        {
+          "message_id": "resume-start",
+          "role": "customer",
+          "text": "体验回访问卷",
+          "created_at": "2026-12-08T14:02:46+00:00"
+        }
+      ],
+      "internal_notes": [],
+      "response_text": "",
+      "created_at": "2026-12-08T14:02:46+00:00",
+      "updated_at": "2026-12-08T14:02:46+00:00",
+      "last_message_at": "2026-12-08T14:02:46+00:00"
+    }
+  ],
+  "messages": {
+    "resume-start": "85a8a798dbf149d8893583a1552cba63"
+  }
+}

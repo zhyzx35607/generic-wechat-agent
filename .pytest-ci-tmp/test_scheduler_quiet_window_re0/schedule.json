@@ -1,0 +1,18 @@
+{
+  "jobs": {
+    "schedule-c040e3f67b": {
+      "id": "schedule-c040e3f67b",
+      "bindingKey": "binding",
+      "senderId": "sender",
+      "kind": "reminder",
+      "content": "follow up",
+      "dueAt": 99999.0,
+      "recurrenceSeconds": 0,
+      "status": "fired",
+      "createdAt": 100000.0,
+      "updatedAt": 143200.0,
+      "fireIndex": 1,
+      "lastFiredAt": 143200.0
+    }
+  }
+}

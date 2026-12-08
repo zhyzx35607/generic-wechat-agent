@@ -1,0 +1,137 @@
+{
+  "forms": [
+    {
+      "id": "consult",
+      "name": "咨询申请",
+      "consent_text": "请确认提交咨询。",
+      "fields": [
+        {
+          "key": "name",
+          "label": "怎么称呼您",
+          "required": true
+        }
+      ]
+    }
+  ],
+  "keyword_triggers": [],
+  "leads": [
+    {
+      "id": "58932ee42a854cbb82da92d5eb6a86bf",
+      "follower_id": "openid_demo_user",
+      "form_id": "consult",
+      "form_name": "咨询申请",
+      "source_menu": "关键词 FAQ：咨询申请",
+      "source_keyword": "提交咨询",
+      "consent_text": "请确认提交咨询。",
+      "consent_given": true,
+      "data": {
+        "name": "小王"
+      },
+      "status": "new",
+      "assigned_to": "",
+      "tag": "",
+      "started_at": "2023-11-14T22:13:20+00:00",
+      "conversation_timestamps": [
+        "2023-11-14T22:13:20+00:00",
+        "2023-11-14T22:13:20+00:00",
+        "2023-11-14T22:13:20+00:00"
+      ],
+      "last_message_at": "2023-11-14T22:13:20+00:00",
+      "created_at": "2023-11-14T22:13:20+00:00",
+      "updated_at": "2023-11-14T22:13:20+00:00",
+      "submitted_at": "2023-11-14T22:13:20+00:00",
+      "completed_at": null,
+      "consent_at": "2023-11-14T22:13:20+00:00"
+    }
+  ],
+  "sessions": {},
+  "messages": {
+    "lookup-lead-start": {
+      "reply": "咨询申请需要先征得您的同意。请确认提交咨询。 回复“同意”继续，回复“不同意”停止。",
+      "lead": {
+        "id": "58932ee42a854cbb82da92d5eb6a86bf",
+        "follower_id": "openid_demo_user",
+        "form_id": "consult",
+        "form_name": "咨询申请",
+        "source_menu": "关键词 FAQ：咨询申请",
+        "source_keyword": "提交咨询",
+        "consent_text": "请确认提交咨询。",
+        "consent_given": false,
+        "data": {},
+        "status": "in_progress",
+        "assigned_to": "",
+        "tag": "",
+        "started_at": "2023-11-14T22:13:20+00:00",
+        "conversation_timestamps": [
+          "2023-11-14T22:13:20+00:00"
+        ],
+        "last_message_at": "2023-11-14T22:13:20+00:00",
+        "created_at": "2023-11-14T22:13:20+00:00",
+        "updated_at": "2023-11-14T22:13:20+00:00",
+        "submitted_at": null,
+        "completed_at": null
+      }
+    },
+    "lookup-lead-resume": {
+      "reply": "怎么称呼您？",
+      "lead": {
+        "id": "58932ee42a854cbb82da92d5eb6a86bf",
+        "follower_id": "openid_demo_user",
+        "form_id": "consult",
+        "form_name": "咨询申请",
+        "source_menu": "关键词 FAQ：咨询申请",
+        "source_keyword": "提交咨询",
+        "consent_text": "请确认提交咨询。",
+        "consent_given": true,
+        "data": {},
+        "status": "in_progress",
+        "assigned_to": "",
+        "tag": "",
+        "started_at": "2023-11-14T22:13:20+00:00",
+        "conversation_timestamps": [
+          "2023-11-14T22:13:20+00:00",
+          "2023-11-14T22:13:20+00:00"
+        ],
+        "last_message_at": "2023-11-14T22:13:20+00:00",
+        "created_at": "2023-11-14T22:13:20+00:00",
+        "updated_at": "2023-11-14T22:13:20+00:00",
+        "submitted_at": null,
+        "completed_at": null,
+        "consent_at": "2023-11-14T22:13:20+00:00"
+      },
+      "completed": false
+    },
+    "lookup-lead-complete": {
+      "reply": "已收到您的需求，信息摘要如下：怎么称呼您：小王。我们会尽快与您联系。",
+      "lead": {
+        "id": "58932ee42a854cbb82da92d5eb6a86bf",
+        "follower_id": "openid_demo_user",
+        "form_id": "consult",
+        "form_name": "咨询申请",
+        "source_menu": "关键词 FAQ：咨询申请",
+        "source_keyword": "提交咨询",
+        "consent_text": "请确认提交咨询。",
+        "consent_given": true,
+        "data": {
+          "name": "小王"
+        },
+        "status": "new",
+        "assigned_to": "",
+        "tag": "",
+        "started_at": "2023-11-14T22:13:20+00:00",
+        "conversation_timestamps": [
+          "2023-11-14T22:13:20+00:00",
+          "2023-11-14T22:13:20+00:00",
+          "2023-11-14T22:13:20+00:00"
+        ],
+        "last_message_at": "2023-11-14T22:13:20+00:00",
+        "created_at": "2023-11-14T22:13:20+00:00",
+        "updated_at": "2023-11-14T22:13:20+00:00",
+        "submitted_at": "2023-11-14T22:13:20+00:00",
+        "completed_at": null,
+        "consent_at": "2023-11-14T22:13:20+00:00"
+      },
+      "completed": true
+    }
+  }
+}

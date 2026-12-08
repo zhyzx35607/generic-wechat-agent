@@ -103,7 +103,15 @@ def test_published_survey_runs_through_wechat_and_yields_results_without_stealin
         assert "已为您转交人工客服" in _send(client, "openid-three", "人工客服", "three-handoff")
         assert "已收到您的补充消息" in _send(client, "openid-three", "1", "three-follow-up")
         inbox = client.get("/api/service-inbox?status=pending").json()["conversations"]
-        assert any(message["text"] == "1" for row in inbox for message in row["messages"])
+        handoff = next(row for row in inbox if row["follower_id"] == "openid-three")
+        assert any(message["text"] == "1" for message in handoff["messages"])
+        claimed = client.post(
+            f"/api/service-inbox/{handoff['id']}/claim", json={"operator": "值班客服"},
+        )
+        assert claimed.json()["conversation"]["status"] == "active"
+        assert _send(client, "openid-three", "2", "three-active-follow-up") == "success"
+        active = client.get(f"/api/service-inbox/{handoff['id']}").json()["conversation"]
+        assert any(message["text"] == "2" for message in active["messages"])
 
         result = client.get(f"/api/conversation-surveys/{survey_id}/results").json()
         assert result["participants"] == 3
@@ -111,6 +119,8 @@ def test_published_survey_runs_through_wechat_and_yields_results_without_stealin
         assert {response["version"] for response in result["responses"]} == {1, 2}
         completed = [response for response in result["responses"] if response["status"] == "completed"]
         assert len(completed) == 2
+        active_response = next(response for response in result["responses"] if response["status"] == "active")
+        assert all(not answer["answer"] for answer in active_response["answers"])
         assert all(answer["prompt"] in {"整体体验如何？", "请简单说说原因。", "您愿意推荐给朋友吗？"}
                    for response in completed if response["version"] == 1 for answer in response["answers"])
         version_one_questions = [question for question in result["questions"] if question["version"] == 1]
@@ -166,3 +176,36 @@ def test_in_progress_response_keeps_the_version_that_was_opened(tmp_path):
         assert response["version"] == 1
         assert [answer["prompt"] for answer in response["answers"]] == ["服务如何？", "请补充意见。"]
         assert response["answers"][1]["answer"] == "环境很整洁"
+
+
+def test_paused_answer_resumes_after_app_restart(tmp_path):
+    state_dir = tmp_path / "state"
+    config = Config(state_dir=state_dir)
+    first_app = create_app(config=config, runtime=PersonalRuntime(state_dir))
+    definition = {
+        "title": "体验回访问卷",
+        "keyword": "继续答题测试",
+        "questions": [
+            {"type": "choice", "prompt": "体验如何？", "options": ["好", "一般"]},
+            {"type": "text", "prompt": "还有什么建议？"},
+        ],
+    }
+
+    with TestClient(first_app) as client:
+        survey_id = client.post("/api/conversation-surveys", json=definition).json()["id"]
+        assert client.post(f"/api/conversation-surveys/{survey_id}/publish").status_code == 200
+        assert "体验如何？" in _send(client, "openid-resume", "体验回访问卷", "resume-start")
+        assert "还有什么建议？" in _send(client, "openid-resume", "1", "resume-choice")
+        assert "暂停答题" in _send(client, "openid-resume", "退出", "resume-exit")
+
+    restarted = create_app(config=config, runtime=PersonalRuntime(state_dir))
+    with TestClient(restarted) as client:
+        assert "目前没有预约记录" in _send(client, "openid-resume", "我的预约", "resume-booking-command")
+        assert "还有什么建议？" in _send(client, "openid-resume", "继续", "resume-continue")
+        assert "感谢完成问卷" in _send(client, "openid-resume", "=2+2", "resume-text")
+        results = client.get(f"/api/conversation-surveys/{survey_id}/results").json()
+        assert (results["participants"], results["completed"]) == (1, 1)
+        assert results["responses"][0]["answers"][1]["answer"] == "=2+2"
+        exported = client.get(f"/api/conversation-surveys/{survey_id}/export.csv")
+        assert exported.status_code == 200
+        assert "'=2+2" in exported.text

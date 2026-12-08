@@ -1,0 +1,34 @@
+{
+  "entries": [
+    {
+      "answer": "每日 9:00 至 18:00。",
+      "source_url": "https://example.com/hours",
+      "question": "你们几点营业？",
+      "keywords": [
+        "营业时间",
+        "几点营业"
+      ],
+      "effective_date": "2025-01-01",
+      "category": "营业信息",
+      "id": "022cc71e107b4aa29ebc873764226b50",
+      "status": "archived",
+      "created_at": "2026-12-08T14:03:08",
+      "updated_at": "2026-12-08T14:03:09"
+    },
+    {
+      "answer": "请查看联系页面。",
+      "source_url": "https://example.com/contact",
+      "question": "如何联系？",
+      "keywords": [
+        "联系方式",
+        "电话"
+      ],
+      "effective_date": "2025-01-01",
+      "category": "联系",
+      "id": "6fb49c399319476dba68b3eedbc9481f",
+      "status": "draft",
+      "created_at": "2026-12-08T14:03:09",
+      "updated_at": "2026-12-08T14:03:09"
+    }
+  ]
+}

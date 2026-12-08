@@ -1,0 +1,39 @@
+{
+  "campaigns": [
+    {
+      "id": "eb6f267f95704ab48e2dfac7522c3206",
+      "name": "咖啡立减券",
+      "keyword": "领取咖啡券",
+      "starts_at": "2026-12-07T14:03:07+00:00",
+      "ends_at": "2026-12-09T14:03:07+00:00",
+      "instructions": "到店出示使用",
+      "status": "active",
+      "created_at": "2026-12-08T14:03:07+00:00",
+      "updated_at": "2026-12-08T14:03:07+00:00"
+    }
+  ],
+  "coupons": [
+    {
+      "id": "e0e7f1a1e73d4799b637e244a9d2d7b5",
+      "campaign_id": "eb6f267f95704ab48e2dfac7522c3206",
+      "follower_id": "openid-a",
+      "code": "U66MV4V7RO7JBFSBM5QAEUQ5",
+      "ticket": "4zyyhG0S-mcDbpExztNsE5UPKjoqWt8rE_Xrv-VZuIY",
+      "status": "redeemed",
+      "claimed_at": "2026-12-08T14:03:07+00:00",
+      "redeemed_at": "2026-12-08T14:03:07+00:00",
+      "redeemed_by": "店员甲"
+    },
+    {
+      "id": "95410440b2d1476fb82e6c53b6b71208",
+      "campaign_id": "eb6f267f95704ab48e2dfac7522c3206",
+      "follower_id": "openid-b",
+      "code": "7YFN75HD3BX72UCU4AJDGOFB",
+      "ticket": "bh6e-XfeuhiEByUcg1IPSmXNco0lamcAVGMYqPm2Rbc",
+      "status": "unused",
+      "claimed_at": "2026-12-08T14:03:07+00:00",
+      "redeemed_at": "",
+      "redeemed_by": ""
+    }
+  ]
+}

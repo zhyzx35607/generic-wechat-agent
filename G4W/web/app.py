@@ -619,7 +619,7 @@ def create_app(
 
         def safe_cell(value) -> str:
             text = str(value if value is not None else "")
-            return "'" + text if text.startswith(("=", "+", "-", "@")) else text
+            return "'" + text if text.lstrip(" \t\r\n").startswith(("=", "+", "-", "@")) else text
 
         writer.writerow([safe_cell(header) for header in headers])
         for row in rows:
@@ -1123,19 +1123,6 @@ def create_app(
         if not sender or not text:
             raise HTTPException(400, detail="WeChat text messages require a sender and content.")
 
-        poll_reply = reader_poll_conversation.respond(sender, text, str(request.base_url))
-        if poll_reply is not None:
-            response_xml = ET.Element("xml")
-            ET.SubElement(response_xml, "ToUserName").text = sender
-            ET.SubElement(response_xml, "FromUserName").text = recipient
-            ET.SubElement(response_xml, "CreateTime").text = str(int(time.time()))
-            ET.SubElement(response_xml, "MsgType").text = "text"
-            ET.SubElement(response_xml, "Content").text = poll_reply
-            return Response(
-                ET.tostring(response_xml, encoding="utf-8"),
-                media_type="application/xml; charset=utf-8",
-            )
-
         try:
             occurred_at = float(message_xml.findtext("CreateTime") or "")
         except ValueError:
@@ -1174,7 +1161,25 @@ def create_app(
                 )
             return Response("success", media_type="text/plain; charset=utf-8")
 
+        # 已进入人工接待的消息先交给客服会话，避免其他互动流程抢走回复。
+        poll_reply = reader_poll_conversation.respond(sender, text, str(request.base_url))
+        if poll_reply is not None:
+            response_xml = ET.Element("xml")
+            ET.SubElement(response_xml, "ToUserName").text = sender
+            ET.SubElement(response_xml, "FromUserName").text = recipient
+            ET.SubElement(response_xml, "CreateTime").text = str(int(time.time()))
+            ET.SubElement(response_xml, "MsgType").text = "text"
+            ET.SubElement(response_xml, "Content").text = poll_reply
+            return Response(
+                ET.tostring(response_xml, encoding="utf-8"),
+                media_type="application/xml; charset=utf-8",
+            )
+
         survey_active = survey_conversation.has_active_conversation(sender)
+        survey_resume = (
+            survey_conversation.has_paused_conversation(sender)
+            and text in {"继续", "继续答题"}
+        )
         survey_start = conversation_surveys.match_keyword(text) is not None
         faq_match = None
         progress_reply = service_order_reply_for(text, sender, service_orders)
@@ -1182,7 +1187,6 @@ def create_app(
         feedback_reply = feedback_conversation.respond(
             sender, text, occurred_at=occurred_at, message_id=message_id,
         )
-        lookup_reply = order_lookup_reply_for(text, config.state_dir)
         lead_sessions = lead_capture.store.read().get("sessions", {})
         resource_pickup = None
         if (
@@ -1198,6 +1202,7 @@ def create_app(
             and not service_menu.handles_message(sender, text)
             and not survey_start
             and not survey_active
+            and not survey_resume
         ):
             resource_pickup = resources.handle_message(
                 text, request_id=f"{sender}:{message_id}" if message_id else "",
@@ -1216,6 +1221,7 @@ def create_app(
             and lead_capture.find_trigger(text)[0] is None
             and not survey_start
             and not survey_active
+            and not survey_resume
         ):
             matched_coupon = coupons.match_keyword(text)
             if matched_coupon and access_token and not coupon_public_base_url:
@@ -1253,7 +1259,7 @@ def create_app(
                 or appointment_conversation.is_customer_command(text)
             ):
                 reply = appointment_conversation.respond(sender, text)
-            elif survey_active or survey_start:
+            elif survey_active or survey_start or survey_resume:
                 reply = survey_conversation.respond(sender, text)
                 if survey_active:
                     faq = normalize_faq(faq_store(config.state_dir).read())

@@ -1,0 +1,14 @@
+{
+  "orders": [
+    {
+      "order_number": "A1001",
+      "phone_suffix": "4821",
+      "status": "已发货",
+      "tracking_info": "包裹已到杭州分拨中心",
+      "carrier": "顺丰",
+      "tracking_number": "SF123",
+      "next_step": "预计明日送达",
+      "support_instructions": "回复客服联系商家。"
+    }
+  ]
+}

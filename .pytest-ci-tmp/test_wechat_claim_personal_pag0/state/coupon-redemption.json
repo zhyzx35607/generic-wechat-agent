@@ -1,0 +1,61 @@
+{
+  "campaigns": [
+    {
+      "id": "b425f693743b4030989f254f1d7c7673",
+      "name": "咖啡立减券",
+      "keyword": "咖啡券",
+      "starts_at": "2026-12-08T14:01:49+00:00",
+      "ends_at": "2026-12-08T15:02:49+00:00",
+      "instructions": "到店出示二维码，由店员扫码核销。",
+      "status": "active",
+      "created_at": "2026-12-08T14:02:49+00:00",
+      "updated_at": "2026-12-08T14:02:49+00:00"
+    },
+    {
+      "id": "7da3c68aeb3647dc84ce10d55821a082",
+      "name": "咖啡立减券",
+      "keyword": "短效券",
+      "starts_at": "2026-12-08T14:01:53+00:00",
+      "ends_at": "2026-12-08T14:02:58+00:00",
+      "instructions": "到店出示二维码，由店员扫码核销。",
+      "status": "active",
+      "created_at": "2026-12-08T14:02:53+00:00",
+      "updated_at": "2026-12-08T14:02:53+00:00"
+    }
+  ],
+  "coupons": [
+    {
+      "id": "22b7ddafce774af5ac3ecb083b8b7363",
+      "campaign_id": "b425f693743b4030989f254f1d7c7673",
+      "follower_id": "openid-a",
+      "code": "NA2FSDRYTTUPFN67BE54P6YW",
+      "ticket": "d7bXxaoG1qKtOJxgcmX7fNiIxrx-v7ZY1gjI9F76-eY",
+      "status": "redeemed",
+      "claimed_at": "2026-12-08T14:02:49+00:00",
+      "redeemed_at": "2026-12-08T14:02:52+00:00",
+      "redeemed_by": "控制台员工"
+    },
+    {
+      "id": "e995adf787b94539803a25793f337a7b",
+      "campaign_id": "b425f693743b4030989f254f1d7c7673",
+      "follower_id": "openid-b",
+      "code": "TZS55HU4PM7CR5FG5CAYW63U",
+      "ticket": "Y-H5mAvu6xlqikLNR8361XXXgJYvaZIDRgWs1VmGlBI",
+      "status": "unused",
+      "claimed_at": "2026-12-08T14:02:53+00:00",
+      "redeemed_at": "",
+      "redeemed_by": ""
+    },
+    {
+      "id": "9c21a218b4a14c2f820fb7e549a5ed8b",
+      "campaign_id": "7da3c68aeb3647dc84ce10d55821a082",
+      "follower_id": "openid-c",
+      "code": "O6JCBK3LV6JD2QIWBHP4QH43",
+      "ticket": "BkhV_HSMa34c0UeqU43EJeYF1wLSbmHeOY5wcRD_Qgg",
+      "status": "unused",
+      "claimed_at": "2026-12-08T14:02:54+00:00",
+      "redeemed_at": "",
+      "redeemed_by": ""
+    }
+  ]
+}

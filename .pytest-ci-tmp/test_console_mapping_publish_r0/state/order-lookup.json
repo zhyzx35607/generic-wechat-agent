@@ -1,0 +1,10 @@
+{
+  "orders": [
+    {
+      "order_number": "B2002",
+      "phone_suffix": "7304",
+      "status": "待发货",
+      "tracking_info": "尚未出库"
+    }
+  ]
+}

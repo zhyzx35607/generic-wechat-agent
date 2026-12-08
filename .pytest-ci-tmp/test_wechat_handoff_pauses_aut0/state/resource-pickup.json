@@ -1,0 +1,21 @@
+{
+  "resources": [
+    {
+      "id": "073af5f3766043599b3f4e775eed0d23",
+      "name": "入门手册",
+      "description": "服务介绍",
+      "keyword": "入门手册",
+      "delivery_type": "link",
+      "file_name": "",
+      "file_path": "",
+      "download_url": "https://example.com/guide.pdf",
+      "active": true,
+      "claim_count": 1,
+      "created_at": "2026-12-08T14:03:22+00:00",
+      "updated_at": "2026-12-08T14:03:23+00:00"
+    }
+  ],
+  "claim_requests": [
+    "openid-customer:resource-1"
+  ]
+}

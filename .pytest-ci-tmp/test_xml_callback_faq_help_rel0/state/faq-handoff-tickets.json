@@ -1,0 +1,30 @@
+{
+  "tickets": [
+    {
+      "id": "eaa1e402f9a74e24afe643633e82d69c",
+      "conversation_id": "openid_demo_user",
+      "follower_id": "openid_demo_user",
+      "original_question": "周边有没有停车场",
+      "reason": "uncovered",
+      "confidence": "none",
+      "status": "open",
+      "assigned_to": "",
+      "messages": [
+        {
+          "message_id": "deaebde2b5edf697a68cd189f9c7b035304326b9",
+          "role": "customer",
+          "text": "周边有没有停车场",
+          "created_at": "2023-11-14T22:13:20+00:00"
+        }
+      ],
+      "internal_notes": [],
+      "response_text": "",
+      "created_at": "2023-11-14T22:13:20+00:00",
+      "updated_at": "2023-11-14T22:13:20+00:00",
+      "last_message_at": "2023-11-14T22:13:20+00:00"
+    }
+  ],
+  "messages": {
+    "deaebde2b5edf697a68cd189f9c7b035304326b9": "eaa1e402f9a74e24afe643633e82d69c"
+  }
+}

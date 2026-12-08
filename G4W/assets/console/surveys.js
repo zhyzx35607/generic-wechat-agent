@@ -79,9 +79,13 @@
     refreshQuestionNumbers();
   };
   const refreshQuestionNumbers = () => {
-    [...$("question-list").children].forEach((card, index) => {
+    const cards = [...$("question-list").children];
+    cards.forEach((card, index) => {
       card.querySelector(".question-card-top strong").textContent = "第 " + (index + 1) + " 题";
+      card.querySelector(".remove-question").disabled = cards.length === 1;
     });
+    $("question-count").textContent = cards.length + "/20";
+    $("add-question").disabled = cards.length >= 20;
   };
   const clearEditor = () => {
     selectedId = "";
@@ -120,7 +124,7 @@
     const version = survey.published_version;
     $("version-note").textContent = version
       ? "当前发布版本为第 " + version + " 版。已收答案按各自作答时的问题版本保存。"
-      : "尚未发布。保存草稿后可继续编辑，发布后用户即可通过关键词进入。";
+      : "尚未发布。保存草稿后可继续编辑，发布后用户可发送问卷名称或关键词进入。";
     renderSurveyList();
     await loadResults(survey.id);
   };
@@ -314,10 +318,12 @@
       if (type === "choice") {
         question.options = card.querySelector(".question-options").value.split(/\r?\n/).map((item) => item.trim()).filter(Boolean);
         if (question.options.length < 2) throw new Error("每道单选题至少要有两个选项，请每行填写一个选项。");
+        if (question.options.length > 10) throw new Error("每道单选题最多设置 10 个选项。");
       }
       return question;
     });
     if (!questions.length) throw new Error("请至少添加一道题。");
+    if (questions.length > 20) throw new Error("每份问卷最多设置 20 道题。");
     return {title: $("survey-title").value.trim(), keyword: $("survey-keyword").value.trim(), questions};
   };
   const saveSurvey = async () => {
@@ -366,14 +372,21 @@
       if (updated) selectedSurvey = updated;
       setEditorStatus(selectedSurvey);
       await loadResults(id);
-      showNotice("问卷已发布，用户现在可以在微信中发送关键词开始答题。");
+      showNotice("问卷已发布，用户现在可以在微信中发送问卷名称或关键词开始答题。");
     } catch (error) {
       showNotice(error.message);
     } finally {
       button.disabled = false;
     }
   });
-  $("add-question").addEventListener("click", () => addQuestion());
+  $("add-question").addEventListener("click", () => {
+    if ($("question-list").children.length >= 20) {
+      showNotice("每份问卷最多设置 20 道题。");
+      return;
+    }
+    addQuestion();
+    showNotice("");
+  });
   $("new-survey").addEventListener("click", clearEditor);
   $("refresh-surveys").addEventListener("click", () => loadSurveys().catch((error) => showNotice(error.message)));
   $("export-csv").addEventListener("click", async () => {

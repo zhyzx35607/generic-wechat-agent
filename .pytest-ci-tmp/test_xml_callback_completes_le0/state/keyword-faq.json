@@ -1,0 +1,12 @@
+{
+  "groups": [
+    {
+      "name": "预约咨询",
+      "keywords": [
+        "预约咨询"
+      ],
+      "answer": "",
+      "lead_form_id": "consult"
+    }
+  ]
+}

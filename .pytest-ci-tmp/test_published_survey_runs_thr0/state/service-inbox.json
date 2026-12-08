@@ -1,0 +1,48 @@
+{
+  "conversations": [
+    {
+      "id": "a46468dafd774310a252d76731afa29f",
+      "follower_id": "openid-three",
+      "platform": "gh_demo_account",
+      "status": "active",
+      "assigned_to": "值班客服",
+      "messages": [
+        {
+          "role": "customer",
+          "text": "人工客服",
+          "created_at": "2026-12-08T14:02:39+00:00",
+          "message_id": "three-handoff"
+        },
+        {
+          "role": "customer",
+          "text": "1",
+          "created_at": "2026-12-08T14:02:39+00:00",
+          "message_id": "three-follow-up"
+        },
+        {
+          "role": "customer",
+          "text": "2",
+          "created_at": "2026-12-08T14:02:39+00:00",
+          "message_id": "three-active-follow-up"
+        }
+      ],
+      "created_at": "2026-12-08T14:02:39+00:00",
+      "updated_at": "2026-12-08T14:02:39+00:00",
+      "closed_at": "",
+      "last_customer_message_at": "2026-12-08T14:02:39+00:00",
+      "last_message_at": "2026-12-08T14:02:39+00:00",
+      "reply_availability": {
+        "available": false,
+        "reason": "尚未检查当前账号的客服消息发送能力。",
+        "platform": "gh_demo_account",
+        "window_seconds": 0,
+        "checked_at": "2026-12-08T14:02:39+00:00"
+      }
+    }
+  ],
+  "message_ids": {
+    "gh_demo_account:three-handoff": "a46468dafd774310a252d76731afa29f",
+    "gh_demo_account:three-follow-up": "a46468dafd774310a252d76731afa29f",
+    "gh_demo_account:three-active-follow-up": "a46468dafd774310a252d76731afa29f"
+  }
+}
