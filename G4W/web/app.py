@@ -35,6 +35,7 @@ from generic_wechat_agent.order_lookup import publish_csv as publish_order_csv
 from generic_wechat_agent.service_menu import ServiceMenuStore
 from generic_wechat_agent.service_orders import ServiceOrderStore, reply_for as service_order_reply_for
 from generic_wechat_agent.lead_capture import LeadCaptureStore
+from generic_wechat_agent.keyword_replies import KeywordReplyStore
 from generic_wechat_agent.resource_pickup import ResourcePickupStore
 from generic_wechat_agent.reader_polls import ReaderPollConversation, ReaderPollStore
 from generic_wechat_agent.conversation_surveys import SurveyConversation, SurveyStore
@@ -109,6 +110,30 @@ class KeywordFaqInput(BaseModel):
 
 
 class KeywordFaqPreviewInput(KeywordFaqInput):
+    text: str = Field(min_length=1, max_length=4000)
+
+
+class KeywordReplyInput(BaseModel):
+    name: str = Field(min_length=1, max_length=80)
+    keywords: list[str] = Field(min_length=1, max_length=24)
+    match_mode: Literal["contains", "exact"] = "contains"
+    reply: str = Field(min_length=1, max_length=4000)
+    enabled: bool = True
+
+
+class KeywordReplyEditInput(BaseModel):
+    name: str | None = Field(default=None, min_length=1, max_length=80)
+    keywords: list[str] | None = Field(default=None, min_length=1, max_length=24)
+    match_mode: Literal["contains", "exact"] | None = None
+    reply: str | None = Field(default=None, min_length=1, max_length=4000)
+    enabled: bool | None = None
+
+
+class KeywordReplyEnabledInput(BaseModel):
+    enabled: bool
+
+
+class KeywordReplyPreviewInput(BaseModel):
     text: str = Field(min_length=1, max_length=4000)
 
 
@@ -350,6 +375,7 @@ def create_app(
     )
     lead_capture = LeadCaptureStore(config.state_dir)
     service_orders = ServiceOrderStore(config.state_dir)
+    keyword_replies = KeywordReplyStore(config.state_dir)
     resources = ResourcePickupStore(config.state_dir)
     coupons = CouponRedemptionStore(config.state_dir)
     reader_polls = ReaderPollStore(config.state_dir)
@@ -437,11 +463,16 @@ def create_app(
     async def conversation_surveys_page():
         return FileResponse(ASSETS / "surveys.html")
 
+    @app.get("/keyword-replies")
+    async def keyword_replies_page():
+        return FileResponse(ASSETS / "keyword-replies.html")
+
     @app.get("/assets/{name}")
     async def asset(name: str):
         if name not in {
             "console.css", "console.js", "icon.svg", "reader-poll.css", "reader-poll.js",
             "coupon.css", "coupon.js", "coupon-redemption.js", "surveys.css", "surveys.js",
+            "keyword-replies.css", "keyword-replies.js",
         }:
             raise HTTPException(404)
         return FileResponse(ASSETS / name)
@@ -945,6 +976,31 @@ def create_app(
         faq_store(config.state_dir).write(faq)
         return faq
 
+    @app.get("/api/keyword-replies", dependencies=web_access)
+    async def list_keyword_replies():
+        return {"rules": keyword_replies.list_rules()}
+
+    @app.post("/api/keyword-replies", status_code=201, dependencies=web_access)
+    async def create_keyword_reply(body: KeywordReplyInput):
+        return keyword_replies.create_rule(body.model_dump())
+
+    @app.patch("/api/keyword-replies/{rule_id}", dependencies=web_access)
+    async def update_keyword_reply(rule_id: str, body: KeywordReplyEditInput):
+        return keyword_replies.update_rule(rule_id, body.model_dump(exclude_unset=True))
+
+    @app.post("/api/keyword-replies/{rule_id}/enabled", dependencies=web_access)
+    async def set_keyword_reply_enabled(rule_id: str, body: KeywordReplyEnabledInput):
+        return keyword_replies.set_enabled(rule_id, body.enabled)
+
+    @app.delete("/api/keyword-replies/{rule_id}", status_code=204, dependencies=web_access)
+    async def delete_keyword_reply(rule_id: str):
+        keyword_replies.delete_rule(rule_id)
+        return Response(status_code=204)
+
+    @app.post("/api/keyword-replies/preview", dependencies=web_access)
+    async def preview_keyword_reply(body: KeywordReplyPreviewInput):
+        return keyword_replies.preview(body.text)
+
     @app.post("/api/keyword-faq/preview", dependencies=web_access)
     async def preview_keyword_faq(body: KeywordFaqPreviewInput):
         faq = normalize_faq(body.model_dump())
@@ -1336,11 +1392,15 @@ def create_app(
                             else:
                                 reply = survey_conversation.respond(sender, text)
                                 if reply is None:
-                                    faq_match = faq_catalog.match(text)
-                                    if faq_match["confidence"] == "high":
-                                        reply = _render_faq_answer(faq_match["faq"])
+                                    keyword_rule = keyword_replies.match(text)
+                                    if keyword_rule is not None:
+                                        reply = keyword_rule["reply"]
                                     else:
-                                        reply = faq_reply
+                                        faq_match = faq_catalog.match(text)
+                                        if faq_match["confidence"] == "high":
+                                            reply = _render_faq_answer(faq_match["faq"])
+                                        else:
+                                            reply = faq_reply
 
             if reply is None:
                 if faq_match is None:
