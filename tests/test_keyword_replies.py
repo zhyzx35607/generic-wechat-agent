@@ -78,12 +78,14 @@ def test_keyword_reply_management_preview_and_wechat_callback(tmp_path):
         assert exact_preview["reply"] == "工作日 10:00 开门"
         assert wechat_reply(client, "几点开门", "keyword-reply-2") == "工作日 10:00 开门"
 
-        disabled = client.post(f"/api/keyword-replies/{rule_id}/enabled", json={"enabled": False})
+        disabled = client.patch(f"/api/keyword-replies/{rule_id}", json={"enabled": False})
         assert disabled.status_code == 200
         assert disabled.json()["enabled"] is False
         assert client.post(
             "/api/keyword-replies/preview", json={"text": "几点开门"},
         ).json()["matched"] is False
+        disabled_reply = wechat_reply(client, "几点开门", "keyword-reply-disabled")
+        assert disabled_reply != "工作日 10:00 开门"
 
         assert client.delete(f"/api/keyword-replies/{rule_id}").status_code == 204
         assert client.get("/api/keyword-replies").json() == {"rules": []}
