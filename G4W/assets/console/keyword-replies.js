@@ -224,7 +224,6 @@
 
   loadRules().catch((error) => {
     showNotice(error.message);
-    $("auth-form").hidden = false;
   });
   updateMatchHint();
 })();

@@ -98,4 +98,14 @@ def test_keyword_reply_management_preview_and_wechat_callback(tmp_path):
             }],
         }
         assert client.put("/api/keyword-faq", json=legacy_faq).status_code == 200
-        assert wechat_reply(client, "退款政策", "legacy-faq-1") == "请在订单页申请退款。"
+        priority_rule = client.post("/api/keyword-replies", json={
+            "name": "退款规则优先回复",
+            "keywords": ["退款政策"],
+            "match_mode": "exact",
+            "reply": "请在小程序订单页查看退款进度。",
+            "enabled": True,
+        })
+        assert priority_rule.status_code == 201
+        assert wechat_reply(client, "退款政策", "keyword-replies-prioritize-faq") == (
+            "请在小程序订单页查看退款进度。"
+        )
