@@ -14,6 +14,7 @@ from contextlib import asynccontextmanager
 from datetime import time as time_of_day
 from hmac import compare_digest
 from pathlib import Path
+from typing import Literal
 from zoneinfo import ZoneInfo
 
 from fastapi import Depends, FastAPI, HTTPException, Query, Request
@@ -36,6 +37,7 @@ from generic_wechat_agent.service_orders import ServiceOrderStore, reply_for as 
 from generic_wechat_agent.lead_capture import LeadCaptureStore
 from generic_wechat_agent.resource_pickup import ResourcePickupStore
 from generic_wechat_agent.reader_polls import ReaderPollConversation, ReaderPollStore
+from generic_wechat_agent.conversation_surveys import SurveyConversation, SurveyStore
 from generic_wechat_agent.service_inbox import ServiceInboxStore
 
 from ..channels.adapters import CLIChannel, WebChatChannel, WebhookChannel, WeixinChannelAdapter
@@ -215,6 +217,18 @@ class ReaderPollVoteInput(BaseModel):
     option_id: str = Field(min_length=1, max_length=64)
 
 
+class ConversationSurveyQuestionInput(BaseModel):
+    type: Literal["choice", "text"]
+    prompt: str = Field(min_length=1, max_length=200)
+    options: list[str] = Field(default_factory=list, max_length=10)
+
+
+class ConversationSurveyInput(BaseModel):
+    title: str = Field(min_length=1, max_length=100)
+    keyword: str = Field(min_length=1, max_length=80)
+    questions: list[ConversationSurveyQuestionInput] = Field(min_length=1, max_length=20)
+
+
 class CouponCampaignInput(BaseModel):
     name: str = Field(min_length=1, max_length=120)
     keyword: str = Field(min_length=1, max_length=80)
@@ -340,6 +354,9 @@ def create_app(
     coupons = CouponRedemptionStore(config.state_dir)
     reader_polls = ReaderPollStore(config.state_dir)
     reader_poll_conversation = ReaderPollConversation(reader_polls)
+    conversation_surveys = SurveyStore(config.state_dir)
+    conversation_surveys.ensure_sample_survey()
+    survey_conversation = SurveyConversation(conversation_surveys)
 
     @asynccontextmanager
     async def lifespan(_):
@@ -363,6 +380,7 @@ def create_app(
     app.state.service_orders = service_orders
     app.state.resources = resources
     app.state.reader_polls = reader_polls
+    app.state.conversation_surveys = conversation_surveys
     app.state.coupons = coupons
     if not access_token:
         app.add_middleware(TrustedHostMiddleware, allowed_hosts=["localhost", "127.0.0.1", "testserver"])
@@ -415,11 +433,15 @@ def create_app(
     async def index():
         return FileResponse(ASSETS / "index.html")
 
+    @app.get("/surveys")
+    async def conversation_surveys_page():
+        return FileResponse(ASSETS / "surveys.html")
+
     @app.get("/assets/{name}")
     async def asset(name: str):
         if name not in {
             "console.css", "console.js", "icon.svg", "reader-poll.css", "reader-poll.js",
-            "coupon.css", "coupon.js", "coupon-redemption.js",
+            "coupon.css", "coupon.js", "coupon-redemption.js", "surveys.css", "surveys.js",
         }:
             raise HTTPException(404)
         return FileResponse(ASSETS / name)
@@ -565,6 +587,47 @@ def create_app(
     @app.post("/api/reader-polls/{poll_id}/vote")
     async def vote_reader_poll(poll_id: str, body: ReaderPollVoteInput):
         return reader_polls.vote(poll_id, body.ticket, body.option_id)
+
+    @app.get("/api/conversation-surveys", dependencies=web_access)
+    async def list_conversation_surveys():
+        return {"surveys": conversation_surveys.list_surveys()}
+
+    @app.post("/api/conversation-surveys", status_code=201, dependencies=web_access)
+    async def create_conversation_survey(body: ConversationSurveyInput):
+        questions = [question.model_dump() for question in body.questions]
+        return conversation_surveys.create_survey(body.title, body.keyword, questions)
+
+    @app.put("/api/conversation-surveys/{survey_id}", dependencies=web_access)
+    async def update_conversation_survey(survey_id: str, body: ConversationSurveyInput):
+        questions = [question.model_dump() for question in body.questions]
+        return conversation_surveys.update_survey(survey_id, body.title, body.keyword, questions)
+
+    @app.post("/api/conversation-surveys/{survey_id}/publish", dependencies=web_access)
+    async def publish_conversation_survey(survey_id: str):
+        return conversation_surveys.publish(survey_id)
+
+    @app.get("/api/conversation-surveys/{survey_id}/results", dependencies=web_access)
+    async def conversation_survey_results(survey_id: str):
+        return conversation_surveys.results(survey_id)
+
+    @app.get("/api/conversation-surveys/{survey_id}/export.csv", dependencies=web_access)
+    async def export_conversation_survey(survey_id: str):
+        survey, rows = conversation_surveys.export_csv_rows(survey_id)
+        headers = survey.get("csv_headers", [])
+        output = io.StringIO(newline="")
+        writer = csv.writer(output)
+
+        def safe_cell(value) -> str:
+            text = str(value if value is not None else "")
+            return "'" + text if text.startswith(("=", "+", "-", "@")) else text
+
+        writer.writerow([safe_cell(header) for header in headers])
+        for row in rows:
+            writer.writerow([safe_cell(row.get(header, "")) for header in headers])
+        return Response(
+            "\ufeff" + output.getvalue(), media_type="text/csv; charset=utf-8",
+            headers={"Content-Disposition": f"attachment; filename=conversation-survey-{survey_id}.csv"},
+        )
 
     @app.get("/api/appointments/settings", dependencies=web_access)
     async def get_appointment_settings():
@@ -1111,6 +1174,8 @@ def create_app(
                 )
             return Response("success", media_type="text/plain; charset=utf-8")
 
+        survey_active = survey_conversation.has_active_conversation(sender)
+        survey_start = conversation_surveys.match_keyword(text) is not None
         faq_match = None
         progress_reply = service_order_reply_for(text, sender, service_orders)
         lookup_reply = order_lookup_reply_for(text, config.state_dir)
@@ -1129,6 +1194,7 @@ def create_app(
             and not feedback_conversation.has_active_conversation(sender)
             and not feedback_conversation.is_customer_command(text)
             and not service_menu.handles_message(sender, text)
+            and not survey_start
         ):
             resource_pickup = resources.handle_message(
                 text, request_id=f"{sender}:{message_id}" if message_id else "",
@@ -1147,6 +1213,7 @@ def create_app(
             and not appointment_conversation.is_customer_command(text)
             and not feedback_conversation.is_customer_command(text)
             and not service_menu.handles_message(sender, text)
+            and not survey_start
         ):
             resource_pickup = resources.handle_message(
                 text, request_id=f"{sender}:{message_id}" if message_id else "",
@@ -1163,6 +1230,7 @@ def create_app(
             and not feedback_conversation.is_customer_command(text)
             and not service_menu.handles_message(sender, text)
             and lead_capture.find_trigger(text)[0] is None
+            and not survey_start
         ):
             matched_coupon = coupons.match_keyword(text)
             if matched_coupon and access_token and not coupon_public_base_url:
@@ -1200,6 +1268,28 @@ def create_app(
                 or appointment_conversation.is_customer_command(text)
             ):
                 reply = appointment_conversation.respond(sender, text)
+            elif survey_active or survey_start:
+                if survey_active:
+                    faq = normalize_faq(faq_store(config.state_dir).read())
+                    configured_reply, _ = reply_for(faq, text)
+                    faq_match = faq_catalog.match(text)
+                    if faq_match["confidence"] == "high":
+                        reply = _render_faq_answer(faq_match["faq"])
+                    elif configured_reply:
+                        reply = configured_reply
+                if reply is None and service_menu.handles_message(sender, text):
+                    reply, form_id, source_menu = service_menu.respond_with_action(sender, text)
+                    if form_id:
+                        try:
+                            lead_result = lead_capture.start(
+                                sender, form_id, source_menu=source_menu or "服务菜单",
+                                source_keyword=text, occurred_at=occurred_at, message_id=message_id,
+                            )
+                            reply = lead_result["reply"]
+                        except KeyError:
+                            reply = "此服务暂时无法提交需求，请稍后再试。"
+                if reply is None:
+                    reply = survey_conversation.respond(sender, text)
             elif resource_pickup is not None:
                 reply = resource_pickup["reply"]
                 if resource_pickup.get("kind") == "file":
@@ -1245,11 +1335,22 @@ def create_app(
                             except KeyError:
                                 reply = "此服务暂时无法提交需求，请稍后再试。"
                         if reply is None:
-                            faq_match = faq_catalog.match(text)
-                            if faq_match["confidence"] == "high":
-                                reply = _render_faq_answer(faq_match["faq"])
+                            if survey_conversation.has_active_conversation(sender):
+                                faq_match = faq_catalog.match(text)
+                                if faq_match["confidence"] == "high":
+                                    reply = _render_faq_answer(faq_match["faq"])
+                                elif faq_reply is not None:
+                                    reply = faq_reply
+                                else:
+                                    reply = survey_conversation.respond(sender, text)
                             else:
-                                reply = faq_reply
+                                reply = survey_conversation.respond(sender, text)
+                                if reply is None:
+                                    faq_match = faq_catalog.match(text)
+                                    if faq_match["confidence"] == "high":
+                                        reply = _render_faq_answer(faq_match["faq"])
+                                    else:
+                                        reply = faq_reply
 
             if reply is None:
                 if faq_match is None:

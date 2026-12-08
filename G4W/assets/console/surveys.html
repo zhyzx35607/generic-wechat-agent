@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <meta name="color-scheme" content="light">
+  <title>微信对话问卷 · G4W</title>
+  <link rel="stylesheet" href="/assets/surveys.css">
+  <script src="/assets/surveys.js" defer></script>
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="/"><span class="brand-mark">G</span> G4W <span class="muted">运营控制台</span></a>
+    <a class="back-link" href="/">返回控制台</a>
+  </header>
+  <main class="survey-layout">
+    <header class="page-heading">
+      <div><p class="eyebrow">微信对话问卷</p><h1>问卷管理</h1><p class="intro">发布后，用户在微信发送关键词即可逐题作答；回复「退出」可稍后继续。</p></div>
+      <button id="new-survey" class="button secondary" type="button">新建问卷</button>
+    </header>
+    <form id="auth-form" class="auth-box" hidden>
+      <label for="auth-token">控制台访问令牌</label>
+      <input id="auth-token" type="password" autocomplete="current-password" required>
+      <button class="button primary" type="submit">解锁</button>
+    </form>
+    <p id="notice" class="notice" role="status" aria-live="polite"></p>
+    <div class="survey-columns">
+      <section class="panel editor-panel" aria-label="问卷编辑器">
+        <div class="panel-heading"><div><p class="eyebrow">编辑与发布</p><h2 id="editor-heading">新建问卷</h2></div><span id="editor-status" class="status-tag">草稿</span></div>
+        <form id="survey-form">
+          <input id="survey-id" type="hidden">
+          <label class="field">问卷名称<input id="survey-title" maxlength="100" placeholder="例如：服务满意度" required></label>
+          <label class="field">微信触发关键词<input id="survey-keyword" maxlength="80" placeholder="用户发送此关键词开始答题" required></label>
+          <div class="question-heading"><div><h3>问题</h3><span>支持单选题与短文本题</span></div><button id="add-question" class="button secondary" type="button">添加问题</button></div>
+          <div id="question-list" class="question-list"></div>
+          <div class="form-actions">
+            <button id="save-survey" class="button secondary" type="submit">保存草稿</button>
+            <button id="publish-survey" class="button primary" type="button">发布问卷</button>
+          </div>
+          <p id="version-note" class="version-note">发布后，已收答案会保留其对应的问题版本。</p>
+        </form>
+      </section>
+      <section class="panel results-panel" aria-label="问卷结果">
+        <div class="panel-heading"><div><p class="eyebrow">参与与答案</p><h2 id="results-heading">选择一份问卷</h2></div><div class="results-actions"><span id="results-status" class="status-tag">尚未选择</span><button id="export-csv" class="button secondary" type="button" disabled>下载 CSV</button></div></div>
+        <div id="summary" class="summary-cards" hidden>
+          <div class="summary-card"><span>参与人数</span><strong id="participants">0</strong></div>
+          <div class="summary-card"><span>完成人数</span><strong id="completed">0</strong></div>
+          <div class="summary-card"><span>当前发布版本</span><strong id="published-version">—</strong></div>
+        </div>
+        <div id="question-results" class="question-results"><p class="empty-state">从左侧选择问卷，查看选择题分布与逐份答案。</p></div>
+        <section class="answers-section"><div class="answers-heading"><h3>逐份答案</h3><span id="answer-count">0 份</span></div><div id="answer-list" class="answer-list"><p class="empty-state">暂无答案。</p></div></section>
+      </section>
+      <aside class="panel list-panel" aria-label="问卷列表">
+        <div class="panel-heading"><div><p class="eyebrow">问卷</p><h2>已创建问卷</h2></div><button id="refresh-surveys" class="button secondary" type="button">刷新</button></div>
+        <div id="survey-list" class="survey-list"><p class="empty-state">正在加载…</p></div>
+      </aside>
+    </div>
+  </main>
+</body>
+</html>

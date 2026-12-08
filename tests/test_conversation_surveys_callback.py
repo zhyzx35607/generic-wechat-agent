@@ -1,0 +1,105 @@
+from __future__ import annotations
+
+import time
+import xml.etree.ElementTree as ET
+
+from fastapi.testclient import TestClient
+
+from G4W.channels.runtime import PersonalRuntime
+from G4W.core.config import Config
+from G4W.web.app import create_app
+
+
+def _wechat_xml(text: str, sender: str, message_id: str) -> bytes:
+    root = ET.Element("xml")
+    for name, value in (
+        ("ToUserName", "gh_demo_account"),
+        ("FromUserName", sender),
+        ("CreateTime", str(int(time.time()))),
+        ("MsgType", "text"),
+        ("Content", text),
+        ("MsgId", message_id),
+    ):
+        ET.SubElement(root, name).text = value
+    return ET.tostring(root, encoding="utf-8")
+
+
+def _send(client: TestClient, sender: str, text: str, message_id: str) -> str:
+    response = client.post(
+        "/wechat/callback",
+        content=_wechat_xml(text, sender, message_id),
+        headers={"Content-Type": "text/xml; charset=utf-8"},
+    )
+    assert response.status_code == 200
+    if response.text == "success":
+        return response.text
+    return ET.fromstring(response.content).findtext("Content", default="")
+
+
+def test_published_survey_runs_through_wechat_and_yields_results_without_stealing_handoff(tmp_path):
+    config = Config(state_dir=tmp_path / "state")
+    app = create_app(config=config, runtime=PersonalRuntime(config.state_dir))
+    question_data = {
+        "title": "服务满意度",
+        "keyword": "服务满意度",
+        "questions": [
+            {"type": "choice", "prompt": "整体体验如何？", "options": ["满意", "一般", "不满意"]},
+            {"type": "text", "prompt": "请简单说说原因。"},
+            {"type": "choice", "prompt": "您愿意推荐给朋友吗？", "options": ["愿意", "不确定", "不愿意"]},
+        ],
+    }
+
+    with TestClient(app) as client:
+        created = client.post("/api/conversation-surveys", json=question_data)
+        assert created.status_code == 201
+        survey_id = created.json()["id"]
+        assert client.post(f"/api/conversation-surveys/{survey_id}/publish").status_code == 200
+
+        assert "整体体验如何？" in _send(client, "openid-one", "服务满意度", "one-start")
+        assert "请简单说说原因。" in _send(client, "openid-one", "1", "one-answer-1")
+        assert "目前没有预约记录" in _send(client, "openid-one", "我的预约", "one-booking-command")
+        assert "暂停答题" in _send(client, "openid-one", "退出", "one-exit")
+        assert "请简单说说原因。" in _send(client, "openid-one", "继续", "one-resume")
+        assert "愿意推荐给朋友吗？" in _send(client, "openid-one", "响应很及时", "one-answer-2")
+        assert "完成" in _send(client, "openid-one", "1", "one-answer-3")
+
+        assert "整体体验如何？" in _send(client, "openid-two", "服务满意度", "two-start")
+        assert "请简单说说原因。" in _send(client, "openid-two", "3", "two-answer-1")
+        assert "愿意推荐给朋友吗？" in _send(client, "openid-two", "期待更快回复", "two-answer-2")
+        assert "完成" in _send(client, "openid-two", "3", "two-answer-3")
+
+        updated = {
+            **question_data,
+            "questions": [
+                {"type": "choice", "prompt": "本次服务解决了您的问题吗？", "options": ["已解决", "部分解决", "未解决"]},
+                {"type": "text", "prompt": "还有什么需要改进？"},
+                {"type": "choice", "prompt": "是否会再次选择我们？", "options": ["会", "不确定", "不会"]},
+            ],
+        }
+        assert client.put(f"/api/conversation-surveys/{survey_id}", json=updated).status_code == 200
+        assert client.post(f"/api/conversation-surveys/{survey_id}/publish").status_code == 200
+
+        assert "本次服务解决了您的问题吗？" in _send(client, "openid-three", "服务满意度", "three-start")
+        assert "已为您转交人工客服" in _send(client, "openid-three", "人工客服", "three-handoff")
+        assert "已收到您的补充消息" in _send(client, "openid-three", "1", "three-follow-up")
+        inbox = client.get("/api/service-inbox?status=pending").json()["conversations"]
+        assert any(message["text"] == "1" for row in inbox for message in row["messages"])
+
+        result = client.get(f"/api/conversation-surveys/{survey_id}/results").json()
+        assert result["participants"] == 3
+        assert result["completed"] == 2
+        assert {response["version"] for response in result["responses"]} == {1, 2}
+        completed = [response for response in result["responses"] if response["status"] == "completed"]
+        assert len(completed) == 2
+        assert all(answer["prompt"] in {"整体体验如何？", "请简单说说原因。", "您愿意推荐给朋友吗？"}
+                   for response in completed if response["version"] == 1 for answer in response["answers"])
+        version_one_questions = [question for question in result["questions"] if question["version"] == 1]
+        assert version_one_questions[0]["options"][0]["count"] == 1
+        assert version_one_questions[0]["options"][2]["count"] == 1
+        assert any(answer["answer"] == "响应很及时" for question in version_one_questions for answer in question["text_answers"])
+        csv_response = client.get(f"/api/conversation-surveys/{survey_id}/export.csv")
+        assert csv_response.status_code == 200
+        assert "响应很及时" in csv_response.text and "期待更快回复" in csv_response.text
+        assert "openid-one" not in csv_response.text and "openid-two" not in csv_response.text
+        assert result["questions"][0]["options"][0]["count"] == 1
+        assert any(answer["answer"] == "响应很及时" for response in result["responses"] for answer in response["answers"])
