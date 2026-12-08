@@ -108,6 +108,16 @@ class ServiceMenuStore:
         is_entry = bool(menu) and any(message == item.casefold() for item in menu["entry_keywords"])
         return is_entry or follower in self._navigation_store.read()
 
+    def clear_navigation(self, follower_id: str) -> None:
+        follower = str(follower_id or "").strip()
+        if not follower:
+            return
+        with self._lock:
+            state = self._navigation_store.read()
+            if follower in state:
+                state.pop(follower)
+                self._navigation_store.write(state)
+
     def publish(self, menu: dict) -> dict:
         validated = validate_menu(menu)
         with self._lock:

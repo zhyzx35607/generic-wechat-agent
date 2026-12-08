@@ -1315,27 +1315,30 @@ def create_app(
                 or appointment_conversation.is_customer_command(text)
             ):
                 reply = appointment_conversation.respond(sender, text)
-            elif survey_active or survey_start or survey_resume:
+            elif survey_start or survey_resume:
+                service_menu.clear_navigation(sender)
                 reply = survey_conversation.respond(sender, text)
-                if survey_active:
+            elif service_menu.handles_message(sender, text):
+                reply, form_id, source_menu = service_menu.respond_with_action(sender, text)
+                if form_id:
+                    try:
+                        lead_result = lead_capture.start(
+                            sender, form_id, source_menu=source_menu or "服务菜单",
+                            source_keyword=text, occurred_at=occurred_at, message_id=message_id,
+                        )
+                        reply = lead_result["reply"]
+                    except KeyError:
+                        reply = "此服务暂时无法提交需求，请稍后再试。"
+            elif survey_active:
+                reply = survey_conversation.respond(sender, text)
+                if reply is None:
                     faq = normalize_faq(faq_store(config.state_dir).read())
                     configured_reply, _ = reply_for(faq, text)
                     faq_match = faq_catalog.match(text)
-                    if reply is None and faq_match["confidence"] == "high":
+                    if faq_match["confidence"] == "high":
                         reply = _render_faq_answer(faq_match["faq"])
-                    elif reply is None and configured_reply:
+                    elif configured_reply:
                         reply = configured_reply
-                if reply is None and service_menu.handles_message(sender, text):
-                    reply, form_id, source_menu = service_menu.respond_with_action(sender, text)
-                    if form_id:
-                        try:
-                            lead_result = lead_capture.start(
-                                sender, form_id, source_menu=source_menu or "服务菜单",
-                                source_keyword=text, occurred_at=occurred_at, message_id=message_id,
-                            )
-                            reply = lead_result["reply"]
-                        except KeyError:
-                            reply = "此服务暂时无法提交需求，请稍后再试。"
             elif resource_pickup is not None:
                 reply = resource_pickup["reply"]
                 if resource_pickup.get("kind") == "file":

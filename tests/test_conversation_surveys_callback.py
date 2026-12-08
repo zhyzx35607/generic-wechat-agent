@@ -209,3 +209,59 @@ def test_paused_answer_resumes_after_app_restart(tmp_path):
         exported = client.get(f"/api/conversation-surveys/{survey_id}/export.csv")
         assert exported.status_code == 200
         assert "'=2+2" in exported.text
+
+
+def test_appointment_entry_keeps_priority_during_active_survey(tmp_path):
+    config = Config(state_dir=tmp_path / "state")
+    app = create_app(config=config, runtime=PersonalRuntime(config.state_dir))
+    definition = {
+        "title": "服务体验优先测试",
+        "keyword": "服务体验优先测试",
+        "questions": [{"type": "choice", "prompt": "体验如何？", "options": ["好", "一般"]}],
+    }
+
+    with TestClient(app) as client:
+        survey_id = client.post("/api/conversation-surveys", json=definition).json()["id"]
+        assert client.post(f"/api/conversation-surveys/{survey_id}/publish").status_code == 200
+        assert "体验如何？" in _send(client, "openid-appointment-priority", "服务体验优先测试", "priority-start")
+
+        assert _send(client, "openid-appointment-priority", "预约", "priority-appointment") == (
+            "目前还没有可预约的服务，请稍后再试。"
+        )
+        result = client.get(f"/api/conversation-surveys/{survey_id}/results").json()
+        assert (result["participants"], result["completed"]) == (1, 0)
+        assert result["responses"][0]["answers"][0]["answer"] == ""
+
+
+def test_service_menu_navigation_has_priority_and_survey_start_clears_old_menu_state(tmp_path):
+    config = Config(state_dir=tmp_path / "state")
+    app = create_app(config=config, runtime=PersonalRuntime(config.state_dir))
+    definition = {
+        "title": "服务体验问卷",
+        "keyword": "服务体验问卷测试",
+        "questions": [
+            {"type": "choice", "prompt": "整体体验如何？", "options": ["满意", "一般"]},
+            {"type": "text", "prompt": "还有什么建议？"},
+        ],
+    }
+    menu = {
+        "title": "访客帮助",
+        "entry_keywords": ["访客帮助"],
+        "welcome": "请选择帮助项目。",
+        "nodes": [{"number": "1", "label": "查看规则", "answer": "服务菜单规则说明。"}],
+    }
+
+    with TestClient(app) as client:
+        survey_id = client.post("/api/conversation-surveys", json=definition).json()["id"]
+        assert client.post(f"/api/conversation-surveys/{survey_id}/publish").status_code == 200
+        assert client.put("/api/service-menu", json=menu).status_code == 200
+
+        assert "整体体验如何？" in _send(client, "openid-menu-priority", "服务体验问卷测试", "menu-survey-start")
+        assert "请选择帮助项目" in _send(client, "openid-menu-priority", "访客帮助", "menu-open-during-survey")
+        assert "服务菜单规则说明" in _send(client, "openid-menu-priority", "1", "menu-choice-during-survey")
+        assert "已退出帮助菜单" in _send(client, "openid-menu-priority", "0", "menu-exit-during-survey")
+        assert "还有什么建议？" in _send(client, "openid-menu-priority", "2", "survey-choice-after-menu")
+
+        assert "请选择帮助项目" in _send(client, "openid-stale-menu", "访客帮助", "stale-menu-open")
+        assert "整体体验如何？" in _send(client, "openid-stale-menu", "服务体验问卷测试", "stale-survey-start")
+        assert "还有什么建议？" in _send(client, "openid-stale-menu", "1", "stale-survey-answer")

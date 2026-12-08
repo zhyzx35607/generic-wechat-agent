@@ -37,7 +37,8 @@ class AppointmentConversation:
     def is_customer_command(text: str) -> bool:
         normalized = re.sub(r"\s+", " ", str(text or "").strip()).casefold()
         return (
-            normalized in _LOOKUP_WORDS
+            normalized in _ENTRY_WORDS
+            or normalized in _LOOKUP_WORDS
             or normalized in _CANCEL_WORDS
             or _LOOKUP_CODE.fullmatch(normalized) is not None
             or _CANCEL_CODE.fullmatch(normalized) is not None
