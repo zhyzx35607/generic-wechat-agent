@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="light dark">
-  <title>G4W · Personal Assistant</title>
+  <title>G4W · 个人助手</title>
   <link rel="icon" href="/assets/icon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="/assets/console.css">
   <script src="/assets/console.js" defer></script>
@@ -12,47 +12,47 @@
 <body>
 <header class="topbar"><a class="brand" href="/"><span class="brand-mark">G</span> G4W <span class="muted">PERSONAL RUNTIME</span></a><div class="connection"><a class="survey-console-link" href="/event-signup">活动报名</a><a class="survey-console-link" href="/surveys">问卷管理</a><span class="pulse"></span><span id="connection">Connecting…</span></div></header>
 <main class="layout">
-  <form id="auth-form" class="auth-form" hidden><label for="auth-token">Console access token</label><input id="auth-token" type="password" autocomplete="current-password" required><button class="secondary" type="submit">Unlock console</button></form>
-  <section class="chat-panel panel"><div class="panel-heading"><div><span class="eyebrow">YOUR ASSISTANT</span><h1>WebChat</h1></div><span class="mode" id="mode">LOCAL MODE</span></div>
-    <div id="messages" class="messages" aria-live="polite" aria-label="Conversation"><article class="message assistant"><div class="avatar">G</div><div><span class="speaker">G4W</span><p>Hi. Your memory and knowledge stay on this device. Ask me something, or save a fact with <code>/remember</code>.</p></div></article></div>
-    <form id="chat-form" class="composer"><label class="sr-only" for="chat-input">Message</label><textarea id="chat-input" name="text" maxlength="16000" rows="2" placeholder="Ask something or type /help…" required></textarea><button id="send" class="primary" type="submit">Send ↗</button><div class="composer-note">Private local session <kbd>Enter</kbd> to send · <kbd>Shift + Enter</kbd> for a new line</div></form>
+  <form id="auth-form" class="auth-form" hidden><label for="auth-token">控制台访问令牌</label><input id="auth-token" type="password" autocomplete="current-password" required><button class="secondary" type="submit">解锁控制台</button></form>
+  <section class="chat-panel panel"><div class="panel-heading"><div><span class="eyebrow">您的助手</span><h1>网页聊天</h1></div><span class="mode" id="mode">本地模式</span></div>
+    <div id="messages" class="messages" aria-live="polite" aria-label="对话"><article class="message assistant"><div class="avatar">G</div><div><span class="speaker">G4W</span><p>你好。您的记忆和知识保存在本设备上。可以向我提问，也可以使用 <code>/remember</code> 保存信息。</p></div></article></div>
+    <form id="chat-form" class="composer"><label class="sr-only" for="chat-input">消息</label><textarea id="chat-input" name="text" maxlength="16000" rows="2" placeholder="输入问题，或输入 /help 查看帮助…" required></textarea><button id="send" class="primary" type="submit">发送 ↗</button><div class="composer-note">本地私密会话 · 按 <kbd>Enter</kbd> 发送 · 按 <kbd>Shift + Enter</kbd> 换行</div></form>
   </section>
   <aside class="sidebar">
-    <section class="panel compact"><div class="panel-heading"><div><span class="eyebrow">WECHAT REPLIES</span><h2>Keyword FAQ</h2></div></div>
-      <p class="faq-hint">Keep existing keyword replies and lead-form triggers here. Source-linked answers and human handoff are managed in the FAQ catalog and inbox below.</p>
+    <section class="panel compact"><div class="panel-heading"><div><span class="eyebrow">微信自动回复</span><h2>关键词常见问题</h2></div></div>
+      <p class="faq-hint">在此管理现有关键词回复和需求表单触发词。基于来源的答案及人工转接可在下方的常见问题库和咨询收件箱中管理。</p>
       <div id="faq-groups" class="faq-groups"></div>
-      <div class="faq-actions"><button id="faq-add" class="secondary" type="button">Add topic</button><button id="faq-save" class="primary" type="button">Save FAQ</button></div>
-      <div class="faq-file-actions"><button id="faq-export" class="secondary" type="button">Export JSON</button><button id="faq-import" class="secondary" type="button">Import JSON</button><input id="faq-file" type="file" accept="application/json,.json" hidden></div>
-      <form id="faq-preview-form" class="stack-form"><label for="faq-preview-input">Preview a customer message</label><div class="faq-preview-input"><input id="faq-preview-input" name="text" maxlength="1000" placeholder="例如：你们几点营业？" required><button class="secondary" type="submit">Preview</button></div></form>
-      <div id="faq-preview" class="faq-preview empty" aria-live="polite">Preview the answer that would match this message.</div>
+      <div class="faq-actions"><button id="faq-add" class="secondary" type="button">添加主题</button><button id="faq-save" class="primary" type="button">保存常见问题</button></div>
+      <div class="faq-file-actions"><button id="faq-export" class="secondary" type="button">导出 JSON</button><button id="faq-import" class="secondary" type="button">导入 JSON</button><input id="faq-file" type="file" accept="application/json,.json" hidden></div>
+      <form id="faq-preview-form" class="stack-form"><label for="faq-preview-input">预览用户消息</label><div class="faq-preview-input"><input id="faq-preview-input" name="text" maxlength="1000" placeholder="例如：你们几点营业？" required><button class="secondary" type="submit">预览</button></div></form>
+      <div id="faq-preview" class="faq-preview empty" aria-live="polite">这里会显示与消息匹配的回复预览。</div>
     </section>
-    <section class="panel compact"><div class="panel-heading"><div><span class="eyebrow">LONG-TERM MEMORY</span><h2>Current facts</h2></div><span class="count" id="fact-count">0</span></div><div id="facts" class="fact-list empty">No saved facts yet.</div>
-      <form id="memory-form" class="stack-form"><input name="subject" maxlength="1000" aria-label="Subject" placeholder="Subject" required><input name="predicate" maxlength="1000" aria-label="Attribute" placeholder="Attribute (e.g. city)" required><input name="object" maxlength="1000" aria-label="Value" placeholder="Current value" required><button type="submit" class="secondary">Save fact</button></form>
-      <form id="erase-form" class="erase-form"><input name="topic" maxlength="1000" aria-label="Topic to erase" placeholder="Topic to erase" required><button type="submit" class="danger">Request erase</button></form><div id="approval" class="approval" hidden></div><div id="history" class="history"></div>
+    <section class="panel compact"><div class="panel-heading"><div><span class="eyebrow">长期记忆</span><h2>当前信息</h2></div><span class="count" id="fact-count">0</span></div><div id="facts" class="fact-list empty">暂无已保存的信息。</div>
+      <form id="memory-form" class="stack-form"><input name="subject" maxlength="1000" aria-label="主题" placeholder="主题" required><input name="predicate" maxlength="1000" aria-label="属性" placeholder="属性，例如所在城市" required><input name="object" maxlength="1000" aria-label="内容" placeholder="当前内容" required><button type="submit" class="secondary">保存信息</button></form>
+      <form id="erase-form" class="erase-form"><input name="topic" maxlength="1000" aria-label="要删除的主题" placeholder="要删除的主题" required><button type="submit" class="danger">请求删除</button></form><div id="approval" class="approval" hidden></div><div id="history" class="history"></div>
     </section>
-    <section class="panel compact"><div class="panel-heading"><div><span class="eyebrow">KNOWLEDGE BASE</span><h2>Search sources</h2></div></div><form id="search-form" class="search-box"><input name="query" maxlength="1000" aria-label="Search documents" placeholder="Search indexed documents…" required><button aria-label="Search" type="submit">⌕</button></form><div id="search-results" class="results empty">Ingested text is chunked and indexed locally.</div><details class="ingest"><summary>Ingest a text note</summary><form id="ingest-form" class="stack-form"><input name="name" maxlength="200" aria-label="Document name" placeholder="Document name" required><textarea name="text" maxlength="500000" aria-label="Document text" placeholder="Paste text to index…" rows="4" required></textarea><button type="submit" class="secondary">Add to knowledge</button></form></details></section>
-    <section class="panel compact"><div class="panel-heading"><div><span class="eyebrow">AUTOMATION</span><h2>Worker workflows</h2></div></div><form id="research-form" class="search-box"><input name="query" maxlength="1000" aria-label="Research topic" placeholder="Search → analyze → archive…" required><button aria-label="Start workflow" type="submit">↗</button></form><div id="workflow-list" class="results empty">No recent workflows.</div></section>
-    <section class="panel compact"><div class="panel-heading"><div><span class="eyebrow">TIMELINE</span><h2>Evolution &amp; activity</h2></div><span class="count" id="event-count">0</span></div><div id="timeline" class="timeline empty">The event stream will appear here.</div><details><summary>Security audit</summary><div id="audit" class="audit"></div></details></section>
-    <section class="panel compact"><div class="panel-heading"><div><span class="eyebrow">REMINDERS</span><h2>Upcoming</h2></div></div><form id="reminder-form" class="stack-form"><input name="content" maxlength="1000" aria-label="Reminder text" placeholder="What should I remind you?" required><input name="due_at" type="datetime-local" aria-label="Reminder time" required><button type="submit" class="secondary">Schedule reminder</button></form><div id="reminders" class="results empty"></div></section>
+    <section class="panel compact"><div class="panel-heading"><div><span class="eyebrow">知识库</span><h2>检索资料</h2></div></div><form id="search-form" class="search-box"><input name="query" maxlength="1000" aria-label="搜索资料" placeholder="搜索已索引的资料…" required><button aria-label="搜索" type="submit">⌕</button></form><div id="search-results" class="results empty">已导入的文本会在本地分块并建立索引。</div><details class="ingest"><summary>导入文本资料</summary><form id="ingest-form" class="stack-form"><input name="name" maxlength="200" aria-label="资料名称" placeholder="资料名称" required><textarea name="text" maxlength="500000" aria-label="资料内容" placeholder="粘贴要建立索引的文本…" rows="4" required></textarea><button type="submit" class="secondary">加入知识库</button></form></details></section>
+    <section class="panel compact"><div class="panel-heading"><div><span class="eyebrow">自动化</span><h2>后台任务</h2></div></div><form id="research-form" class="search-box"><input name="query" maxlength="1000" aria-label="研究主题" placeholder="搜索 → 分析 → 归档…" required><button aria-label="开始任务" type="submit">↗</button></form><div id="workflow-list" class="results empty">暂无近期任务。</div></section>
+    <section class="panel compact"><div class="panel-heading"><div><span class="eyebrow">时间线</span><h2>变更与活动</h2></div><span class="count" id="event-count">0</span></div><div id="timeline" class="timeline empty">事件记录会显示在这里。</div><details><summary>安全审计</summary><div id="audit" class="audit"></div></details></section>
+    <section class="panel compact"><div class="panel-heading"><div><span class="eyebrow">提醒</span><h2>即将到期</h2></div></div><form id="reminder-form" class="stack-form"><input name="content" maxlength="1000" aria-label="提醒内容" placeholder="提醒我什么？" required><input name="due_at" type="datetime-local" aria-label="提醒时间" required><button type="submit" class="secondary">设置提醒</button></form><div id="reminders" class="results empty"></div></section>
   </aside>
   <section id="service-menu-panel" class="panel service-menu-panel">
-    <div class="panel-heading"><div><span class="eyebrow">FOLLOWER SUPPORT</span><h2>Guided help menu</h2></div><span id="menu-publish-status" class="mode">Loading…</span></div>
+    <div class="panel-heading"><div><span class="eyebrow">微信用户服务</span><h2>服务菜单</h2></div><span id="menu-publish-status" class="mode">正在加载…</span></div>
     <div class="service-menu-content">
       <div class="service-menu-editor">
-        <label class="menu-field">Menu title<input id="menu-title" maxlength="120" placeholder="Visitor help"></label>
-        <label class="menu-field">Entry keywords<input id="menu-keywords" maxlength="500" placeholder="help, visitor help, 帮助"></label>
-        <label class="menu-field">Welcome message<textarea id="menu-welcome" maxlength="2000" rows="2" placeholder="Choose a number to see an answer."></textarea></label>
-        <div class="menu-section-heading"><strong>Menu choices</strong><div class="menu-actions"><button id="menu-add-answer" type="button" class="secondary">Add answer</button><button id="menu-add-branch" type="button" class="secondary">Add branch</button></div></div>
-        <div id="menu-tree" class="menu-tree" aria-label="Menu choices"></div>
+        <label class="menu-field">菜单名称<input id="menu-title" maxlength="120" placeholder="用户帮助"></label>
+        <label class="menu-field">入口关键词<input id="menu-keywords" maxlength="500" placeholder="帮助、用户帮助"></label>
+        <label class="menu-field">欢迎语<textarea id="menu-welcome" maxlength="2000" rows="2" placeholder="欢迎咨询，请回复数字查看帮助。"></textarea></label>
+        <div class="menu-section-heading"><strong>菜单选项</strong><div class="menu-actions"><button id="menu-add-answer" type="button" class="secondary">添加回复</button><button id="menu-add-branch" type="button" class="secondary">添加分支</button></div></div>
+        <div id="menu-tree" class="menu-tree" aria-label="菜单选项"></div>
         <div class="menu-actions menu-file-actions">
-          <button id="menu-import-button" type="button" class="secondary">Import JSON</button>
-          <button id="menu-export-button" type="button" class="secondary">Export JSON</button>
+          <button id="menu-import-button" type="button" class="secondary">导入 JSON</button>
+          <button id="menu-export-button" type="button" class="secondary">导出 JSON</button>
           <input id="menu-import-file" type="file" accept="application/json,.json" hidden>
-          <button id="menu-publish" type="button" class="primary">Publish menu</button>
+          <button id="menu-publish" type="button" class="primary">发布菜单</button>
         </div>
       </div>
-      <section class="menu-preview-wrap" aria-label="Menu preview">
-        <div class="menu-section-heading"><strong>Follower preview</strong><span class="menu-preview-hint">Try the numbered choices and navigation controls</span></div>
+      <section class="menu-preview-wrap" aria-label="菜单预览">
+        <div class="menu-section-heading"><strong>用户端预览</strong><span class="menu-preview-hint">试试数字选项和导航按钮</span></div>
         <div id="menu-preview" class="menu-preview" aria-live="polite"></div>
       </section>
     </div>
@@ -103,78 +103,78 @@
     </div>
   </section>
   <section id="appointment-panel" class="panel appointment-panel">
-    <div class="panel-heading"><div><span class="eyebrow">OFFICIAL ACCOUNT BOOKINGS</span><h2>Appointments</h2></div><span id="appointment-status" class="mode">Loading…</span></div>
+    <div class="panel-heading"><div><span class="eyebrow">公众号预约</span><h2>预约管理</h2></div><span id="appointment-status" class="mode">正在加载…</span></div>
     <div class="appointment-content">
-      <section class="appointment-settings" aria-label="Appointment settings">
-        <div class="appointment-section-heading"><h3>Services</h3><button id="appointment-add-service" type="button" class="secondary">Add service</button></div>
+      <section class="appointment-settings" aria-label="预约设置">
+        <div class="appointment-section-heading"><h3>服务项目</h3><button id="appointment-add-service" type="button" class="secondary">添加服务项目</button></div>
         <div id="appointment-services" class="appointment-services"></div>
-        <div class="appointment-section-heading"><h3>Weekly availability</h3></div>
-        <p class="appointment-hint">Set opening windows. Each service’s duration divides a window into bookable slots.</p>
+        <div class="appointment-section-heading"><h3>每周可预约时段</h3></div>
+        <p class="appointment-hint">设置营业时段。每个服务项目的时长决定每个时段可预约的时间。</p>
         <div id="appointment-weekly" class="appointment-weekly"></div>
         <div class="appointment-limits">
-          <label class="menu-field">Capacity per slot<input id="appointment-capacity" type="number" min="1" max="100" value="1"></label>
-          <label class="menu-field">Blackout dates<input id="appointment-blackout-input" type="date"><span>Dates when booking is unavailable</span></label>
+          <label class="menu-field">每个时段可预约人数<input id="appointment-capacity" type="number" min="1" max="100" value="1"></label>
+          <label class="menu-field">不可预约日期<input id="appointment-blackout-input" type="date"><span>这些日期不接受预约</span></label>
         </div>
-        <div id="appointment-blackouts" class="appointment-blackouts" aria-label="Blackout dates"></div>
-        <label class="menu-field appointment-template">Confirmation message<textarea id="appointment-template" maxlength="1000" rows="3" placeholder="Confirmed: {service} on {date} at {time}. Name: {name}, phone: {phone}."></textarea></label>
-        <p class="appointment-hint">Available fields: <code>{service}</code>, <code>{date}</code>, <code>{time}</code>, <code>{name}</code>, <code>{phone}</code>.</p>
-        <div class="appointment-save-row"><button id="appointment-save" type="button" class="primary">Save appointment settings</button></div>
+        <div id="appointment-blackouts" class="appointment-blackouts" aria-label="不可预约日期"></div>
+        <label class="menu-field appointment-template">预约确认消息<textarea id="appointment-template" maxlength="1000" rows="3" placeholder="预约成功：{date} {time}，服务项目：{service}，姓名：{name}，电话：{phone}。"></textarea></label>
+        <p class="appointment-hint">可用字段：<code>{service}</code>、<code>{date}</code>、<code>{time}</code>、<code>{name}</code>、<code>{phone}</code>。</p>
+        <div class="appointment-save-row"><button id="appointment-save" type="button" class="primary">保存预约设置</button></div>
       </section>
-      <section class="appointment-list-section" aria-label="Booked appointments">
-        <div class="appointment-section-heading"><h3>Bookings</h3><button id="appointment-refresh" type="button" class="secondary">Refresh</button></div>
-        <div id="appointment-list" class="appointment-list empty" aria-live="polite">No appointments yet.</div>
+      <section class="appointment-list-section" aria-label="预约记录">
+        <div class="appointment-section-heading"><h3>预约记录</h3><button id="appointment-refresh" type="button" class="secondary">刷新</button></div>
+        <div id="appointment-list" class="appointment-list empty" aria-live="polite">暂无预约记录。</div>
       </section>
     </div>
   </section>
   <section id="lead-capture-panel" class="panel lead-capture-panel">
-    <div class="panel-heading"><div><span class="eyebrow">CUSTOMER REQUESTS</span><h2>Lead capture</h2></div><span id="lead-capture-status" class="mode">Loading…</span></div>
+    <div class="panel-heading"><div><span class="eyebrow">客户需求</span><h2>需求收集</h2></div><span id="lead-capture-status" class="mode">正在加载…</span></div>
     <div class="lead-capture-content">
-      <section class="lead-form-editor" aria-label="Lead form configuration">
-        <div class="lead-section-heading"><strong>Guided forms</strong><div class="lead-actions"><button id="lead-form-add" type="button" class="secondary">Add form</button><button id="lead-form-save" type="button" class="primary">Save forms</button></div></div>
-        <label class="lead-field">Selected form<select id="lead-form-select"></select></label>
-        <label class="lead-field">Form name<input id="lead-form-name" maxlength="80" placeholder="Appointment request"></label>
-        <label class="lead-field">Consent text<textarea id="lead-form-consent" maxlength="1000" rows="3" placeholder="请同意我们为处理本次请求收集并使用您提供的信息。"></textarea></label>
-        <div class="lead-section-heading"><strong>Collected fields</strong><button id="lead-field-add" type="button" class="secondary">Add field</button></div>
+      <section class="lead-form-editor" aria-label="需求表单设置">
+        <div class="lead-section-heading"><strong>需求表单</strong><div class="lead-actions"><button id="lead-form-add" type="button" class="secondary">添加表单</button><button id="lead-form-save" type="button" class="primary">保存表单</button></div></div>
+        <label class="lead-field">当前表单<select id="lead-form-select"></select></label>
+        <label class="lead-field">表单名称<input id="lead-form-name" maxlength="80" placeholder="预约申请"></label>
+        <label class="lead-field">授权说明<textarea id="lead-form-consent" maxlength="1000" rows="3" placeholder="请同意我们为处理本次请求收集并使用您提供的信息。"></textarea></label>
+        <div class="lead-section-heading"><strong>收集字段</strong><button id="lead-field-add" type="button" class="secondary">添加字段</button></div>
         <div id="lead-form-fields" class="lead-form-fields"></div>
-        <div class="lead-section-heading"><strong>Keyword triggers</strong><button id="lead-trigger-add" type="button" class="secondary">Add keyword</button></div>
+        <div class="lead-section-heading"><strong>关键词触发词</strong><button id="lead-trigger-add" type="button" class="secondary">添加关键词</button></div>
         <div id="lead-keyword-triggers" class="lead-keyword-triggers"></div>
       </section>
-      <section class="lead-inbox" aria-label="Lead inbox">
-        <div class="lead-section-heading"><strong>Request inbox</strong><div class="lead-actions"><button id="lead-export" type="button" class="secondary">Export CSV</button><button id="lead-reload" type="button" class="secondary">Refresh</button></div></div>
+      <section class="lead-inbox" aria-label="需求收件箱">
+        <div class="lead-section-heading"><strong>需求收件箱</strong><div class="lead-actions"><button id="lead-export" type="button" class="secondary">导出 CSV</button><button id="lead-reload" type="button" class="secondary">刷新</button></div></div>
         <form id="lead-filters" class="lead-filters">
-          <label>Status<select id="lead-filter-status"><option value="">All statuses</option><option value="in_progress">In progress</option><option value="new">New</option><option value="qualified">Qualified</option><option value="completed">Completed</option><option value="declined">Declined</option></select></label>
-          <label>Tag<input id="lead-filter-tag" maxlength="80" placeholder="Any tag"></label>
-          <label>Assignee<input id="lead-filter-assignee" maxlength="120" placeholder="Any owner"></label>
-          <label>WeChat customer ID<input id="lead-filter-customer" maxlength="200" placeholder="OpenID or follower ID"></label>
-          <button class="secondary" type="submit">Filter</button>
+          <label>状态<select id="lead-filter-status"><option value="">全部状态</option><option value="in_progress">进行中</option><option value="new">新建</option><option value="qualified">已确认</option><option value="completed">已完成</option><option value="declined">已拒绝</option></select></label>
+          <label>标签<input id="lead-filter-tag" maxlength="80" placeholder="任意标签"></label>
+          <label>负责人<input id="lead-filter-assignee" maxlength="120" placeholder="任意负责人"></label>
+          <label>微信用户标识<input id="lead-filter-customer" maxlength="200" placeholder="OpenID 或关注者编号"></label>
+          <button class="secondary" type="submit">筛选</button>
         </form>
-        <div id="lead-list" class="lead-list empty">No requests yet.</div>
+        <div id="lead-list" class="lead-list empty">暂无需求记录。</div>
       </section>
     </div>
   </section>
   <section id="faq-catalog-panel" class="panel faq-catalog-panel">
-    <div class="panel-heading"><div><span class="eyebrow">WECHAT ANSWERS</span><h2>FAQ catalog</h2></div><span id="faq-catalog-count" class="mode">Loading…</span></div>
+    <div class="panel-heading"><div><span class="eyebrow">微信问答</span><h2>常见问题库</h2></div><span id="faq-catalog-count" class="mode">正在加载…</span></div>
     <div class="faq-catalog-content">
-      <section class="faq-catalog-editor" aria-label="FAQ editor">
-        <div class="faq-catalog-toolbar"><strong id="faq-catalog-editor-title">New FAQ</strong><div><button id="faq-catalog-new" type="button" class="secondary">New FAQ</button><button id="faq-catalog-import-button" type="button" class="secondary">Import CSV/JSON</button><input id="faq-catalog-import-file" type="file" accept="application/json,text/csv,.json,.csv" hidden></div></div>
+      <section class="faq-catalog-editor" aria-label="常见问题编辑器">
+        <div class="faq-catalog-toolbar"><strong id="faq-catalog-editor-title">新增常见问题</strong><div><button id="faq-catalog-new" type="button" class="secondary">新增常见问题</button><button id="faq-catalog-import-button" type="button" class="secondary">导入 CSV/JSON</button><input id="faq-catalog-import-file" type="file" accept="application/json,text/csv,.json,.csv" hidden></div></div>
         <form id="faq-catalog-form" class="faq-catalog-form">
-          <label>Category<input id="faq-catalog-category" maxlength="100" required></label>
-          <label>Question<input id="faq-catalog-question" maxlength="500" required></label>
-          <label>Keywords<input id="faq-catalog-keywords" maxlength="1000" placeholder="Comma-separated phrases"></label>
-          <label class="faq-catalog-answer">Answer<textarea id="faq-catalog-answer" maxlength="3000" rows="4" required></textarea></label>
-          <label>Source URL<input id="faq-catalog-source" type="url" maxlength="1000" required></label>
-          <label>Effective date<input id="faq-catalog-effective-date" type="date" required></label>
-          <div class="faq-catalog-form-actions"><button class="primary" type="submit">Save draft</button><button id="faq-catalog-cancel" class="secondary" type="button">Clear</button></div>
+          <label>分类<input id="faq-catalog-category" maxlength="100" required></label>
+          <label>问题<input id="faq-catalog-question" maxlength="500" required></label>
+          <label>关键词<input id="faq-catalog-keywords" maxlength="1000" placeholder="用逗号分隔多个短语"></label>
+          <label class="faq-catalog-answer">答案<textarea id="faq-catalog-answer" maxlength="3000" rows="4" required></textarea></label>
+          <label>来源网址<input id="faq-catalog-source" type="url" maxlength="1000" required></label>
+          <label>生效日期<input id="faq-catalog-effective-date" type="date" required></label>
+          <div class="faq-catalog-form-actions"><button class="primary" type="submit">保存草稿</button><button id="faq-catalog-cancel" class="secondary" type="button">清空</button></div>
         </form>
       </section>
-      <section class="faq-catalog-list-section" aria-label="FAQ catalog entries">
-        <div class="faq-catalog-list-heading"><strong>Entries</strong><button id="faq-catalog-refresh" type="button" class="secondary">Refresh</button></div>
-        <div id="faq-catalog-list" class="faq-catalog-list empty" aria-live="polite">No FAQs yet.</div>
+      <section class="faq-catalog-list-section" aria-label="常见问题列表">
+        <div class="faq-catalog-list-heading"><strong>问题条目</strong><button id="faq-catalog-refresh" type="button" class="secondary">刷新</button></div>
+        <div id="faq-catalog-list" class="faq-catalog-list empty" aria-live="polite">暂无常见问题。</div>
       </section>
     </div>
   </section>
   <section id="faq-handoff-panel" class="panel faq-handoff-panel">
-    <div class="panel-heading"><div><span class="eyebrow">FAQ 未命中</span><h2>未解决问题工单</h2></div><span id="faq-handoff-count" class="mode">正在加载…</span></div>
+    <div class="panel-heading"><div><span class="eyebrow">常见问题未命中</span><h2>未解决问题工单</h2></div><span id="faq-handoff-count" class="mode">正在加载…</span></div>
     <div class="faq-handoff-content">
       <div class="faq-handoff-toolbar">
         <label>处理状态<select id="faq-handoff-filter"><option value="">待处理</option><option value="open">待分配</option><option value="assigned">已分配</option><option value="resolved">已处理</option></select></label>
@@ -200,59 +200,59 @@
     </div>
   </section>
   <section id="order-lookup-panel" class="panel order-lookup-panel">
-    <div class="panel-heading"><div><span class="eyebrow">CUSTOMER SELF-SERVICE</span><h2>WeChat order lookup</h2></div><span id="order-lookup-status" class="mode">No dataset published</span></div>
+    <div class="panel-heading"><div><span class="eyebrow">客户自助服务</span><h2>微信订单查询</h2></div><span id="order-lookup-status" class="mode">尚未发布数据</span></div>
     <div class="order-lookup-content">
-      <p class="order-lookup-hint">Upload a CSV and map its columns. Order number, phone-number suffix, and current status are required; shipment, tracking, next-step, and support details are optional. Customers can send 查单 followed by their order number and phone-number suffix. Publishing replaces the current dataset.</p>
-      <div class="order-file-row"><label class="order-file-label" for="order-csv-file">Order CSV</label><input id="order-csv-file" type="file" accept="text/csv,.csv"><span id="order-file-name" class="order-file-name">No file selected</span></div>
+      <p class="order-lookup-hint">上传 CSV 文件并匹配字段。订单编号、手机号后几位和当前状态为必填项，发货信息、物流信息、后续步骤和支持说明为选填项。用户可发送“查单”并附上订单编号和手机号后几位进行查询。发布后会替换当前数据。</p>
+      <div class="order-file-row"><label class="order-file-label" for="order-csv-file">订单 CSV 文件</label><input id="order-csv-file" type="file" accept="text/csv,.csv"><span id="order-file-name" class="order-file-name">尚未选择文件</span></div>
       <div id="order-mapping" class="order-mapping" hidden></div>
       <div id="order-import-errors" class="order-import-errors" hidden></div>
-      <div id="order-preview-wrap" class="order-preview-wrap" hidden><div class="order-preview-heading"><strong>Preview</strong><span id="order-preview-count"></span></div><div id="order-preview" class="order-preview"></div></div>
-      <div class="order-publish-row"><button id="order-publish" class="primary" type="button" disabled>Publish dataset</button><span id="order-publish-note">The current lookup data stays active until you publish this CSV.</span></div>
+      <div id="order-preview-wrap" class="order-preview-wrap" hidden><div class="order-preview-heading"><strong>预览</strong><span id="order-preview-count"></span></div><div id="order-preview" class="order-preview"></div></div>
+      <div class="order-publish-row"><button id="order-publish" class="primary" type="button" disabled>发布数据</button><span id="order-publish-note">发布此 CSV 文件前，当前查询数据会继续生效。</span></div>
     </div>
   </section>
   <section id="service-orders-panel" class="panel service-orders-panel">
-    <div class="panel-heading"><div><span class="eyebrow">WECHAT SERVICE PROGRESS</span><h2>Service orders</h2></div><div class="service-orders-heading-actions"><span id="service-orders-status" class="mode">Loading…</span><button id="service-orders-refresh" class="secondary" type="button">Refresh</button></div></div>
+    <div class="panel-heading"><div><span class="eyebrow">微信服务进度</span><h2>服务订单</h2></div><div class="service-orders-heading-actions"><span id="service-orders-status" class="mode">正在加载…</span><button id="service-orders-refresh" class="secondary" type="button">刷新</button></div></div>
     <div class="service-orders-content">
-      <section class="service-order-create" aria-label="Create service order">
-        <div class="service-orders-section-heading"><h3>Create an order</h3><span>Customers can send 订单进度 to check orders bound to their WeChat ID.</span></div>
+      <section class="service-order-create" aria-label="创建服务订单">
+        <div class="service-orders-section-heading"><h3>创建订单</h3><span>用户可发送“订单进度”查询与其微信标识绑定的订单。</span></div>
         <form id="service-order-create-form" class="service-order-form">
-          <label>WeChat customer ID<input name="customer_id" maxlength="200" placeholder="OpenID or follower ID" required></label>
-          <label>Order number<input name="order_number" maxlength="100" required></label>
-          <label>Service title<input name="title" maxlength="200" placeholder="例如：手机屏幕维修" required></label>
-          <label>Expected completion<input name="expected_completion" type="date" required></label>
-          <label class="service-order-milestones-field">Initial milestones<textarea name="milestones" rows="3" placeholder="每行一个节点，例如：已受理&#10;检测中" required></textarea><small>One milestone per line. You can edit titles and statuses after creating the order.</small></label>
-          <button class="primary" type="submit">Create service order</button>
+          <label>微信用户标识<input name="customer_id" maxlength="200" placeholder="OpenID 或关注者编号" required></label>
+          <label>订单编号<input name="order_number" maxlength="100" required></label>
+          <label>服务名称<input name="title" maxlength="200" placeholder="例如：手机屏幕维修" required></label>
+          <label>预计完成日期<input name="expected_completion" type="date" required></label>
+          <label class="service-order-milestones-field">初始进度节点<textarea name="milestones" rows="3" placeholder="每行一个节点，例如：已受理&#10;检测中" required></textarea><small>每行填写一个进度节点。创建订单后仍可编辑节点名称和状态。</small></label>
+          <button class="primary" type="submit">创建服务订单</button>
         </form>
       </section>
-      <section class="service-order-list-section" aria-label="Manage service orders">
-        <div class="service-orders-section-heading"><h3>Orders and customer preview</h3><span>Save edits to the timeline or add a progress update.</span></div>
-        <div id="service-order-list" class="service-order-list empty" aria-live="polite">No service orders yet.</div>
+      <section class="service-order-list-section" aria-label="管理服务订单">
+        <div class="service-orders-section-heading"><h3>订单与用户端预览</h3><span>保存时间线修改，或添加最新进度。</span></div>
+        <div id="service-order-list" class="service-order-list empty" aria-live="polite">暂无服务订单。</div>
       </section>
     </div>
   </section>
   <section id="customer-feedback-panel" class="panel customer-feedback-panel">
-    <div class="panel-heading"><div><span class="eyebrow">CUSTOMER VOICE</span><h2>Customer feedback</h2></div><div class="feedback-heading-actions"><span id="feedback-status" class="mode">Loading…</span><button id="feedback-refresh" class="secondary" type="button">Refresh</button><button id="feedback-export" class="secondary" type="button">Export CSV</button></div></div>
+    <div class="panel-heading"><div><span class="eyebrow">用户反馈</span><h2>用户反馈</h2></div><div class="feedback-heading-actions"><span id="feedback-status" class="mode">正在加载…</span><button id="feedback-refresh" class="secondary" type="button">刷新</button><button id="feedback-export" class="secondary" type="button">导出 CSV</button></div></div>
     <div class="customer-feedback-content">
-      <section class="feedback-settings" aria-label="Feedback invitation settings">
-        <label class="feedback-field" for="feedback-invitation">Invitation text shown when a customer sends 评价<textarea id="feedback-invitation" maxlength="300" rows="3" placeholder="欢迎评价本次体验，请回复 1–5 选择评分。发送 0 可随时退出。"></textarea></label>
-        <div class="feedback-settings-actions"><span>Customers can leave a score and an optional short comment.</span><button id="feedback-invitation-save" class="secondary" type="button">Save invitation</button></div>
+      <section class="feedback-settings" aria-label="反馈邀请设置">
+        <label class="feedback-field" for="feedback-invitation">用户发送“评价”时显示的邀请语<textarea id="feedback-invitation" maxlength="300" rows="3" placeholder="欢迎评价本次体验，请回复 1–5 选择评分。发送 0 可随时退出。"></textarea></label>
+        <div class="feedback-settings-actions"><span>用户可以评分并填写简短意见。</span><button id="feedback-invitation-save" class="secondary" type="button">保存邀请语</button></div>
       </section>
-      <section class="feedback-distribution-section" aria-label="Rating distribution">
-        <div class="feedback-section-heading"><h3>Rating distribution</h3><span id="feedback-total">0 ratings</span></div>
-        <div id="feedback-distribution" class="feedback-distribution" role="list" aria-label="Ratings by score"></div>
+      <section class="feedback-distribution-section" aria-label="评分分布">
+        <div class="feedback-section-heading"><h3>评分分布</h3><span id="feedback-total">0 条评分</span></div>
+        <div id="feedback-distribution" class="feedback-distribution" role="list" aria-label="各评分数量"></div>
       </section>
-      <section class="feedback-inbox" aria-label="Feedback inbox">
+      <section class="feedback-inbox" aria-label="反馈收件箱">
         <form id="feedback-filters" class="feedback-filters">
-          <label>From<input id="feedback-filter-from" type="date"></label>
-          <label>To<input id="feedback-filter-to" type="date"></label>
-          <label>Score<select id="feedback-filter-score"><option value="">All scores</option><option value="5">5 stars</option><option value="4">4 stars</option><option value="3">3 stars</option><option value="2">2 stars</option><option value="1">1 star</option></select></label>
-          <label>WeChat customer ID<input id="feedback-filter-customer" maxlength="200" placeholder="Any customer"></label>
-          <label>Follow-up<select id="feedback-filter-status"><option value="">All statuses</option><option value="待跟进">待跟进</option><option value="跟进中">跟进中</option><option value="已完成">已完成</option></select></label>
-          <button class="secondary" type="submit">Filter</button>
+          <label>开始日期<input id="feedback-filter-from" type="date"></label>
+          <label>结束日期<input id="feedback-filter-to" type="date"></label>
+          <label>评分<select id="feedback-filter-score"><option value="">全部评分</option><option value="5">5 星</option><option value="4">4 星</option><option value="3">3 星</option><option value="2">2 星</option><option value="1">1 星</option></select></label>
+          <label>微信用户标识<input id="feedback-filter-customer" maxlength="200" placeholder="任意用户"></label>
+          <label>跟进状态<select id="feedback-filter-status"><option value="">全部状态</option><option value="待跟进">待跟进</option><option value="跟进中">跟进中</option><option value="已完成">已完成</option></select></label>
+          <button class="secondary" type="submit">筛选</button>
         </form>
-        <div id="feedback-list" class="feedback-list empty" aria-live="polite">No feedback yet.</div>
+        <div id="feedback-list" class="feedback-list empty" aria-live="polite">暂无用户反馈。</div>
       </section>
     </div>
   </section>
-</main><footer>G4W · Your memory. Your device. <span>Long-term facts supersede older values; workflows record each step.</span></footer><dialog id="toast" aria-live="polite"></dialog>
+</main><footer>G4W · 您的记忆，由您的设备保存。<span>长期记忆保留最新信息，后台任务会记录每个执行步骤。</span></footer><dialog id="toast" aria-live="polite"></dialog>
 </body></html>

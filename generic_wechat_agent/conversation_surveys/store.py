@@ -140,6 +140,21 @@ class SurveyStore:
         with self._lock:
             state = self._read()
             survey = self._find(state, survey_id)
+            for index, question in enumerate(normalized["questions"]):
+                if index >= len(survey["questions"]):
+                    break
+                previous = survey["questions"][index]
+                question["id"] = previous["id"]
+                if question["type"] != "choice" or previous["type"] != "choice":
+                    continue
+                previous_options = {
+                    _keyword(option["text"]): option["id"]
+                    for option in previous["options"]
+                }
+                for option in question["options"]:
+                    existing_id = previous_options.get(_keyword(option["text"]))
+                    if existing_id:
+                        option["id"] = existing_id
             survey.update(normalized)
             survey["status"] = "published" if survey.get("versions") else "draft"
             survey["updated_at"] = _now()
@@ -239,6 +254,8 @@ class SurveyStore:
                     self._data.write(state)
                     return "已暂停答题。发送「继续」可接着作答。"
                 snapshot = self._session_snapshot(state, active)
+                if message in {"继续", "继续答题"}:
+                    return "您正在答题中。\n" + self._question_prompt(snapshot, active["current_index"])
                 question = snapshot["questions"][active["current_index"]]
                 if question["type"] == "choice":
                     answer_number = message.strip()

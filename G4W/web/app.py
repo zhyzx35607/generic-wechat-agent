@@ -1182,23 +1182,6 @@ def create_app(
         feedback_reply = feedback_conversation.respond(
             sender, text, occurred_at=occurred_at, message_id=message_id,
         )
-        lead_sessions = lead_capture.store.read().get("sessions", {})
-        resource_pickup = None
-        if (
-            progress_reply is None
-            and lookup_reply is None
-            and feedback_reply is None
-            and not appointment_conversation.has_active_conversation(sender)
-            and sender not in lead_sessions
-            and not appointment_conversation.is_customer_command(text)
-            and not feedback_conversation.has_active_conversation(sender)
-            and not feedback_conversation.is_customer_command(text)
-            and not service_menu.handles_message(sender, text)
-            and not survey_start
-        ):
-            resource_pickup = resources.handle_message(
-                text, request_id=f"{sender}:{message_id}" if message_id else "",
-            )
         lookup_reply = order_lookup_reply_for(text, config.state_dir)
         lead_sessions = lead_capture.store.read().get("sessions", {})
         resource_pickup = None
@@ -1214,6 +1197,7 @@ def create_app(
             and not feedback_conversation.is_customer_command(text)
             and not service_menu.handles_message(sender, text)
             and not survey_start
+            and not survey_active
         ):
             resource_pickup = resources.handle_message(
                 text, request_id=f"{sender}:{message_id}" if message_id else "",
@@ -1231,6 +1215,7 @@ def create_app(
             and not service_menu.handles_message(sender, text)
             and lead_capture.find_trigger(text)[0] is None
             and not survey_start
+            and not survey_active
         ):
             matched_coupon = coupons.match_keyword(text)
             if matched_coupon and access_token and not coupon_public_base_url:
@@ -1269,13 +1254,14 @@ def create_app(
             ):
                 reply = appointment_conversation.respond(sender, text)
             elif survey_active or survey_start:
+                reply = survey_conversation.respond(sender, text)
                 if survey_active:
                     faq = normalize_faq(faq_store(config.state_dir).read())
                     configured_reply, _ = reply_for(faq, text)
                     faq_match = faq_catalog.match(text)
-                    if faq_match["confidence"] == "high":
+                    if reply is None and faq_match["confidence"] == "high":
                         reply = _render_faq_answer(faq_match["faq"])
-                    elif configured_reply:
+                    elif reply is None and configured_reply:
                         reply = configured_reply
                 if reply is None and service_menu.handles_message(sender, text):
                     reply, form_id, source_menu = service_menu.respond_with_action(sender, text)
@@ -1288,8 +1274,6 @@ def create_app(
                             reply = lead_result["reply"]
                         except KeyError:
                             reply = "此服务暂时无法提交需求，请稍后再试。"
-                if reply is None:
-                    reply = survey_conversation.respond(sender, text)
             elif resource_pickup is not None:
                 reply = resource_pickup["reply"]
                 if resource_pickup.get("kind") == "file":

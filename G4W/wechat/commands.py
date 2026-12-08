@@ -19,7 +19,7 @@ COMMAND_GROUPS = [
         ("⏹️", "/stop", "停止当前线程里的运行任务"),
         ("⏰", "/checkin <min>-<max>", "设置主动 check-in 间隔，单位分钟"),
         ("📣", "/turn status, /turn on, /turn off", "查看、开启或关闭中间 turn 回复显示"),
-        ("🧾", "/input status, /input on, /input off", "查看、开启或关闭完整LLM Input快照"),
+        ("🧾", "/input status, /input on, /input off", "查看、开启或关闭完整模型输入快照"),
         ("🧩", "/chunk <number>", "调整微信短回复合并的最小字符数"),
     ]),
     ("👤", "个人配置", [

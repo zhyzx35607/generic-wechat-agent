@@ -25,33 +25,38 @@ from .journal import ChannelJournal
 
 log = logging.getLogger(__name__)
 BINDING = "local:owner"
-HELP = """Try /remember subject | predicate | value, /recall [subject], /search words,
- /remind ISO-time-with-offset | message, /research query, or /status.
- Use the console’s Memory tab to erase a topic with approval."""
+HELP = """可用指令：
+/remember 主题 | 属性 | 内容，用于保存信息
+/recall [主题]，用于查看已保存的信息
+/search 关键词，用于搜索资料
+/remind 带时区的时间 | 提醒内容，用于设置提醒
+/research 主题，用于启动后台任务
+/status，用于查看当前状态
+如需删除主题，请在控制台的记忆页面查看并确认。"""
 
 
 def clean(value: str, limit: int = 1_000) -> str:
     value = value.strip()
     if not value or len(value) > limit:
-        raise ValueError(f"Enter between 1 and {limit} characters.")
+        raise ValueError(f"请输入 1 至 {limit} 个字符。")
     return value
 
 
 def fields(value: str, count: int) -> list[str]:
     parts = value.split("|")
     if len(parts) != count:
-        raise ValueError(f"Separate the {count} fields with a vertical bar (|).")
+        raise ValueError(f"请使用竖线（|）分隔 {count} 个字段。")
     return [clean(part) for part in parts]
 
 
 def due_at(value) -> float:
     if isinstance(value, str) and datetime.fromisoformat(value.strip().replace("Z", "+00:00")).tzinfo is None:
-        raise ValueError("Reminder time must include a timezone offset.")
+        raise ValueError("提醒时间必须包含时区偏移量。")
     try:
         due = parse_due_at(value)
         datetime.fromtimestamp(due, timezone.utc)
     except (OverflowError, OSError) as exc:
-        raise ValueError("Reminder time is outside the supported range.") from exc
+        raise ValueError("提醒时间超出支持范围。") from exc
     return due
 
 
@@ -59,7 +64,7 @@ def configured_responder(model: str) -> Callable[[str, list[dict]], str]:
     base_url = os.environ.get("G4W_MODEL_BASE_URL", "").rstrip("/")
     secret = os.environ.get("G4W_MODEL_API_KEY", "")
     if not base_url:
-        raise ValueError("G4W_MODEL_BASE_URL is required when model mode is enabled.")
+        raise ValueError("启用模型模式时必须设置 G4W_MODEL_BASE_URL。")
 
     def respond(text: str, facts: list[dict]) -> str:
         import json
@@ -204,10 +209,10 @@ class PersonalRuntime:
                 ])
             except Exception:
                 log.warning("Configured model did not return a reply")
-                return "The model could not respond. Local memory, search and scheduling remain available."
+                return "模型暂时无法回复，本地记忆、搜索和提醒功能仍可使用。"
         excerpts = [f"{item['title']}: {item['text'][:500]}" for item in documents]
         matches = (self.format_facts(facts).splitlines() if facts else []) + excerpts
-        return "\n".join(matches) if matches else f"No matching current facts or documents.\n\n{HELP}"
+        return "\n".join(matches) if matches else f"没有找到匹配的信息或资料。\n\n{HELP}"
 
     def _command(self, command: str, arg: str, source: str) -> str:
         if command == "/help":
@@ -215,7 +220,7 @@ class PersonalRuntime:
         if command == "/remember":
             subject, predicate, obj = fields(arg, 3)
             self.remember(subject, predicate, obj, source=source)
-            return f"Saved current fact: {subject} · {predicate} → {obj}"
+            return f"已保存信息：{subject} · {predicate} → {obj}"
         if command == "/recall":
             facts = self.graph.current(subject=arg or None)[:20]
             for fact in facts:
@@ -223,22 +228,22 @@ class PersonalRuntime:
             return self.format_facts(facts)
         if command == "/search":
             hits = self.knowledge.search(clean(arg, 512))
-            return "\n\n".join(f"{item['title']} — {item['text'][:280]}" for item in hits) or "No matching chunks."
+            return "\n\n".join(f"{item['title']} — {item['text'][:280]}" for item in hits) or "没有找到匹配的资料片段。"
         if command == "/remind":
             when, content = fields(arg, 2)
             job = self.schedule(content, when)
-            return f"Reminder scheduled: {job['id']}"
+            return f"已设置提醒：{job['id']}"
         if command == "/research":
-            return f"Research workflow started: {self.research(clean(arg))}"
+            return f"已启动研究任务：{self.research(clean(arg))}"
         if command == "/status":
-            return f"{len(self.graph.current())} current facts; {len(self.dag.snapshot())} workflows."
+            return f"当前信息 {len(self.graph.current())} 条，后台任务 {len(self.dag.snapshot())} 项。"
         if command == "/forget":
-            return "Use the console’s Memory tab to review and approve permanent erasure."
-        return f"Unknown command.\n\n{HELP}"
+            return "请在控制台的记忆页面查看并确认永久删除请求。"
+        return f"未知指令。\n\n{HELP}"
 
     @staticmethod
     def format_facts(facts) -> str:
-        return "\n".join(f"{fact.subject} · {fact.predicate} → {fact.object}" for fact in facts) or "No current facts."
+        return "\n".join(f"{fact.subject} · {fact.predicate} → {fact.object}" for fact in facts) or "暂无已保存的信息。"
 
     def remember(self, subject, predicate, obj, *, source=None, confidence=1) -> dict:
         fact = self.graph.add_fact(clean(subject), clean(predicate), clean(obj), source_turn_id=source, confidence=confidence)
@@ -247,7 +252,7 @@ class PersonalRuntime:
     def schedule(self, content, when, recurrence: int = 0) -> dict:
         due = due_at(when)
         if not 0 <= recurrence <= 31_536_000:
-            raise ValueError("Invalid reminder recurrence.")
+            raise ValueError("提醒重复间隔无效。")
         return self.schedules.create(BINDING, "owner", clean(content), due, recurrence_seconds=recurrence)
 
     def research(self, query: str, follow_up: str | float | None = None) -> str:
@@ -272,9 +277,9 @@ class PersonalRuntime:
     def approve_erasure(self, run_id: str) -> None:
         snapshot = self.dag.snapshot(run_id)
         if len(snapshot["steps"]) != 1 or snapshot["steps"][0]["tool"] != "erase_topic":
-            raise ValueError("This workflow is not an erasure request.")
+            raise ValueError("此任务不是删除请求。")
         if snapshot["status"] != "awaiting_approval":
-            raise ValueError("This workflow is not waiting for approval.")
+            raise ValueError("此任务当前不需要审批。")
         token = self.policy.issue_approval("erase_topic", run_id, "erase")
         self.dag.approve(run_id, "erase", token)
         # A previous task may still be exiting while its state is visible.
@@ -320,7 +325,7 @@ class PersonalRuntime:
         facts = context.results["memory"]
         lines = [f"{item['title']}: {item['text'][:200]}" for item in hits]
         lines.extend(f"{fact['subject']} · {fact['predicate']}: {fact['object']}" for fact in facts)
-        return {"summary": "\n".join(lines) or "No matching source material.", "chunks": len(hits), "facts": len(facts)}
+        return {"summary": "\n".join(lines) or "没有找到匹配的来源资料。", "chunks": len(hits), "facts": len(facts)}
 
     async def _archive(self, *, title: str, context) -> dict:
         start = datetime.fromtimestamp(self.clock(), SHANGHAI)

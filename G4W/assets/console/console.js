@@ -9,9 +9,9 @@
   let serviceMenu = null;
   let appointmentSettings = null;
   const appointmentDays = [
-    {key: "mon", label: "Monday"}, {key: "tue", label: "Tuesday"}, {key: "wed", label: "Wednesday"},
-    {key: "thu", label: "Thursday"}, {key: "fri", label: "Friday"}, {key: "sat", label: "Saturday"},
-    {key: "sun", label: "Sunday"},
+    {key: "mon", label: "星期一"}, {key: "tue", label: "星期二"}, {key: "wed", label: "星期三"},
+    {key: "thu", label: "星期四"}, {key: "fri", label: "星期五"}, {key: "sat", label: "星期六"},
+    {key: "sun", label: "星期日"},
   ];
   let leadCapture = {forms: [], keyword_triggers: []};
   let renderedLeadFormId = "";
@@ -27,15 +27,15 @@
   let beginResourceEdit = null;
   let readerPolls = [];
   const orderFields = [
-    {key: "order_number", label: "Order number", required: true},
-    {key: "phone_suffix", label: "Phone number suffix", required: true},
-    {key: "status", label: "Current status", required: true},
-    {key: "tracking_info", label: "Tracking information"},
-    {key: "carrier", label: "Carrier"},
-    {key: "tracking_number", label: "Tracking number"},
-    {key: "tracking_url", label: "Tracking URL"},
-    {key: "next_step", label: "Next step"},
-    {key: "support_instructions", label: "Support instructions"},
+    {key: "order_number", label: "订单编号", required: true},
+    {key: "phone_suffix", label: "手机号后几位", required: true},
+    {key: "status", label: "当前状态", required: true},
+    {key: "tracking_info", label: "物流信息"},
+    {key: "carrier", label: "承运方"},
+    {key: "tracking_number", label: "物流单号"},
+    {key: "tracking_url", label: "物流网址"},
+    {key: "next_step", label: "后续步骤"},
+    {key: "support_instructions", label: "支持说明"},
   ];
   const tokenKey = "g4w-console-token";
   const authHeaders = () => {
@@ -45,14 +45,14 @@
   const api = async (path, options = {}) => {
     const response = await fetch(path, { ...options, headers: {"Content-Type": "application/json", ...authHeaders(), ...(options.headers || {})} });
     const data = await response.json().catch(() => ({}));
-    if (!response.ok) { const error = new Error(data.detail || "Request failed"); error.status = response.status; throw error; }
+    if (!response.ok) { const error = new Error(data.detail || "请求失败。"); error.status = response.status; throw error; }
     return data;
   };
   const esc = (value) => String(value ?? "").replace(/[&<>"']/g, (char) => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"})[char]);
   const message = (who, text) => {
     const el = document.createElement("article"); el.className = "message " + who;
-    const avatar = document.createElement("div"); avatar.className = "avatar"; avatar.textContent = who === "user" ? "Y" : "G";
-    const body = document.createElement("div"); const name = document.createElement("span"); name.className = "speaker"; name.textContent = who === "user" ? "You" : "G4W";
+    const avatar = document.createElement("div"); avatar.className = "avatar"; avatar.textContent = who === "user" ? "我" : "G";
+    const body = document.createElement("div"); const name = document.createElement("span"); name.className = "speaker"; name.textContent = who === "user" ? "您" : "G4W";
     const p = document.createElement("p"); p.textContent = text; body.append(name, p); el.append(avatar, body); return el;
   };
   let toastTimer;
@@ -63,10 +63,10 @@
     clearTimeout(toastTimer);
     toastTimer = setTimeout(() => dialog.close(), 2200);
   };
-  const showError = (error) => toast(error.message || "Something went wrong");
+  const showError = (error) => toast(error.message || "出了点问题，请稍后重试。");
   const starterServiceMenu = () => ({
     title: "访客帮助",
-    entry_keywords: ["访客帮助", "visitor help", "help menu"],
+    entry_keywords: ["访客帮助", "帮助菜单"],
     welcome: "欢迎咨询。请选择一个数字查看帮助。",
     nodes: [
       {number: "1", label: "营业时间", answer: "示例：工作日 9:00–18:00。请发布前改为实际营业时间，并补充节假日安排。"},
@@ -79,10 +79,10 @@
   });
   const normalizeServiceMenu = (value) => {
     if (!value || typeof value !== "object" || !Array.isArray(value.nodes)) {
-      throw new Error("Menu JSON must include a nodes array.");
+      throw new Error("菜单 JSON 必须包含 nodes 数组。");
     }
     const normalizeNodes = (nodes) => nodes.map((node) => {
-      if (!node || typeof node !== "object") throw new Error("Each menu choice must be an object.");
+      if (!node || typeof node !== "object") throw new Error("每个菜单选项都必须是对象。");
       const normalized = {number: String(node.number ?? ""), label: String(node.label ?? "")};
       if (Array.isArray(node.children)) normalized.children = normalizeNodes(node.children);
       else {
@@ -104,7 +104,7 @@
     status.classList.toggle("menu-published", published);
   };
   const markMenuDraft = () => {
-    setMenuStatus("Unpublished edits", false);
+    setMenuStatus("有未发布的修改", false);
   };
   const addMenuField = (labelText, value, onInput, options = {}) => {
     const label = document.createElement("label");
@@ -119,7 +119,7 @@
     label.append(input);
     return label;
   };
-  const fillLeadFormSelect = (select, value, emptyLabel = "No lead form") => {
+  const fillLeadFormSelect = (select, value, emptyLabel = "不关联需求表单") => {
     select.replaceChildren();
     const none = document.createElement("option");
     none.value = "";
@@ -135,7 +135,7 @@
     if (value && select.value !== value) {
       const missing = document.createElement("option");
       missing.value = value;
-      missing.textContent = "Unavailable form (" + value + ")";
+      missing.textContent = "表单不可用（" + value + ")";
       select.append(missing);
       select.value = value;
     }
@@ -150,18 +150,18 @@
         card.className = "menu-node" + (depth ? " nested" : "");
         const row = document.createElement("div");
         row.className = "menu-node-row";
-        const number = addMenuField("Number", node.number, (value) => { node.number = value; markMenuDraft(); renderMenuPreview(); }, {maxLength: 12});
+        const number = addMenuField("序号", node.number, (value) => { node.number = value; markMenuDraft(); renderMenuPreview(); }, {maxLength: 12});
         number.classList.add("menu-number-field");
-        const label = addMenuField("Choice label", node.label, (value) => { node.label = value; markMenuDraft(); renderMenuPreview(); }, {maxLength: 120});
+        const label = addMenuField("选项名称", node.label, (value) => { node.label = value; markMenuDraft(); renderMenuPreview(); }, {maxLength: 120});
         label.classList.add("menu-label-field");
         const kind = document.createElement("span");
         kind.className = "menu-node-kind";
-        kind.textContent = Array.isArray(node.children) ? "Branch" : "Answer";
+        kind.textContent = Array.isArray(node.children) ? "分组" : "回复";
         const remove = document.createElement("button");
         remove.type = "button";
         remove.className = "menu-remove";
-        remove.textContent = "Remove";
-        remove.setAttribute("aria-label", "Remove " + (node.label || "menu choice"));
+        remove.textContent = "删除";
+        remove.setAttribute("aria-label", "删除" + (node.label || "菜单选项"));
         remove.addEventListener("click", () => {
           nodes.splice(index, 1);
           markMenuDraft();
@@ -179,18 +179,18 @@
           const addAnswer = document.createElement("button");
           addAnswer.type = "button";
           addAnswer.className = "secondary";
-          addAnswer.textContent = "Add answer";
+          addAnswer.textContent = "添加回复";
           addAnswer.addEventListener("click", () => {
-            node.children.push({number: nextMenuNumber(node.children), label: "New answer", answer: ""});
+            node.children.push({number: nextMenuNumber(node.children), label: "新回复", answer: ""});
             markMenuDraft();
             renderServiceMenuEditor();
           });
           const addBranch = document.createElement("button");
           addBranch.type = "button";
           addBranch.className = "secondary";
-          addBranch.textContent = "Add branch";
+          addBranch.textContent = "添加分组";
           addBranch.addEventListener("click", () => {
-            node.children.push({number: nextMenuNumber(node.children), label: "New branch", children: []});
+            node.children.push({number: nextMenuNumber(node.children), label: "新分组", children: []});
             markMenuDraft();
             renderServiceMenuEditor();
           });
@@ -199,14 +199,14 @@
           renderNodes(node.children, children, depth + 1);
           card.append(children);
         } else {
-          const answer = addMenuField("Answer", node.answer, (value) => { node.answer = value; markMenuDraft(); renderMenuPreview(); }, {multiline: true, maxLength: 2000});
+          const answer = addMenuField("回复内容", node.answer, (value) => { node.answer = value; markMenuDraft(); renderMenuPreview(); }, {multiline: true, maxLength: 2000});
           answer.classList.add("menu-answer-field");
           const action = document.createElement("label");
           action.className = "menu-node-field menu-lead-form-field";
-          action.textContent = "Lead form action";
+          action.textContent = "需求表单操作";
           const form = document.createElement("select");
           fillLeadFormSelect(form, node.lead_form_id);
-          form.setAttribute("aria-label", "Lead form action");
+          form.setAttribute("aria-label", "需求表单操作");
           form.addEventListener("change", () => {
             if (form.value) node.lead_form_id = form.value;
             else delete node.lead_form_id;
@@ -223,7 +223,7 @@
     if (!serviceMenu.nodes.length) {
       const empty = document.createElement("p");
       empty.className = "menu-tree-empty";
-      empty.textContent = "Add an answer or branch to start the menu.";
+      empty.textContent = "请添加回复或分组来创建菜单。";
       tree.append(empty);
     }
   };
@@ -231,22 +231,22 @@
     const preview = $("menu-preview");
     preview.replaceChildren();
     const heading = document.createElement("strong");
-    heading.textContent = serviceMenu.title || "Guided help";
+    heading.textContent = serviceMenu.title || "服务菜单";
     preview.append(heading);
     if (previewExited) {
       const closed = document.createElement("p");
-      closed.textContent = "The follower has exited the menu.";
+      closed.textContent = "用户已退出菜单。";
       const restart = document.createElement("button");
       restart.type = "button";
       restart.className = "menu-preview-control";
-      restart.textContent = "Preview again";
+      restart.textContent = "再次预览";
       restart.addEventListener("click", () => { previewExited = false; previewPath = []; previewAnswer = null; renderMenuPreview(); });
       preview.append(closed, restart);
       return;
     }
     if (!previewPath.length && !previewAnswer) {
       const welcome = document.createElement("p");
-      welcome.textContent = serviceMenu.welcome || "Choose a number to continue.";
+      welcome.textContent = serviceMenu.welcome || "请回复数字继续。";
       preview.append(welcome);
     }
     if (previewAnswer !== null) {
@@ -268,7 +268,7 @@
       select.addEventListener("click", () => {
         if (Array.isArray(node.children)) previewPath.push(index);
       else previewAnswer = node.lead_form_id
-        ? "Starts the “" + ((leadCapture.forms || []).find((form) => form.id === node.lead_form_id)?.name || node.lead_form_id) + "” request form."
+        ? "开始填写“" + ((leadCapture.forms || []).find((form) => form.id === node.lead_form_id)?.name || node.lead_form_id) + "”需求表单。"
         : node.answer || "";
         renderMenuPreview();
       });
@@ -278,7 +278,7 @@
     if (!choices.length) {
       const empty = document.createElement("li");
       empty.className = "menu-tree-empty";
-      empty.textContent = "No choices in this branch yet.";
+      empty.textContent = "此分组中暂无选项。";
       choiceList.append(empty);
     }
     preview.append(choiceList);
@@ -293,16 +293,16 @@
       button.addEventListener("click", action);
       controls.append(button);
     };
-    addControl("Back", () => {
+    addControl("返回", () => {
       previewAnswer = null;
       previewPath.pop();
       renderMenuPreview();
     }, !previewPath.length);
-    addControl("Home", () => { previewPath = []; previewAnswer = null; renderMenuPreview(); });
-    addControl("Exit (0)", () => { previewExited = true; previewAnswer = null; renderMenuPreview(); });
+    addControl("首页", () => { previewPath = []; previewAnswer = null; renderMenuPreview(); });
+    addControl("退出（0）", () => { previewExited = true; previewAnswer = null; renderMenuPreview(); });
     preview.append(controls);
     const hint = document.createElement("small");
-    hint.textContent = "Follower commands: back · home · 0 to exit";
+    hint.textContent = "用户端指令：回复“返回”或“首页”，发送“0”退出。";
     preview.append(hint);
   };
   const renderServiceMenuEditor = () => {
@@ -315,7 +315,7 @@
   const loadServiceMenu = async () => {
     const data = await api("/api/service-menu");
     serviceMenu = data.menu ? normalizeServiceMenu(data.menu) : starterServiceMenu();
-    setMenuStatus(data.published ? "Published" : "Draft", Boolean(data.published));
+    setMenuStatus(data.published ? "已发布" : "草稿", Boolean(data.published));
     renderServiceMenuEditor();
   };
   const bindServiceMenuEditor = () => {
@@ -326,12 +326,12 @@
     });
     $("menu-welcome").addEventListener("input", (event) => { serviceMenu.welcome = event.currentTarget.value; markMenuDraft(); renderMenuPreview(); });
     $("menu-add-answer").addEventListener("click", () => {
-      serviceMenu.nodes.push({number: nextMenuNumber(serviceMenu.nodes), label: "New answer", answer: ""});
+      serviceMenu.nodes.push({number: nextMenuNumber(serviceMenu.nodes), label: "新回复", answer: ""});
       markMenuDraft();
       renderServiceMenuEditor();
     });
     $("menu-add-branch").addEventListener("click", () => {
-      serviceMenu.nodes.push({number: nextMenuNumber(serviceMenu.nodes), label: "New branch", children: []});
+      serviceMenu.nodes.push({number: nextMenuNumber(serviceMenu.nodes), label: "新分组", children: []});
       markMenuDraft();
       renderServiceMenuEditor();
     });
@@ -341,9 +341,9 @@
       try {
         const published = await api("/api/service-menu", {method: "PUT", body: JSON.stringify(serviceMenu)});
         if (published.menu) serviceMenu = normalizeServiceMenu(published.menu);
-        setMenuStatus("Published", true);
+        setMenuStatus("已发布", true);
         renderServiceMenuEditor();
-        toast("Guided menu published");
+        toast("服务菜单已发布");
       } catch (error) {
         showError(error);
       } finally {
@@ -370,14 +370,37 @@
         previewExited = false;
         markMenuDraft();
         renderServiceMenuEditor();
-        toast("Menu imported. Publish it to make it live.");
+        toast("菜单已导入，请发布后生效。");
       } catch (error) {
-        showError(new Error("Could not import menu JSON: " + error.message));
+        showError(new Error("导入菜单 JSON 失败：" + error.message));
       } finally {
         event.currentTarget.value = "";
       }
     });
   };
+  const workflowStatusLabel = (status) => ({
+    pending: "等待执行", awaiting_approval: "等待确认", running: "运行中", succeeded: "已完成",
+    completed: "已完成", needs_input: "需要补充信息", sleeping: "休眠中", failed: "失败",
+    cancelled: "已取消", blocked: "已阻塞",
+  }[status] || "其他状态");
+  const eventKindLabel = (kind) => ({
+    timeline: "日程事件", chat: "网页对话", "webhook.reply": "接口回复", reminder: "提醒",
+  }[kind] || "其他事件");
+  const eventChannelLabel = (channel) => ({
+    web: "网页聊天", webhook: "接口", cli: "命令行", weixin: "微信",
+  }[channel] || "");
+  const historyStatusLabel = (status) => ({
+    superseded: "已更新", erased: "已删除", expired: "已过期",
+  }[status] || "历史记录");
+  const auditToolLabel = (tool) => ({
+    knowledge_search: "搜索知识库", memory_lookup: "查询记忆", summarize_results: "整理结果",
+    archive_timeline: "归档到日程", schedule_follow_up: "设置后续提醒", erase_topic: "删除主题",
+  }[tool] || "其他操作");
+  const auditValueLabel = (value) => ({
+    allowed: "已允许", denied: "已拒绝", read_only: "只读", local_write: "本地写入",
+    destructive: "高风险操作", unregistered_tool: "工具未登记", policy_changed: "策略已变更",
+    approval_required: "需要确认", quota_exhausted: "已达操作上限",
+  }[value] || "其他状态");
   const render = (state, events = []) => {
     const conversation = events.filter((item) => item.kind === "chat" && item.data.channel === "web");
     const signature = conversation.map((item) => item.id).join(",");
@@ -392,25 +415,25 @@
     const erasure = events.filter((event) => event.kind === "privacy.erased").at(-1)?.id;
     if (latestErasure !== null && erasure && latestErasure !== erasure) {
       $("search-results").classList.add("empty");
-      $("search-results").textContent = "Search indexed documents.";
+      $("search-results").textContent = "搜索已索引的资料。";
     }
     latestErasure = erasure || 0;
     renderApprovals(state.workflows || []);
     const current = state.current || []; $("fact-count").textContent = String(current.length); $("facts").classList.toggle("empty", current.length === 0);
-    $("facts").innerHTML = current.length ? current.map((fact) => '<div class="fact"><strong>' + esc(fact.subject) + ' · ' + esc(fact.predicate) + '</strong><small>' + esc(fact.object) + ' · ' + Math.round((fact.confidence || 0) * 100) + '% confidence</small></div>').join("") : "No saved facts yet.";
-    $("history").innerHTML = (state.history || []).filter((fact) => fact.status !== "current").slice().reverse().slice(0,5).map((fact) => '<div class="history-item">' + esc(fact.subject) + ' · ' + esc(fact.predicate) + ': ' + esc(fact.object) + ' (' + esc(fact.status) + ')</div>').join("");
+    $("facts").innerHTML = current.length ? current.map((fact) => '<div class="fact"><strong>' + esc(fact.subject) + ' · ' + esc(fact.predicate) + '</strong><small>' + esc(fact.object) + ' · ' + Math.round((fact.confidence || 0) * 100) + '% 置信度</small></div>').join("") : "暂无已保存的信息。";
+    $("history").innerHTML = (state.history || []).filter((fact) => fact.status !== "current").slice().reverse().slice(0,5).map((fact) => '<div class="history-item">' + esc(fact.subject) + ' · ' + esc(fact.predicate) + ': ' + esc(fact.object) + '（' + esc(historyStatusLabel(fact.status)) + '）</div>').join("");
     const entries = []; for (const day of state.timeline || []) for (const item of day.events || []) entries.push({kind:"timeline",title:item.title,when:item.startAt,note:item.note});
     for (const event of events) {
       if (event.kind === "erased") continue;
-      entries.push({kind:event.kind,title:event.data?.text || event.data?.reply || event.kind,when:new Date(event.created_at * 1000).toISOString(),note:event.data?.channel || ""});
+      entries.push({kind:event.kind,title:event.data?.text || event.data?.reply || "",when:new Date(event.created_at * 1000).toISOString(),note:eventChannelLabel(event.data?.channel)});
     }
     entries.sort((a,b) => Date.parse(b.when || 0) - Date.parse(a.when || 0)); $("event-count").textContent = String(entries.length); $("timeline").classList.toggle("empty",entries.length === 0);
-    $("timeline").innerHTML = entries.slice(0,25).map((item) => '<div class="event"><span class="tag">' + esc(item.kind) + '</span><strong>' + esc(item.title) + '</strong><time>' + esc(item.when ? new Date(item.when).toLocaleString() : "") + ' ' + esc(item.note || "") + '</time></div>').join("") || "The event stream will appear here.";
-    $("workflow-list").classList.toggle("empty",!(state.workflows || []).length); $("workflow-list").innerHTML = (state.workflows || []).slice().reverse().slice(0,5).map((run) => '<div class="workflow"><strong>' + esc(run.id) + ' <span>' + esc(run.status) + '</span></strong><ol>' + (run.steps || []).map((step) => '<li>' + esc(step.tool) + ' — ' + esc(step.status) + (step.error ? ' (' + esc(step.error) + ')' : '') + '</li>').join("") + '</ol></div>').join("") || "No recent workflows.";
-    $("audit").innerHTML = (state.audit || []).slice().reverse().slice(0,20).map((item) => '<div class="audit-item">' + esc(item.tool || item.action || "Tool") + ' · ' + esc(item.decision || item.level || "") + '<small>' + esc(item.reason || item.created_at || "") + '</small></div>').join("");
+    $("timeline").innerHTML = entries.slice(0,25).map((item) => '<div class="event"><span class="tag">' + esc(eventKindLabel(item.kind)) + '</span><strong>' + esc(item.title) + '</strong><time>' + esc(item.when ? new Date(item.when).toLocaleString("zh-CN") : "") + ' ' + esc(item.note || "") + '</time></div>').join("") || "事件记录会显示在这里。";
+    $("workflow-list").classList.toggle("empty",!(state.workflows || []).length); $("workflow-list").innerHTML = (state.workflows || []).slice().reverse().slice(0,5).map((run) => '<div class="workflow"><strong>' + esc(run.id) + ' <span>' + esc(workflowStatusLabel(run.status)) + '</span></strong><ol>' + (run.steps || []).map((step) => '<li>' + esc(auditToolLabel(step.tool)) + ' — ' + esc(workflowStatusLabel(step.status)) + (step.error ? '（执行错误：' + esc(step.error) + '）' : '') + '</li>').join("") + '</ol></div>').join("") || "暂无近期任务。";
+    $("audit").innerHTML = (state.audit || []).slice().reverse().slice(0,20).map((item) => '<div class="audit-item">' + esc(auditToolLabel(item.tool || item.action)) + ' · ' + esc(auditValueLabel(item.decision || item.level)) + '<small>' + esc(item.reason ? auditValueLabel(item.reason) : item.created_at || "") + '</small></div>').join("");
     const jobs = (state.reminders || []).filter((job) => job.status === "scheduled"); $("reminders").classList.toggle("empty",!jobs.length);
-    $("reminders").innerHTML = jobs.map((job) => '<div class="reminder"><span>' + esc(job.content) + '<br><small>' + esc(new Date(job.dueAt * 1000).toLocaleString()) + '</small></span><button data-cancel="' + esc(job.id) + '" aria-label="Cancel reminder">×</button></div>').join("") || "No upcoming reminders.";
-    $("reminders").querySelectorAll("[data-cancel]").forEach((button) => button.addEventListener("click", async () => { try { await api("/api/reminders/" + encodeURIComponent(button.dataset.cancel),{method:"DELETE"}); await refresh(); toast("Reminder cancelled"); } catch(error) { showError(error); } }));
+    $("reminders").innerHTML = jobs.map((job) => '<div class="reminder"><span>' + esc(job.content) + '<br><small>' + esc(new Date(job.dueAt * 1000).toLocaleString("zh-CN")) + '</small></span><button data-cancel="' + esc(job.id) + '" aria-label="取消提醒">×</button></div>').join("") || "暂无待办提醒。";
+    $("reminders").querySelectorAll("[data-cancel]").forEach((button) => button.addEventListener("click", async () => { try { await api("/api/reminders/" + encodeURIComponent(button.dataset.cancel),{method:"DELETE"}); await refresh(); toast("提醒已取消"); } catch(error) { showError(error); } }));
   };
   const refresh = async () => {
     const sequence = ++refreshSequence;
@@ -436,7 +459,7 @@
     if (!leadCapture.forms.length) {
       const empty = document.createElement("option");
       empty.value = "";
-      empty.textContent = "Add a form to begin";
+      empty.textContent = "请先添加需求表单";
       selector.append(empty);
     } else {
       for (const form of leadCapture.forms) {
@@ -472,13 +495,13 @@
         label.append(input);
         row.append(label);
       };
-      addInput("Field key", "lead-field-key", value.key || "field_" + (index + 1));
-      addInput("Prompt label", "lead-field-label", value.label || "");
-      addInput("Required", "lead-field-required", value.required, "checkbox");
+      addInput("字段标识", "lead-field-key", value.key || "field_" + (index + 1));
+      addInput("显示名称", "lead-field-label", value.label || "");
+      addInput("必填", "lead-field-required", value.required, "checkbox");
       const remove = document.createElement("button");
       remove.type = "button";
       remove.className = "lead-remove";
-      remove.textContent = "Remove";
+      remove.textContent = "删除";
       remove.addEventListener("click", () => {
         form.fields = readLeadFormFields();
         form.fields.splice(index, 1);
@@ -493,22 +516,22 @@
       const row = document.createElement("div");
       row.className = "lead-trigger-row";
       const keywordLabel = document.createElement("label");
-      keywordLabel.textContent = "Keyword";
+      keywordLabel.textContent = "关键词";
       const keyword = document.createElement("input");
       keyword.className = "lead-trigger-keyword";
       keyword.maxLength = 80;
       keyword.value = trigger.keyword || "";
       keywordLabel.append(keyword);
       const formLabel = document.createElement("label");
-      formLabel.textContent = "Form";
+      formLabel.textContent = "表单";
       const formSelect = document.createElement("select");
       formSelect.className = "lead-trigger-form";
-      fillLeadFormSelect(formSelect, trigger.form_id, "Choose form");
+      fillLeadFormSelect(formSelect, trigger.form_id, "选择表单");
       formLabel.append(formSelect);
       const remove = document.createElement("button");
       remove.type = "button";
       remove.className = "lead-remove";
-      remove.textContent = "Remove";
+      remove.textContent = "删除";
       remove.addEventListener("click", () => {
         leadCapture.keyword_triggers = readLeadTriggers();
         leadCapture.keyword_triggers.splice(index, 1);
@@ -522,7 +545,7 @@
     const data = await api("/api/lead-capture/forms");
     leadCapture = {forms: data.forms || [], keyword_triggers: data.keyword_triggers || []};
     renderLeadFormEditor();
-    $("lead-capture-status").textContent = "Ready";
+    $("lead-capture-status").textContent = "已就绪";
   };
   const saveLeadForms = async () => {
     const form = selectedLeadForm();
@@ -532,14 +555,14 @@
       form.fields = readLeadFormFields();
     }
     leadCapture.keyword_triggers = readLeadTriggers();
-    if (!leadCapture.forms.length) throw new Error("Add at least one lead form before saving.");
+    if (!leadCapture.forms.length) throw new Error("请至少添加一个需求表单后再保存。");
     for (const item of leadCapture.forms) {
       if (!item.id || !item.name || !item.consent_text || !item.fields.length || item.fields.some((field) => !field.key || !field.label)) {
-        throw new Error("Each form needs a name, consent text, and at least one labeled field with a key.");
+        throw new Error("每个表单都必须填写名称和授权说明，并至少添加一个带字段标识的字段。");
       }
     }
     if (leadCapture.keyword_triggers.some((trigger) => !trigger.keyword || !trigger.form_id)) {
-      throw new Error("Each keyword trigger needs a keyword and form.");
+      throw new Error("每个关键词触发规则都必须填写关键词并选择表单。");
     }
     const saved = await api("/api/lead-capture/forms", {
       method: "PUT", body: JSON.stringify(leadCapture),
@@ -548,8 +571,8 @@
     renderLeadFormEditor();
     renderFaqGroups(readFaqGroups());
     if (serviceMenu) renderServiceMenuEditor();
-    $("lead-capture-status").textContent = "Saved";
-    toast("Lead forms saved");
+    $("lead-capture-status").textContent = "已保存";
+    toast("需求表单已保存");
   };
   $("lead-form-select").addEventListener("change", () => {
     const previousForm = leadCapture.forms.find((form) => String(form.id) === renderedLeadFormId);
@@ -563,7 +586,7 @@
   });
   $("lead-form-add").addEventListener("click", () => {
     leadCapture.forms.push({
-      id: "form-" + Date.now(), name: "New request form", consent_text: "请同意我们为处理本次请求收集并使用您提供的信息。",
+      id: "form-" + Date.now(), name: "需求登记表", consent_text: "请同意我们为处理本次请求收集并使用您提供的信息。",
       fields: [
         {key: "name", label: "姓名", required: true},
         {key: "phone", label: "联系电话", required: true},
@@ -580,7 +603,7 @@
     const form = selectedLeadForm();
     if (!form) return;
     form.fields = readLeadFormFields();
-    form.fields.push({key: "field_" + (form.fields.length + 1), label: "New field", required: false});
+    form.fields.push({key: "field_" + (form.fields.length + 1), label: "新字段", required: false});
     renderLeadFormEditor();
   });
   $("lead-trigger-add").addEventListener("click", () => {
@@ -601,7 +624,7 @@
     if (!groups.length) {
       const empty = document.createElement("p");
       empty.className = "empty";
-      empty.textContent = "No FAQ topics yet. Add one for your hours, pricing, directions, or contact details.";
+      empty.textContent = "暂无常见问题。可添加营业时间、价格、地址或联系方式等信息。";
       container.append(empty);
     }
     for (const [index, group] of groups.entries()) {
@@ -610,10 +633,10 @@
       const heading = document.createElement("div");
       heading.className = "faq-group-heading";
       const title = document.createElement("span");
-      title.textContent = group.name || "New topic";
+      title.textContent = group.name || "新主题";
       const remove = document.createElement("button");
       remove.type = "button";
-      remove.textContent = "Remove";
+      remove.textContent = "删除";
       remove.addEventListener("click", () => {
         const updated = readFaqGroups();
         updated.splice(index, 1);
@@ -630,15 +653,15 @@
         if (multiline) input.rows = 3;
         label.append(input);
         row.append(label);
-        if (className === "faq-name") input.addEventListener("input", () => { title.textContent = input.value || "New topic"; });
+        if (className === "faq-name") input.addEventListener("input", () => { title.textContent = input.value || "新主题"; });
       };
       row.append(heading);
-      addField("Topic name", "faq-name", group.name, "营业时间");
-      addField("Keywords, separated by commas", "faq-keywords", (group.keywords || []).join(", "), "营业时间, 几点营业");
-      addField("Reply text", "faq-answer", group.answer, "Enter the answer customers should receive.", true);
+      addField("主题名称", "faq-name", group.name, "营业时间");
+      addField("关键词，多个词语请用逗号分隔", "faq-keywords", (group.keywords || []).join(", "), "营业时间, 几点营业");
+      addField("回复内容", "faq-answer", group.answer, "填写希望回复给用户的内容。", true);
       const actionLabel = document.createElement("label");
       actionLabel.className = "faq-lead-action";
-      actionLabel.append(document.createTextNode("Start a guided request form"));
+      actionLabel.append(document.createTextNode("开始填写需求表单"));
       const action = document.createElement("select");
       action.className = "faq-lead-form";
       fillLeadFormSelect(action, group.lead_form_id);
@@ -653,7 +676,7 @@
   };
   const saveFaqGroups = async (groups, successMessage) => {
     if (groups.some((group) => !group.name || !group.keywords.length || (!group.answer && !group.lead_form_id))) {
-      throw new Error("Fill in each topic name and keyword, then add a reply or choose a lead form.");
+      throw new Error("请为每个主题填写名称和关键词，再添加回复或选择需求表单。");
     }
     const config = await api("/api/keyword-faq", {method: "PUT", body: JSON.stringify({groups})});
     renderFaqGroups(config.groups || []);
@@ -667,10 +690,10 @@
       label.className = "order-map-field";
       label.append(document.createTextNode(field.label + (field.required ? " *" : "")));
       const select = document.createElement("select");
-      select.setAttribute("aria-label", field.label + " CSV column");
+      select.setAttribute("aria-label", field.label + " CSV 列");
       const empty = document.createElement("option");
       empty.value = "";
-      empty.textContent = field.required ? "Choose a column" : "Not used";
+      empty.textContent = field.required ? "请选择列" : "不使用";
       select.append(empty);
       for (const header of headers) {
         const option = document.createElement("option");
@@ -703,7 +726,7 @@
       errorBox.hidden = true;
     }
     $("order-preview-wrap").hidden = false;
-    $("order-preview-count").textContent = (data.count || 0) + " order(s)";
+    $("order-preview-count").textContent = (data.count || 0) + " 个订单";
     const table = document.createElement("table");
     table.className = "order-preview-table";
     const head = document.createElement("tr");
@@ -749,7 +772,7 @@
   const loadOrderLookupStatus = async () => {
     const data = await api("/api/order-lookup");
     const status = $("order-lookup-status");
-    status.textContent = data.active ? data.count + " orders published" : "No dataset published";
+    status.textContent = data.active ? "已发布 " + data.count + " 个订单" : "尚未发布数据";
     status.classList.toggle("menu-published", Boolean(data.active));
   };
   $("order-csv-file").addEventListener("change", async (event) => {
@@ -766,7 +789,7 @@
     $("order-import-errors").hidden = true;
     $("order-file-name").textContent = file.name;
     if (file.size > 2 * 1024 * 1024) {
-      showError(new Error("CSV files must be 2 MiB or smaller."));
+      showError(new Error("CSV 文件大小不能超过 2 MiB。"));
       event.currentTarget.value = "";
       return;
     }
@@ -786,7 +809,7 @@
         body: JSON.stringify({csv_text: orderCsv, mapping: orderMapping}),
       });
       await loadOrderLookupStatus();
-      toast("Published " + result.count + " orders; previous dataset replaced");
+      toast("已发布 " + result.count + " 个订单，原有数据已替换。");
     } catch (error) {
       showError(error);
     } finally {
@@ -819,7 +842,7 @@
   };
   const serviceOrderStatusSelect = (value) => {
     const select = document.createElement("select");
-    select.setAttribute("aria-label", "Milestone status");
+    select.setAttribute("aria-label", "进度状态");
     for (const status of serviceOrderStatuses) {
       const option = document.createElement("option");
       option.value = status;
@@ -834,7 +857,7 @@
     container.replaceChildren();
     container.classList.toggle("empty", !serviceOrders.length);
     if (!serviceOrders.length) {
-      container.textContent = "No service orders yet.";
+      container.textContent = "暂无服务订单。";
       return;
     }
     for (const order of serviceOrders) {
@@ -846,7 +869,7 @@
       const number = document.createElement("strong");
       number.textContent = `${order.order_number} · ${order.title}`;
       const customer = document.createElement("small");
-      customer.textContent = `WeChat customer ID: ${order.customer_id}`;
+      customer.textContent = `微信用户标识：${order.customer_id}`;
       headingText.append(number, customer);
       const state = document.createElement("span");
       state.className = "service-order-state" + (order.status === "已完成" ? " completed" : "");
@@ -855,16 +878,16 @@
 
       const editForm = document.createElement("form");
       editForm.className = "service-order-edit-form";
-      const customerField = serviceOrderField("WeChat customer ID", order.customer_id, "text", 200);
-      const numberField = serviceOrderField("Order number", order.order_number, "text", 100);
-      const titleField = serviceOrderField("Service title", order.title, "text", 200);
-      const expectedField = serviceOrderField("Expected completion", order.expected_completion, "date", 10);
+      const customerField = serviceOrderField("微信用户标识", order.customer_id, "text", 200);
+      const numberField = serviceOrderField("订单编号", order.order_number, "text", 100);
+      const titleField = serviceOrderField("服务名称", order.title, "text", 200);
+      const expectedField = serviceOrderField("预计完成日期", order.expected_completion, "date", 10);
       const fields = [customerField, numberField, titleField, expectedField];
       for (const field of fields) editForm.append(field.label);
       const timelineHeading = document.createElement("div");
       timelineHeading.className = "service-order-timeline-heading";
       const timelineLabel = document.createElement("strong");
-      timelineLabel.textContent = "Editable milestones";
+      timelineLabel.textContent = "可编辑进度节点";
       timelineHeading.append(timelineLabel);
       const milestoneList = document.createElement("div");
       milestoneList.className = "service-order-milestones";
@@ -876,7 +899,7 @@
         title.type = "text";
         title.maxLength = 120;
         title.value = milestone.title || "";
-        title.setAttribute("aria-label", `Milestone ${index + 1} title`);
+        title.setAttribute("aria-label", `第 ${index + 1} 个进度节点名称`);
         title.required = true;
         const status = serviceOrderStatusSelect(milestone.status);
         const updated = document.createElement("small");
@@ -892,13 +915,13 @@
       const save = document.createElement("button");
       save.type = "submit";
       save.className = "primary";
-      save.textContent = "Save order and milestones";
+      save.textContent = "保存订单与进度";
       saveRow.append(save);
       editForm.append(timelineHeading, milestoneList, saveRow);
       const previewWrap = document.createElement("section");
       previewWrap.className = "service-order-preview-wrap";
       const previewTitle = document.createElement("strong");
-      previewTitle.textContent = "Customer message preview";
+      previewTitle.textContent = "用户消息预览";
       const preview = document.createElement("pre");
       preview.className = "service-order-preview";
       let previewHasEdits = false;
@@ -954,7 +977,7 @@
         try {
           await api("/api/service-orders/" + encodeURIComponent(order.id), {method: "PUT", body: JSON.stringify(payload)});
           await loadServiceOrders();
-          toast("Service order saved");
+          toast("服务订单已保存");
         } catch (error) { showError(error); }
       });
 
@@ -963,14 +986,14 @@
       const progressTitle = document.createElement("input");
       progressTitle.type = "text";
       progressTitle.maxLength = 120;
-      progressTitle.placeholder = "Describe the latest update";
-      progressTitle.setAttribute("aria-label", "Latest progress update");
+      progressTitle.placeholder = "填写最新进度";
+      progressTitle.setAttribute("aria-label", "最新进度");
       progressTitle.required = true;
       const progressStatus = serviceOrderStatusSelect("进行中");
       const progressButton = document.createElement("button");
       progressButton.type = "submit";
       progressButton.className = "secondary";
-      progressButton.textContent = "Add progress update";
+      progressButton.textContent = "添加进度";
       progressForm.append(progressTitle, progressStatus, progressButton);
       progressForm.addEventListener("submit", async (event) => {
         event.preventDefault();
@@ -980,13 +1003,13 @@
             body: JSON.stringify({title: progressTitle.value.trim(), status: progressStatus.value}),
           });
           await loadServiceOrders();
-          toast("Progress updated");
+          toast("进度已更新");
         } catch (error) { showError(error); }
       });
       const complete = document.createElement("button");
       complete.type = "button";
       complete.className = "secondary service-order-complete";
-      complete.textContent = order.status === "已完成" ? "Order completed" : "Mark order complete";
+      complete.textContent = order.status === "已完成" ? "订单已完成" : "标记为已完成";
       complete.disabled = order.status === "已完成";
       complete.addEventListener("click", async () => {
         try {
@@ -995,7 +1018,7 @@
             body: JSON.stringify({title: "服务完成", status: "已完成"}),
           });
           await loadServiceOrders();
-          toast("Order completed");
+          toast("订单已完成");
         } catch (error) { showError(error); }
       });
       card.append(heading, editForm, progressForm, complete, previewWrap);
@@ -1007,7 +1030,7 @@
     serviceOrders = Array.isArray(data) ? data : data.orders || [];
     renderServiceOrders();
     const status = $("service-orders-status");
-    status.textContent = `${serviceOrders.length} service orders`;
+    status.textContent = `${serviceOrders.length} 个服务订单`;
     status.classList.toggle("menu-published", serviceOrders.length > 0);
   };
   $("service-orders-refresh").addEventListener("click", () => loadServiceOrders().catch(showError));
@@ -1018,7 +1041,7 @@
     const milestones = String(values.get("milestones") || "").split(/\r?\n/).map((title) => title.trim()).filter(Boolean)
       .map((title) => ({title, status: "待处理"}));
     if (!milestones.length) {
-      showError(new Error("Add at least one milestone."));
+      showError(new Error("请至少添加一个进度节点。"));
       return;
     }
     const payload = {
@@ -1032,7 +1055,7 @@
       await api("/api/service-orders", {method: "POST", body: JSON.stringify(payload)});
       form.reset();
       await loadServiceOrders();
-      toast("Service order created");
+      toast("服务订单已创建");
     } catch (error) { showError(error); }
   });
   const feedbackStatuses = [
@@ -1065,14 +1088,14 @@
     let total = Number(distribution.total) || 0;
     const counts = [5, 4, 3, 2, 1].map((score) => Number(distribution[score]) || 0);
     if (!total) total = counts.reduce((sum, count) => sum + count, 0);
-    $("feedback-total").textContent = `${total} ${total === 1 ? "rating" : "ratings"}`;
+    $("feedback-total").textContent = `${total} 条评分`;
     for (const [index, score] of [5, 4, 3, 2, 1].entries()) {
       const count = counts[index];
       const row = document.createElement("div");
       row.className = "feedback-distribution-row";
       row.setAttribute("role", "listitem");
       const label = document.createElement("span");
-      label.textContent = `${score} stars`;
+      label.textContent = `${score} 星`;
       const track = document.createElement("div");
       track.className = "feedback-bar-track";
       const bar = document.createElement("span");
@@ -1089,7 +1112,7 @@
   };
   const feedbackStatusSelect = (value) => {
     const select = document.createElement("select");
-    select.setAttribute("aria-label", "Feedback follow-up status");
+    select.setAttribute("aria-label", "反馈跟进状态");
     for (const [key, label] of feedbackStatuses) {
       const option = document.createElement("option");
       option.value = key;
@@ -1115,7 +1138,7 @@
     list.replaceChildren();
     list.classList.toggle("empty", !items.length);
     if (!items.length) {
-      list.textContent = "No feedback matches these filters.";
+      list.textContent = "没有符合筛选条件的反馈。";
       return;
     }
     for (const item of items) {
@@ -1124,7 +1147,7 @@
       const heading = document.createElement("div");
       heading.className = "feedback-card-heading";
       const title = document.createElement("strong");
-      title.textContent = `${item.score} / 5 stars`;
+      title.textContent = `${item.score} / 5 分`;
       const statusPill = document.createElement("span");
       statusPill.className = "feedback-status-pill";
       statusPill.textContent = feedbackStatuses.find(([key]) => key === item.follow_up_status)?.[1] || item.follow_up_status || "待跟进";
@@ -1132,7 +1155,7 @@
 
       const metadata = document.createElement("p");
       metadata.className = "feedback-metadata";
-      metadata.textContent = [item.created_at || "", item.follower_id ? `WeChat ID: ${item.follower_id}` : ""].filter(Boolean).join(" · ");
+      metadata.textContent = [item.created_at || "", item.follower_id ? `微信用户标识：${item.follower_id}` : ""].filter(Boolean).join(" · ");
       card.append(heading, metadata);
       if (item.comment) {
         const comment = document.createElement("p");
@@ -1145,7 +1168,7 @@
         const customerLink = document.createElement("a");
         customerLink.className = "feedback-customer-link";
         customerLink.href = customerUrl;
-        customerLink.textContent = "Open customer record";
+        customerLink.textContent = "查看用户记录";
         card.append(customerLink);
       }
 
@@ -1156,12 +1179,12 @@
       note.maxLength = 2000;
       note.rows = 2;
       note.value = item.internal_note || "";
-      note.placeholder = "Internal follow-up note";
-      note.setAttribute("aria-label", "Internal follow-up note");
+      note.placeholder = "内部跟进备注";
+      note.setAttribute("aria-label", "内部跟进备注");
       const save = document.createElement("button");
       save.type = "button";
       save.className = "secondary";
-      save.textContent = "Save follow-up";
+      save.textContent = "保存跟进记录";
       save.addEventListener("click", async () => {
         save.disabled = true;
         try {
@@ -1169,7 +1192,7 @@
             method: "PATCH", body: JSON.stringify({follow_up_status: status.value, internal_note: note.value.trim()}),
           });
           await loadCustomerFeedback();
-          toast("Follow-up saved");
+          toast("跟进记录已保存");
         } catch (error) { showError(error); }
         finally { save.disabled = false; }
       });
@@ -1178,7 +1201,7 @@
       const reply = document.createElement("div");
       reply.className = "feedback-reply-draft";
       const replyLabel = document.createElement("label");
-      replyLabel.textContent = "Reply draft (copy and send through your usual WeChat workflow)";
+      replyLabel.textContent = "回复草稿（复制后可通过微信发送）";
       const draft = document.createElement("textarea");
       draft.readOnly = true;
       draft.rows = 2;
@@ -1187,16 +1210,16 @@
       const copy = document.createElement("button");
       copy.type = "button";
       copy.className = "secondary";
-      copy.textContent = "Copy reply draft";
+      copy.textContent = "复制回复草稿";
       copy.addEventListener("click", async () => {
         try {
           if (navigator.clipboard?.writeText) await navigator.clipboard.writeText(draft.value);
           else {
             draft.focus();
             draft.select();
-            if (!document.execCommand("copy")) throw new Error("Copy is unavailable. Select and copy the draft manually.");
+            if (!document.execCommand("copy")) throw new Error("无法自动复制，请手动选中并复制草稿。");
           }
-          toast("Draft copied; send it through WeChat when ready");
+          toast("草稿已复制，请在微信中发送。");
         } catch (error) {
           draft.focus();
           draft.select();
@@ -1215,7 +1238,7 @@
     renderFeedback(Array.isArray(result) ? result : result.feedback || []);
     renderFeedbackDistribution(result.distribution || {});
     const count = Array.isArray(result) ? result.length : (result.feedback || []).length;
-    $("feedback-status").textContent = `${count} feedback entries`;
+    $("feedback-status").textContent = `${count} 条反馈`;
   };
   const loadFeedbackSettings = async () => {
     const result = await api("/api/customer-feedback/settings");
@@ -1230,7 +1253,7 @@
     const response = await fetch("/api/customer-feedback.csv" + (params.size ? "?" + params.toString() : ""), {headers: authHeaders()});
     if (!response.ok) {
       const error = await response.json().catch(() => ({}));
-      throw new Error(error.detail || "CSV export failed");
+      throw new Error(error.detail || "CSV 导出失败。");
     }
     const file = new Blob([await response.blob()], {type: "text/csv;charset=utf-8"});
     const url = URL.createObjectURL(file);
@@ -1254,13 +1277,13 @@
         method: "PUT", body: JSON.stringify({invitation_text: $("feedback-invitation").value.trim()}),
       });
       $("feedback-invitation").value = (saved.settings || saved).invitation_text || "";
-      toast("Invitation saved");
+      toast("邀请语已保存");
     } catch (error) { showError(error); }
     finally { button.disabled = false; }
   });
   $("faq-add").addEventListener("click", () => renderFaqGroups([...readFaqGroups(), {name: "", keywords: [], answer: ""}]));
   $("faq-save").addEventListener("click", async () => {
-    try { await saveFaqGroups(readFaqGroups(), "FAQ saved"); } catch(error) { showError(error); }
+    try { await saveFaqGroups(readFaqGroups(), "常见问题已保存"); } catch(error) { showError(error); }
   });
   $("faq-export").addEventListener("click", async () => {
     try {
@@ -1280,8 +1303,8 @@
       const file = event.currentTarget.files[0];
       if (!file) return;
       const imported = JSON.parse(await file.text());
-      if (!imported || !Array.isArray(imported.groups)) throw new Error("The FAQ file must contain a groups array.");
-      await saveFaqGroups(imported.groups, "FAQ imported and saved");
+      if (!imported || !Array.isArray(imported.groups)) throw new Error("常见问题文件必须包含 groups 数组。");
+      await saveFaqGroups(imported.groups, "常见问题已导入并保存");
     } catch(error) { showError(error); }
     finally { event.currentTarget.value = ""; }
   });
@@ -1296,14 +1319,14 @@
     preview.classList.remove("empty");
     const matched = groups.find((group) => group.name === result.group);
     const activeForm = (leadCapture.forms || []).find((item) => item.id === matched?.lead_form_id);
-    preview.textContent = "Customer: " + text + "\nG4W: " + (
-      activeForm ? "Starts the “" + activeForm.name + "” guided request form."
-        : result.matched ? result.reply : "No keyword FAQ match. The message continues through published FAQ matching and creates a handoff ticket if no reliable answer matches."
+    preview.textContent = "用户：" + text + "\nG4W：" + (
+      activeForm ? "开始填写“" + activeForm.name + "”需求表单。"
+        : result.matched ? result.reply : "未匹配到关键词常见问题。系统将继续匹配已发布的问题库，若仍无可靠答案，则创建人工处理工单。"
     );
   });
   const leadStatuses = [
-    ["in_progress", "In progress"], ["new", "New"], ["qualified", "Qualified"],
-    ["completed", "Completed"], ["declined", "Declined"],
+    ["in_progress", "进行中"], ["new", "新建"], ["qualified", "已确认"],
+    ["completed", "已完成"], ["declined", "已拒绝"],
   ];
   const leadFilterQuery = () => {
     const params = new URLSearchParams();
@@ -1318,14 +1341,14 @@
   const leadDate = (value) => {
     if (!value) return "";
     const date = typeof value === "number" ? new Date(value < 10_000_000_000 ? value * 1000 : value) : new Date(value);
-    return Number.isNaN(date.getTime()) ? String(value) : date.toLocaleString();
+    return Number.isNaN(date.getTime()) ? String(value) : date.toLocaleString("zh-CN");
   };
   const renderLeadList = (leads) => {
     const list = $("lead-list");
     list.replaceChildren();
     list.classList.toggle("empty", leads.length === 0);
     if (!leads.length) {
-      list.textContent = "No requests match these filters.";
+      list.textContent = "没有符合筛选条件的需求记录。";
       return;
     }
     const statusLabel = new Map(leadStatuses);
@@ -1337,14 +1360,14 @@
       const heading = document.createElement("div");
       heading.className = "lead-card-heading";
       const title = document.createElement("strong");
-      title.textContent = data.name || data.contact_name || data.phone || lead.id || "Request";
+      title.textContent = data.name || data.contact_name || data.phone || lead.id || "需求记录";
       const status = document.createElement("span");
       status.className = "lead-status";
-      status.textContent = statusLabel.get(lead.status) || lead.status || "Unknown";
+      status.textContent = statusLabel.get(lead.status) || lead.status || "未知状态";
       heading.append(title, status);
       const metadata = document.createElement("p");
       metadata.className = "lead-metadata";
-      metadata.textContent = [formConfig?.name || lead.form_id || "Lead form", lead.follower_id ? "WeChat ID: " + lead.follower_id : "", lead.source_menu ? "Source menu: " + lead.source_menu : "Direct request", leadDate(lead.created_at || lead.started_at)].filter(Boolean).join(" · ");
+      metadata.textContent = [formConfig?.name || lead.form_id || "需求表单", lead.follower_id ? "微信用户标识：" + lead.follower_id : "", lead.source_menu ? "来源菜单：" + lead.source_menu : "直接提交", leadDate(lead.created_at || lead.started_at)].filter(Boolean).join(" · ");
       card.append(heading, metadata);
       const fields = document.createElement("dl");
       fields.className = "lead-data";
@@ -1361,19 +1384,19 @@
       if (lead.consent_text) {
         const consent = document.createElement("details");
         const summary = document.createElement("summary");
-        summary.textContent = "Consent and conversation times";
+        summary.textContent = "授权与会话时间";
         const consentText = document.createElement("p");
         consentText.className = "lead-consent";
         consentText.textContent = lead.consent_text;
         const time = document.createElement("small");
-        time.textContent = [lead.consent_at && "Consent " + leadDate(lead.consent_at), lead.updated_at && "Updated " + leadDate(lead.updated_at), lead.completed_at && "Completed " + leadDate(lead.completed_at)].filter(Boolean).join(" · ");
+        time.textContent = [lead.consent_at && "授权时间 " + leadDate(lead.consent_at), lead.updated_at && "更新时间 " + leadDate(lead.updated_at), lead.completed_at && "完成时间 " + leadDate(lead.completed_at)].filter(Boolean).join(" · ");
         consent.append(summary, consentText, time);
         card.append(consent);
       }
       const controls = document.createElement("div");
       controls.className = "lead-card-controls";
       const statusSelect = document.createElement("select");
-      statusSelect.setAttribute("aria-label", "Request status");
+      statusSelect.setAttribute("aria-label", "需求状态");
       for (const [value, label] of leadStatuses) {
         const option = document.createElement("option");
         option.value = value;
@@ -1383,24 +1406,24 @@
       if (!leadStatuses.some(([value]) => value === lead.status)) {
         const option = document.createElement("option");
         option.value = lead.status;
-        option.textContent = lead.status || "Unknown";
+        option.textContent = lead.status || "未知状态";
         statusSelect.append(option);
       }
       statusSelect.value = lead.status || "new";
       const tag = document.createElement("input");
       tag.maxLength = 80;
       tag.value = lead.tag || "";
-      tag.placeholder = "Tag";
-      tag.setAttribute("aria-label", "Request tag");
+      tag.placeholder = "标签";
+      tag.setAttribute("aria-label", "需求标签");
       const assignee = document.createElement("input");
       assignee.maxLength = 120;
       assignee.value = lead.assigned_to || "";
-      assignee.placeholder = "Assign to";
-      assignee.setAttribute("aria-label", "Assigned owner");
+      assignee.placeholder = "分配给";
+      assignee.setAttribute("aria-label", "负责人");
       const save = document.createElement("button");
       save.type = "button";
       save.className = "secondary";
-      save.textContent = "Update";
+      save.textContent = "更新";
       save.addEventListener("click", async () => {
         save.disabled = true;
         try {
@@ -1408,7 +1431,7 @@
             method: "PATCH", body: JSON.stringify({status: statusSelect.value, tag: tag.value.trim(), assigned_to: assignee.value.trim()}),
           });
           await loadLeads();
-          toast("Request updated");
+          toast("需求记录已更新");
         } catch (error) {
           showError(error);
         } finally {
@@ -1430,7 +1453,7 @@
     const response = await fetch("/api/leads/export.csv" + (params.size ? "?" + params.toString() : ""), {headers: authHeaders()});
     if (!response.ok) {
       const error = await response.json().catch(() => ({}));
-      throw new Error(error.detail || "Could not export requests.");
+      throw new Error(error.detail || "无法导出需求记录。");
     }
     const url = URL.createObjectURL(await response.blob());
     const link = document.createElement("a");
@@ -1448,7 +1471,7 @@
   let editingFaqId = "";
   const resetFaqCatalogEditor = () => {
     editingFaqId = "";
-    $("faq-catalog-editor-title").textContent = "New FAQ";
+    $("faq-catalog-editor-title").textContent = "新增常见问题";
     $("faq-catalog-category").value = "";
     $("faq-catalog-question").value = "";
     $("faq-catalog-keywords").value = "";
@@ -1460,9 +1483,9 @@
     const list = $("faq-catalog-list");
     list.replaceChildren();
     list.classList.toggle("empty", faqs.length === 0);
-    $("faq-catalog-count").textContent = faqs.length + (faqs.length === 1 ? " FAQ" : " FAQs");
+    $("faq-catalog-count").textContent = faqs.length + " 条常见问题";
     if (!faqs.length) {
-      list.textContent = "Add an FAQ or import a CSV/JSON file.";
+      list.textContent = "请添加常见问题，或导入 CSV/JSON 文件。";
       return;
     }
     for (const faq of faqs) {
@@ -1471,21 +1494,21 @@
       const heading = document.createElement("div");
       heading.className = "faq-catalog-card-heading";
       const title = document.createElement("strong");
-      title.textContent = faq.question || faq.category || "FAQ";
+      title.textContent = faq.question || faq.category || "常见问题";
       const status = document.createElement("span");
       status.className = "faq-catalog-status " + (faq.status || "draft");
-      status.textContent = faq.status || "draft";
+      status.textContent = ({draft: "草稿", published: "已发布", archived: "已归档"}[faq.status] || faq.status || "草稿");
       heading.append(title, status);
       const details = document.createElement("p");
       details.className = "faq-catalog-meta";
-      details.textContent = [faq.category, "Effective " + (faq.effective_date || "—"), Array.isArray(faq.keywords) ? faq.keywords.join(", ") : ""].filter(Boolean).join(" · ");
+      details.textContent = [faq.category, "生效日期 " + (faq.effective_date || "—"), Array.isArray(faq.keywords) ? faq.keywords.join(", ") : ""].filter(Boolean).join(" · ");
       const answer = document.createElement("p");
       answer.className = "faq-catalog-answer-preview";
       answer.textContent = faq.answer || "";
       const source = document.createElement("a");
       source.className = "faq-catalog-source-link";
       source.href = faq.source_url || "#";
-      source.textContent = faq.source_url || "No source URL";
+      source.textContent = faq.source_url || "未提供来源网址";
       source.target = "_blank";
       source.rel = "noopener noreferrer";
       const actions = document.createElement("div");
@@ -1493,10 +1516,10 @@
       const edit = document.createElement("button");
       edit.type = "button";
       edit.className = "secondary";
-      edit.textContent = "Edit";
+      edit.textContent = "编辑";
       edit.addEventListener("click", () => {
         editingFaqId = faq.id;
-        $("faq-catalog-editor-title").textContent = "Edit FAQ";
+        $("faq-catalog-editor-title").textContent = "编辑常见问题";
         $("faq-catalog-category").value = faq.category || "";
         $("faq-catalog-question").value = faq.question || "";
         $("faq-catalog-keywords").value = Array.isArray(faq.keywords) ? faq.keywords.join(", ") : "";
@@ -1510,13 +1533,13 @@
         const publish = document.createElement("button");
         publish.type = "button";
         publish.className = "secondary";
-        publish.textContent = "Publish";
+        publish.textContent = "发布";
         publish.addEventListener("click", async () => {
           publish.disabled = true;
           try {
             await api("/api/faq-handoff/faqs/" + encodeURIComponent(faq.id) + "/publish", {method: "POST", body: JSON.stringify({})});
             await loadFaqCatalog();
-            toast("FAQ published");
+            toast("常见问题已发布");
           } catch (error) {
             showError(error);
           } finally {
@@ -1529,13 +1552,13 @@
         const archive = document.createElement("button");
         archive.type = "button";
         archive.className = "danger";
-        archive.textContent = "Archive";
+        archive.textContent = "归档";
         archive.addEventListener("click", async () => {
           archive.disabled = true;
           try {
             await api("/api/faq-handoff/faqs/" + encodeURIComponent(faq.id) + "/archive", {method: "POST", body: JSON.stringify({})});
             await loadFaqCatalog();
-            toast("FAQ archived");
+            toast("常见问题已归档");
           } catch (error) {
             showError(error);
           } finally {
@@ -1570,7 +1593,7 @@
       });
       resetFaqCatalogEditor();
       await loadFaqCatalog();
-      toast("FAQ saved");
+      toast("常见问题已保存");
     } catch (error) {
       showError(error);
     } finally {
@@ -1588,7 +1611,7 @@
       const content = await file.text();
       const result = await api("/api/faq-handoff/faqs/import", {method: "POST", body: JSON.stringify({content})});
       await loadFaqCatalog();
-      toast("Imported " + (result.imported ?? result.faqs?.length ?? 0) + " FAQs");
+      toast("已导入 " + (result.imported ?? result.faqs?.length ?? 0) + " 条常见问题");
     } catch (error) {
       showError(error);
     } finally {
@@ -1596,19 +1619,19 @@
     }
   });
   resetFaqCatalogEditor();
-  const handoffStatuses = [["open", "Open"], ["assigned", "Assigned"], ["resolved", "Resolved"]];
+  const handoffStatuses = [["open", "待处理"], ["assigned", "已分配"], ["resolved", "已解决"]];
   const handoffDate = (value) => {
     if (!value) return "";
     const date = new Date(value);
-    return Number.isNaN(date.getTime()) ? String(value) : date.toLocaleString();
+    return Number.isNaN(date.getTime()) ? String(value) : date.toLocaleString("zh-CN");
   };
   const renderHandoffTickets = (tickets) => {
     const list = $("faq-handoff-list");
     list.replaceChildren();
     list.classList.toggle("empty", tickets.length === 0);
-    $("faq-handoff-count").textContent = tickets.length + (tickets.length === 1 ? " ticket" : " tickets");
+    $("faq-handoff-count").textContent = tickets.length + " 个工单";
     if (!tickets.length) {
-      list.textContent = "No unresolved chats need a reply.";
+      list.textContent = "暂无需要回复的未解决会话。";
       return;
     }
     for (const ticket of tickets) {
@@ -1617,17 +1640,17 @@
       const heading = document.createElement("div");
       heading.className = "handoff-ticket-heading";
       const title = document.createElement("strong");
-      title.textContent = ticket.question || "Customer question";
+      title.textContent = ticket.question || "用户问题";
       const status = document.createElement("span");
       status.className = "handoff-status";
-      status.textContent = ticket.status || "open";
+      status.textContent = handoffStatuses.find(([value]) => value === ticket.status)?.[1] || ticket.status || "待处理";
       heading.append(title, status);
       card.append(heading);
 
       const metadata = document.createElement("p");
       metadata.className = "handoff-metadata";
       metadata.textContent = [
-        ticket.customer_id || ticket.follower_id || "Customer",
+        ticket.customer_id || ticket.follower_id || "用户",
         ticket.reason,
         handoffDate(ticket.created_at),
       ].filter(Boolean).join(" · ");
@@ -1638,7 +1661,7 @@
         const conversation = document.createElement("details");
         conversation.className = "handoff-conversation";
         const summary = document.createElement("summary");
-        summary.textContent = "Conversation (" + conversationMessages.length + " messages)";
+        summary.textContent = "会话（" + conversationMessages.length + " 条消息）";
         const history = document.createElement("div");
         history.className = "handoff-conversation-history";
         for (const entry of conversationMessages) {
@@ -1655,10 +1678,10 @@
       const assignee = document.createElement("input");
       assignee.maxLength = 120;
       assignee.value = ticket.assigned_to || "";
-      assignee.placeholder = "Assign to operator";
-      assignee.setAttribute("aria-label", "Assigned operator");
+      assignee.placeholder = "分配给客服";
+      assignee.setAttribute("aria-label", "接待客服");
       const statusSelect = document.createElement("select");
-      statusSelect.setAttribute("aria-label", "Ticket status");
+      statusSelect.setAttribute("aria-label", "工单状态");
       for (const [value, label] of handoffStatuses) {
         const option = document.createElement("option");
         option.value = value;
@@ -1669,7 +1692,7 @@
       const update = document.createElement("button");
       update.type = "button";
       update.className = "secondary";
-      update.textContent = "Save";
+      update.textContent = "保存";
       update.addEventListener("click", async () => {
         update.disabled = true;
         try {
@@ -1683,7 +1706,7 @@
             method: "PATCH", body: JSON.stringify(updateFields),
           });
           await loadHandoffTickets();
-          toast("Handoff ticket updated");
+          toast("人工处理工单已更新");
         } catch (error) {
           showError(error);
         } finally {
@@ -1697,7 +1720,7 @@
       notes.className = "handoff-notes";
       const notesSummary = document.createElement("summary");
       const existingNotes = Array.isArray(ticket.notes) ? ticket.notes : [];
-      notesSummary.textContent = "Internal notes (" + existingNotes.length + ")";
+      notesSummary.textContent = "内部备注（" + existingNotes.length + ")";
       notes.append(notesSummary);
       const noteList = document.createElement("div");
       noteList.className = "handoff-note-list";
@@ -1708,7 +1731,7 @@
       }
       if (!existingNotes.length) {
         const emptyNote = document.createElement("p");
-        emptyNote.textContent = "No internal notes yet.";
+        emptyNote.textContent = "暂无内部备注。";
         noteList.append(emptyNote);
       }
       notes.append(noteList);
@@ -1717,13 +1740,13 @@
       const noteInput = document.createElement("input");
       noteInput.name = "text";
       noteInput.maxLength = 2000;
-      noteInput.placeholder = "Add an internal note";
-      noteInput.setAttribute("aria-label", "Internal note");
+      noteInput.placeholder = "添加内部备注";
+      noteInput.setAttribute("aria-label", "内部备注");
       noteInput.required = true;
       const noteButton = document.createElement("button");
       noteButton.type = "submit";
       noteButton.className = "secondary";
-      noteButton.textContent = "Add note";
+      noteButton.textContent = "添加备注";
       noteForm.append(noteInput, noteButton);
       noteForm.addEventListener("submit", async (event) => {
         event.preventDefault();
@@ -1733,7 +1756,7 @@
             method: "POST", body: JSON.stringify({text: noteInput.value.trim()}),
           });
           await loadHandoffTickets();
-          toast("Internal note added");
+          toast("已添加内部备注");
         } catch (error) {
           showError(error);
         } finally {
@@ -1745,13 +1768,13 @@
 
       const replyLabel = document.createElement("label");
       replyLabel.className = "handoff-reply-label";
-      replyLabel.textContent = "Suggested reply";
+      replyLabel.textContent = "建议回复";
       const reply = document.createElement("textarea");
       reply.className = "handoff-reply";
       reply.rows = 3;
       reply.maxLength = 2000;
       reply.value = ticket.suggested_reply || "";
-      reply.setAttribute("aria-label", "Suggested customer reply");
+      reply.setAttribute("aria-label", "建议回复内容");
       replyLabel.append(reply);
       card.append(replyLabel);
       const replyActions = document.createElement("div");
@@ -1759,7 +1782,7 @@
       const generate = document.createElement("button");
       generate.type = "button";
       generate.className = "secondary";
-      generate.textContent = "Generate reply";
+      generate.textContent = "生成回复";
       generate.addEventListener("click", async () => {
         generate.disabled = true;
         try {
@@ -1767,7 +1790,7 @@
             method: "POST", body: JSON.stringify({}),
           });
           reply.value = result.response || "";
-          toast("Reply generated");
+          toast("回复已生成");
         } catch (error) {
           showError(error);
         } finally {
@@ -1777,15 +1800,15 @@
       const copy = document.createElement("button");
       copy.type = "button";
       copy.className = "secondary";
-      copy.textContent = "Copy reply";
+      copy.textContent = "复制回复";
       copy.addEventListener("click", async () => {
         if (!reply.value.trim()) {
-          toast("Generate a reply first");
+          toast("请先生成回复。");
           return;
         }
         try {
           await navigator.clipboard.writeText(reply.value);
-          toast("Reply copied");
+          toast("回复已复制");
         } catch (error) {
           showError(error);
         }
@@ -2069,7 +2092,7 @@
     }
   });
   $("chat-input").addEventListener("keydown",(event) => { if(event.key === "Enter" && !event.shiftKey && !event.isComposing && !$("send").disabled){event.preventDefault();$("chat-form").requestSubmit();} });
-  submitForm("memory-form",async(form,element)=>{await api("/api/memory",{method:"POST",body:JSON.stringify(Object.fromEntries(form))});element.reset();await refresh();toast("Fact saved");});
+  submitForm("memory-form",async(form,element)=>{await api("/api/memory",{method:"POST",body:JSON.stringify(Object.fromEntries(form))});element.reset();await refresh();toast("信息已保存");});
   const renderApprovals = (workflows) => {
     const pending = workflows.filter((run) => run.status === "awaiting_approval" && run.steps[0]?.tool === "erase_topic");
     const box = $("approval");
@@ -2081,12 +2104,12 @@
     for (const run of pending) {
       const group = document.createElement("div");
       const text = document.createElement("p");
-      text.textContent = "Permanently erase “" + run.steps[0].args.topic + "”?";
+      text.textContent = "永久删除“" + run.steps[0].args.topic + "”？";
       const approve = document.createElement("button");
       approve.className = "confirm";
-      approve.textContent = "Approve permanent erasure";
+      approve.textContent = "确认永久删除";
       const cancel = document.createElement("button");
-      cancel.textContent = "Cancel request";
+      cancel.textContent = "取消请求";
       const act = async (action, body) => {
         approve.disabled = cancel.disabled = true;
         try {
@@ -2117,12 +2140,12 @@
     const results = $("search-results");
     results.classList.toggle("empty", !result.hits.length);
     results.replaceChildren();
-    if (!result.hits.length) results.textContent = "No matching chunks.";
+    if (!result.hits.length) results.textContent = "没有匹配的内容片段。";
     for (const hit of result.hits) {
       const item = document.createElement("div");
       item.className = "result";
       const title = document.createElement("strong");
-      title.textContent = hit.title + " · " + (hit.section || "source");
+      title.textContent = hit.title + " · " + (hit.section || "来源");
       const excerpt = document.createElement("span");
       for (const part of hit.text.split(/([\p{L}\p{N}]+)/gu)) {
         if (terms.has(part.toLowerCase())) {
@@ -2137,14 +2160,14 @@
       results.append(item);
     }
   });
-  submitForm("ingest-form",async(form,element)=>{const result=await api("/api/documents",{method:"POST",body:JSON.stringify(Object.fromEntries(form))});element.reset();toast("Indexed "+(result.chunk_count || result.chunks || 1)+" chunk(s)");});
-  submitForm("reminder-form",async(form,element)=>{const date=new Date(form.get("due_at"));await api("/api/reminders",{method:"POST",body:JSON.stringify({content:form.get("content"),due_at:date.toISOString()})});element.reset();await refresh();toast("Reminder scheduled");});
-  submitForm("research-form",async(form,element)=>{const result=await api("/api/workflows",{method:"POST",body:JSON.stringify({query:form.get("query")})});element.reset();toast("Workflow "+result.run_id+" started");await refresh();});
+  submitForm("ingest-form",async(form,element)=>{const result=await api("/api/documents",{method:"POST",body:JSON.stringify(Object.fromEntries(form))});element.reset();toast("已建立索引，共 "+(result.chunk_count || result.chunks || 1)+" 个文本片段");});
+  submitForm("reminder-form",async(form,element)=>{const date=new Date(form.get("due_at"));await api("/api/reminders",{method:"POST",body:JSON.stringify({content:form.get("content"),due_at:date.toISOString()})});element.reset();await refresh();toast("提醒已设置");});
+  submitForm("research-form",async(form,element)=>{const result=await api("/api/workflows",{method:"POST",body:JSON.stringify({query:form.get("query")})});element.reset();toast("后台任务 "+result.run_id+" 已启动");await refresh();});
   const emptyAppointmentSettings = () => ({
     services: [], weekly_availability: {}, blackout_dates: [], slot_capacity: 1,
-    confirmation_template: "Confirmed: {service} on {date} at {time}. Name: {name}, phone: {phone}.",
+    confirmation_template: "预约成功：{date} {time}，服务项目：{service}，姓名：{name}，电话：{phone}。",
   });
-  const markAppointmentDraft = () => { $("appointment-status").textContent = "Unsaved changes"; };
+  const markAppointmentDraft = () => { $("appointment-status").textContent = "有未保存的修改"; };
   const normalizeAppointmentSettings = (value) => {
     const settings = value?.settings || value || {};
     return {
@@ -2188,11 +2211,11 @@
       active.type = "checkbox";
       active.checked = service.active;
       active.addEventListener("change", () => { service.active = active.checked; markAppointmentDraft(); });
-      activeLabel.append(active, document.createTextNode("Available to book"));
+      activeLabel.append(active, document.createTextNode("可预约"));
       const remove = document.createElement("button");
       remove.type = "button";
       remove.className = "menu-remove";
-      remove.textContent = "Remove service";
+      remove.textContent = "删除服务项目";
       remove.addEventListener("click", () => {
         appointmentSettings.services = appointmentSettings.services.filter((item) => item.id !== service.id);
         markAppointmentDraft();
@@ -2200,15 +2223,15 @@
       });
       heading.append(activeLabel, remove);
       card.append(heading);
-      card.append(appointmentField("Service name", service.name, (value) => { service.name = value; }, {maxLength: 100}));
-      card.append(appointmentField("Description", service.description, (value) => { service.description = value; }, {maxLength: 500, multiline: true}));
-      card.append(appointmentField("Duration (minutes)", service.duration_minutes, (value) => {
+      card.append(appointmentField("服务名称", service.name, (value) => { service.name = value; }, {maxLength: 100}));
+      card.append(appointmentField("说明", service.description, (value) => { service.description = value; }, {maxLength: 500, multiline: true}));
+      card.append(appointmentField("时长（分钟）", service.duration_minutes, (value) => {
         service.duration_minutes = Number(value) || 0;
       }, {type: "number", min: 5, max: 480}));
       container.append(card);
     }
     container.classList.toggle("empty", appointmentSettings.services.length === 0);
-    if (!appointmentSettings.services.length) container.textContent = "Add a service so customers can start an appointment.";
+    if (!appointmentSettings.services.length) container.textContent = "请添加服务项目，用户即可开始预约。";
   };
   const setWeeklyHours = (day, intervals) => {
     appointmentSettings.weekly_availability[day] = intervals;
@@ -2258,12 +2281,12 @@
       const add = document.createElement("button");
       add.type = "button";
       add.className = "secondary appointment-add-interval";
-      add.textContent = "Add time range";
+      add.textContent = "添加时段";
       add.disabled = intervals.length >= 12;
       add.addEventListener("click", () => {
         const next = nextWeeklyInterval(appointmentSettings.weekly_availability[day.key] || []);
         if (!next) {
-          toast("No open time range is available on " + day.label + ".");
+          toast(day.label + "没有可添加的时段。");
           return;
         }
         const updated = [...(appointmentSettings.weekly_availability[day.key] || []), next]
@@ -2280,11 +2303,11 @@
         const start = document.createElement("input");
         start.type = "time";
         start.value = range.start || "09:00";
-        start.setAttribute("aria-label", day.label + " range " + (index + 1) + " start time");
+        start.setAttribute("aria-label", day.label + "时段" + (index + 1) + "开始时间");
         const end = document.createElement("input");
         end.type = "time";
         end.value = range.end || "17:00";
-        end.setAttribute("aria-label", day.label + " range " + (index + 1) + " end time");
+        end.setAttribute("aria-label", day.label + "时段" + (index + 1) + "结束时间");
         const update = () => {
           const updated = [...(appointmentSettings.weekly_availability[day.key] || [])];
           updated[index] = {start: start.value || "09:00", end: end.value || "17:00"};
@@ -2295,14 +2318,14 @@
         const remove = document.createElement("button");
         remove.type = "button";
         remove.className = "menu-remove appointment-remove-interval";
-        remove.textContent = "Remove";
-        remove.setAttribute("aria-label", "Remove " + day.label + " time range " + (index + 1));
+        remove.textContent = "删除";
+        remove.setAttribute("aria-label", "删除" + day.label + "时段" + (index + 1));
         remove.addEventListener("click", () => {
           const updated = (appointmentSettings.weekly_availability[day.key] || []).filter((_, rangeIndex) => rangeIndex !== index);
           setWeeklyHours(day.key, updated);
           renderAppointmentWeekly();
         });
-        row.append(start, document.createTextNode("to"), end, remove);
+        row.append(start, document.createTextNode("至"), end, remove);
         ranges.append(row);
       }
       enabled.addEventListener("change", () => {
@@ -2323,7 +2346,7 @@
       text.textContent = date;
       const remove = document.createElement("button");
       remove.type = "button";
-      remove.setAttribute("aria-label", "Remove blackout date " + date);
+      remove.setAttribute("aria-label", "删除不可预约日期 " + date);
       remove.textContent = "×";
       remove.addEventListener("click", () => {
         appointmentSettings.blackout_dates = appointmentSettings.blackout_dates.filter((item) => item !== date);
@@ -2345,20 +2368,20 @@
     const data = await api("/api/appointments/settings");
     appointmentSettings = normalizeAppointmentSettings(data.settings || data);
     renderAppointmentEditor();
-    $("appointment-status").textContent = "Settings loaded";
+    $("appointment-status").textContent = "设置已加载";
   };
   const dateTimeLabel = (booking) => {
     const value = booking.start || booking.starts_at || booking.slot_start || booking.date_time || "";
-    if (!value) return [booking.date || "", booking.time || ""].filter(Boolean).join(" · ") || "Time not set";
+    if (!value) return [booking.date || "", booking.time || ""].filter(Boolean).join(" · ") || "未设置时间";
     const parsed = new Date(value);
     if (Number.isNaN(parsed.getTime())) return String(value).replace("T", " ");
-    return new Intl.DateTimeFormat(undefined, {dateStyle: "medium", timeStyle: "short"}).format(parsed);
+    return new Intl.DateTimeFormat("zh-CN", {dateStyle: "medium", timeStyle: "short"}).format(parsed);
   };
   const updateAppointment = async (booking, action, button) => {
     button.disabled = true;
     try {
       await api("/api/appointments/" + encodeURIComponent(booking.id) + "/" + action, {method: "POST"});
-      toast(action === "confirm" ? "Appointment confirmed" : "Appointment cancelled");
+      toast(action === "confirm" ? "预约已确认" : "预约已取消");
       await loadAppointments();
     } catch (error) {
       showError(error);
@@ -2371,7 +2394,7 @@
     container.replaceChildren();
     container.classList.toggle("empty", !appointments.length);
     if (!appointments.length) {
-      container.textContent = "No appointments yet.";
+      container.textContent = "暂无预约记录。";
       return;
     }
     for (const booking of appointments) {
@@ -2380,22 +2403,22 @@
       const top = document.createElement("div");
       top.className = "appointment-booking-top";
       const service = document.createElement("strong");
-      service.textContent = booking.service_name || booking.service || booking.service_id || "Appointment";
+      service.textContent = booking.service_name || booking.service || booking.service_id || "预约";
       const status = document.createElement("span");
       const bookingStatus = String(booking.status || "confirmed").toLowerCase();
       status.className = "appointment-booking-status" +
         (bookingStatus === "pending" ? " pending" : (["cancelled", "canceled"].includes(bookingStatus) ? " cancelled" : ""));
-      status.textContent = bookingStatus === "pending" ? "Awaiting confirmation" : bookingStatus;
+      status.textContent = ({pending: "待确认", confirmed: "已确认", cancelled: "已取消", canceled: "已取消"}[bookingStatus] || bookingStatus);
       top.append(service, status);
       const details = document.createElement("p");
       details.textContent = dateTimeLabel(booking);
       const contact = document.createElement("p");
       contact.textContent = [
-        booking.code ? "Booking " + booking.code : "",
+        booking.code ? "预约编号 " + booking.code : "",
         booking.name,
         booking.phone,
         booking.follower_id,
-      ].filter(Boolean).join(" · ") || "Contact not provided";
+      ].filter(Boolean).join(" · ") || "未提供联系方式";
       item.append(top, details, contact);
       if (["pending", "confirmed"].includes(bookingStatus)) {
         const actions = document.createElement("div");
@@ -2404,14 +2427,14 @@
           const confirm = document.createElement("button");
           confirm.type = "button";
           confirm.className = "primary";
-          confirm.textContent = "Confirm booking";
+          confirm.textContent = "确认预约";
           confirm.addEventListener("click", () => updateAppointment(booking, "confirm", confirm));
           actions.append(confirm);
         }
         const cancel = document.createElement("button");
         cancel.type = "button";
         cancel.className = "danger";
-        cancel.textContent = "Cancel booking";
+        cancel.textContent = "取消预约";
         cancel.addEventListener("click", () => updateAppointment(booking, "cancel", cancel));
         actions.append(cancel);
         item.append(actions);
@@ -2451,8 +2474,8 @@
         const result = await api("/api/appointments/settings", {method: "PUT", body: JSON.stringify(appointmentSettings)});
         appointmentSettings = normalizeAppointmentSettings(result.settings || result);
         renderAppointmentEditor();
-        $("appointment-status").textContent = "Saved";
-        toast("Appointment settings saved");
+        $("appointment-status").textContent = "已保存";
+        toast("预约设置已保存");
       } catch (error) {
         showError(error);
       } finally {
@@ -2677,7 +2700,7 @@
     document.querySelector(".pulse").classList.toggle("online", online);
   };
   const showLogin = () => {
-    setConnection("Authentication required");
+    setConnection("需要验证访问令牌");
     $("auth-form").hidden = false;
   };
   const followEvents = async (signal) => {
@@ -2689,8 +2712,8 @@
           showLogin();
           return;
         }
-        if (!response.ok || !response.body) throw new Error("Event stream unavailable");
-        setConnection("Connected", true);
+        if (!response.ok || !response.body) throw new Error("实时事件连接不可用。");
+        setConnection("已连接", true);
         const reader = response.body.getReader();
         const decoder = new TextDecoder();
         let pending = "";
@@ -2708,7 +2731,7 @@
         }
       } catch (error) {
         if (signal.aborted) return;
-        setConnection("Reconnecting…");
+        setConnection("正在重新连接…");
         await new Promise((resolve) => setTimeout(resolve, 1500));
       }
     }
@@ -2718,7 +2741,7 @@
     stream = new AbortController();
     try {
       const info = await api("/api/info");
-      $("mode").textContent = info.mode === "model" ? "MODEL ENABLED" : "LOCAL MODE";
+      $("mode").textContent = info.mode === "model" ? "已启用模型" : "本地模式";
       if (info.token_required && !sessionStorage.getItem(tokenKey)) {
         showLogin();
         return;
@@ -2740,14 +2763,14 @@
       await loadReaderPolls();
       await loadCustomerFeedbackPanel();
       $("auth-form").hidden = true;
-      setConnection("Connected", true);
+      setConnection("已连接", true);
       void followEvents(stream.signal);
     } catch (error) {
       if (error.status === 401) {
         sessionStorage.removeItem(tokenKey);
         showLogin();
       } else {
-        setConnection("Offline");
+        setConnection("离线");
       }
       showError(error);
     }
@@ -2763,7 +2786,7 @@
   bindAppointments();
   // Workflows can make progress between chat and reminder events.
   setInterval(() => {
-    if ($("connection").textContent === "Connected" && !document.hidden) {
+    if ($("connection").textContent === "已连接" && !document.hidden) {
       refresh().catch(showError);
       loadAppointments().catch(showError);
       loadHandoffTickets().catch(showError);
