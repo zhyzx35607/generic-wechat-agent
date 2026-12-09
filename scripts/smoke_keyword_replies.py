@@ -138,14 +138,36 @@ def _stop_server(process: subprocess.Popen) -> None:
 def _run_flow(state_dir: Path, log_path: Path) -> None:
     process, base_url = _start_server(state_dir, log_path)
     try:
+        page = _request(base_url, "GET", "/keyword-replies").decode("utf-8")
+        script = _request(base_url, "GET", "/assets/keyword-replies.js").decode("utf-8")
+        if 'id="rule-form"' not in page or 'id="preview-form"' not in page:
+            raise RuntimeError("关键词回复管理页面未提供规则编辑和试问表单。")
+        if '"/api/keyword-replies/preview"' not in script or "rule_id: selectedId || null" not in script:
+            raise RuntimeError("管理页面脚本未将当前规则草稿提交到试问接口。")
         if _json_request(base_url, "GET", "/api/keyword-replies") != {"rules": []}:
             raise RuntimeError("隔离状态目录启动时不为空。")
 
+        draft = {
+            "name": "本地冒烟营业时间",
+            "keywords": ["smoke营业时间"],
+            "match_mode": "contains",
+            "reply": "未保存草稿回复",
+            "enabled": True,
+        }
         initial_preview = _json_request(
-            base_url, "POST", "/api/keyword-replies/preview", {"text": "请问 smoke 营业时间"},
+            base_url,
+            "POST",
+            "/api/keyword-replies/preview",
+            {"text": "请问 smoke 营业时间", "draft": draft},
         )
-        if initial_preview.get("matched"):
-            raise RuntimeError("尚未保存的规则不应出现在命中预览中。")
+        if (
+            not initial_preview.get("matched")
+            or not initial_preview.get("draft")
+            or initial_preview.get("reply") != "未保存草稿回复"
+        ):
+            raise RuntimeError(f"管理页面的未保存规则草稿未正确试问：{initial_preview}")
+        if _json_request(base_url, "GET", "/api/keyword-replies") != {"rules": []}:
+            raise RuntimeError("试问未保存草稿时不应创建持久化规则。")
 
         created = _json_request(base_url, "POST", "/api/keyword-replies", {
             "name": "本地冒烟营业时间",
@@ -175,6 +197,29 @@ def _run_flow(state_dir: Path, log_path: Path) -> None:
             raise RuntimeError(f"预览结果未展示规则回复和匹配方式：{preview}")
         if _send_message(base_url, "请问 smoke营业时间？", "keyword-smoke-1") != "冒烟回复一":
             raise RuntimeError("包含匹配微信回调未返回规则回复。")
+
+        edit_draft = {
+            "name": "本地冒烟精确问法",
+            "keywords": ["smoke现在开门吗"],
+            "match_mode": "exact",
+            "reply": "编辑草稿回复",
+            "enabled": True,
+        }
+        edit_preview = _json_request(
+            base_url,
+            "POST",
+            "/api/keyword-replies/preview",
+            {"text": "smoke现在开门吗", "draft": edit_draft, "rule_id": rule_id},
+        )
+        if (
+            not edit_preview.get("matched")
+            or not edit_preview.get("draft")
+            or edit_preview.get("reply") != "编辑草稿回复"
+        ):
+            raise RuntimeError(f"编辑中的规则草稿未按当前表单预览：{edit_preview}")
+        unchanged = _json_request(base_url, "GET", "/api/keyword-replies").get("rules", [])
+        if len(unchanged) != 1 or unchanged[0].get("reply") != "冒烟回复一":
+            raise RuntimeError("试问编辑草稿时不应修改已保存规则。")
 
         updated = _json_request(base_url, "PATCH", f"/api/keyword-replies/{rule_id}", {
             "name": "本地冒烟精确问法",
@@ -233,7 +278,7 @@ def _run_flow(state_dir: Path, log_path: Path) -> None:
     finally:
         _stop_server(process)
 
-    print("本地真实应用 HTTP 冒烟通过：创建和持久化、包含匹配、编辑为精确匹配、命中预览、XML 回调回复、启用与停用、重启验证与删除。")
+    print("本地真实应用 HTTP 冒烟通过：管理页资源、未保存草稿试问、创建和持久化、编辑草稿试问、包含和精确匹配、XML 回调回复、启用与停用、重启验证与删除。")
     print("微信回调使用合成用户和本地签名 XML，不代表已通过微信测试号实机验收。")
 
 

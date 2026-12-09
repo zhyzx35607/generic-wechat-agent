@@ -140,6 +140,8 @@ class KeywordReplyEnabledInput(BaseModel):
 
 class KeywordReplyPreviewInput(BaseModel):
     text: str = Field(min_length=1, max_length=4000)
+    draft: KeywordReplyInput | None = None
+    rule_id: str | None = Field(default=None, min_length=1, max_length=64)
 
 
 class LeadUpdateInput(BaseModel):
@@ -1223,7 +1225,13 @@ def create_app(
 
     @app.post("/api/keyword-replies/preview", dependencies=web_access)
     async def preview_keyword_reply(body: KeywordReplyPreviewInput):
-        return keyword_replies.preview(body.text)
+        if body.rule_id and body.draft is None:
+            raise ValueError("试问编辑中的规则时必须提供当前草稿。")
+        return keyword_replies.preview(
+            body.text,
+            body.draft.model_dump() if body.draft else None,
+            replacing_rule_id=body.rule_id,
+        )
 
     @app.post("/api/keyword-faq/preview", dependencies=web_access)
     async def preview_keyword_faq(body: KeywordFaqPreviewInput):

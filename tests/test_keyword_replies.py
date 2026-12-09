@@ -109,3 +109,71 @@ def test_keyword_reply_management_preview_and_wechat_callback(tmp_path):
         assert wechat_reply(client, "退款政策", "keyword-replies-prioritize-faq") == (
             "请在小程序订单页查看退款进度。"
         )
+
+
+def test_keyword_reply_preview_uses_unsaved_draft_in_rule_order(tmp_path):
+    config = Config(state_dir=tmp_path / "state")
+    app = create_app(config=config, runtime=PersonalRuntime(config.state_dir))
+
+    with TestClient(app) as client:
+        edited = client.post("/api/keyword-replies", json={
+            "name": "准备编辑的规则",
+            "keywords": ["运费"],
+            "match_mode": "contains",
+            "reply": "旧答复",
+            "enabled": True,
+        }).json()
+        priority = client.post("/api/keyword-replies", json={
+            "name": "后保存的匹配规则",
+            "keywords": ["退款"],
+            "match_mode": "contains",
+            "reply": "已保存答复",
+            "enabled": True,
+        }).json()
+        original_rules = client.get("/api/keyword-replies").json()["rules"]
+
+        edited_preview = client.post("/api/keyword-replies/preview", json={
+            "text": "退款",
+            "rule_id": edited["id"],
+            "draft": {
+                "name": "准备编辑的规则",
+                "keywords": ["退款"],
+                "match_mode": "contains",
+                "reply": "编辑草稿答复",
+                "enabled": True,
+            },
+        }).json()
+        assert edited_preview["matched"] is True
+        assert edited_preview["draft"] is True
+        assert edited_preview["rule"]["id"] == edited["id"]
+        assert edited_preview["reply"] == "编辑草稿答复"
+
+        new_preview = client.post("/api/keyword-replies/preview", json={
+            "text": "退款",
+            "draft": {
+                "name": "新建草稿规则",
+                "keywords": ["退款"],
+                "match_mode": "contains",
+                "reply": "新建草稿答复",
+                "enabled": True,
+            },
+        }).json()
+        assert new_preview["matched"] is True
+        assert new_preview["draft"] is False
+        assert new_preview["rule"]["id"] == priority["id"]
+        assert new_preview["reply"] == "已保存答复"
+
+        disabled_preview = client.post("/api/keyword-replies/preview", json={
+            "text": "仅停用草稿关键词",
+            "draft": {
+                "name": "停用草稿规则",
+                "keywords": ["仅停用草稿关键词"],
+                "match_mode": "contains",
+                "reply": "停用草稿答复",
+                "enabled": False,
+            },
+        }).json()
+        assert disabled_preview["matched"] is False
+        assert disabled_preview["reply"] is None
+
+        assert client.get("/api/keyword-replies").json()["rules"] == original_rules

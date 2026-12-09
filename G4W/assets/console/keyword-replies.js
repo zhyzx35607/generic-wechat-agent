@@ -140,11 +140,13 @@
     host.classList.remove("empty");
     const status = document.createElement("strong");
     status.className = result.matched ? "preview-status matched" : "preview-status unmatched";
-    status.textContent = result.matched ? "已命中规则" : "未命中规则";
+    status.textContent = result.matched
+      ? (result.draft ? "已命中当前草稿" : "已命中已保存规则")
+      : "未命中当前草稿或已启用规则";
     host.append(status);
     if (!result.matched) {
       const message = document.createElement("p");
-      message.textContent = "当前没有启用的规则匹配这条消息。";
+      message.textContent = "检查关键词、匹配方式和启用状态后，可修改内容再试问。";
       host.append(message);
       return;
     }
@@ -198,10 +200,20 @@
   $("match-mode").addEventListener("change", updateMatchHint);
   $("preview-form").addEventListener("submit", async (event) => {
     event.preventDefault();
+    const text = $("preview-message").value.trim();
+    if (!text) {
+      showNotice("请输入要测试的用户消息。");
+      return;
+    }
+    const draft = rulePayload();
+    if (!draft.name || !draft.keywords.length || !draft.reply) {
+      showNotice("请先填写规则名称、至少一个关键词和自动回复，再进行试问。");
+      return;
+    }
     try {
       const result = await api("/api/keyword-replies/preview", {
         method: "POST",
-        body: JSON.stringify({text: $("preview-message").value.trim()}),
+        body: JSON.stringify({text, draft, rule_id: selectedId || null}),
       });
       renderPreview(result);
       showNotice("");

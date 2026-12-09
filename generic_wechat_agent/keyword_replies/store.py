@@ -82,12 +82,47 @@ class KeywordReplyStore:
         self._store.update(remove)
 
     def match(self, text: str) -> dict | None:
+        return self._match_rules(text, self._read_rules())
+
+    def preview(
+        self,
+        text: str,
+        draft: dict | None = None,
+        replacing_rule_id: str | None = None,
+    ) -> dict:
+        rules = self._read_rules()
+        draft_id = None
+        if draft is not None:
+            draft_rule = self._normalize_rule(draft)
+            draft_id = replacing_rule_id or f"draft-{uuid.uuid4().hex}"
+            draft_rule["id"] = draft_id
+            if replacing_rule_id:
+                for index, rule in enumerate(rules):
+                    if rule.get("id") == replacing_rule_id:
+                        rules[index] = draft_rule
+                        break
+                else:
+                    raise KeyError(replacing_rule_id)
+            else:
+                rules.append(draft_rule)
+
+        rule = self._match_rules(text, rules)
+        return {
+            "matched": rule is not None,
+            "rule": rule,
+            "reply": rule["reply"] if rule else None,
+            "match_mode": rule["match_mode"] if rule else None,
+            "draft": rule is not None and rule.get("id") == draft_id,
+        }
+
+    @staticmethod
+    def _match_rules(text: str, rules: list[dict]) -> dict | None:
         if not isinstance(text, str):
             return None
         message = _normalize(text)
         if not message:
             return None
-        for rule in self._read_rules():
+        for rule in rules:
             if not rule.get("enabled", True):
                 continue
             keywords = [_normalize(keyword) for keyword in rule.get("keywords", [])]
@@ -98,15 +133,6 @@ class KeywordReplyStore:
             if matched:
                 return dict(rule)
         return None
-
-    def preview(self, text: str) -> dict:
-        rule = self.match(text)
-        return {
-            "matched": rule is not None,
-            "rule": rule,
-            "reply": rule["reply"] if rule else None,
-            "match_mode": rule["match_mode"] if rule else None,
-        }
 
     def _read_rules(self) -> list[dict]:
         state = self._store.read()
