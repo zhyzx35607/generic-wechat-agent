@@ -205,6 +205,12 @@ class ServiceInboxClaimInput(BaseModel):
     operator: str = Field(default="控制台客服", min_length=1, max_length=120)
 
 
+class ServiceInboxFollowUpInput(BaseModel):
+    status: Literal["todo", "in_progress", "done"] | None = None
+    assignee: str | None = Field(default=None, max_length=120)
+    note: str | None = Field(default=None, max_length=2000)
+
+
 class ServiceInboxReplyInput(BaseModel):
     text: str = Field(min_length=1, max_length=4000)
 
@@ -968,8 +974,13 @@ def create_app(
         return official_account_customer_service.capability_status()
 
     @app.get("/api/service-inbox", dependencies=web_access)
-    async def list_service_inbox(status: str | None = Query(default=None, max_length=20)):
-        conversations = service_inbox.list_conversations(status=status)
+    async def list_service_inbox(
+        status: str | None = Query(default=None, max_length=20),
+        follow_up_status: str | None = Query(default=None, max_length=20),
+    ):
+        conversations = service_inbox.list_conversations(
+            status=status, follow_up_status=follow_up_status,
+        )
         return {
             "conversations": [
                 _service_inbox_view(conversation, official_account_customer_service)
@@ -1063,6 +1074,16 @@ def create_app(
     ):
         conversation = service_inbox.claim(
             conversation_id, body.operator if body else "控制台客服",
+        )
+        return {"conversation": _service_inbox_view(conversation, official_account_customer_service)}
+
+    @app.patch("/api/service-inbox/{conversation_id}/follow-up", dependencies=web_access)
+    async def update_service_inbox_follow_up(
+        conversation_id: str, body: ServiceInboxFollowUpInput,
+    ):
+        conversation = service_inbox.update_follow_up(
+            conversation_id,
+            **body.model_dump(exclude_unset=True),
         )
         return {"conversation": _service_inbox_view(conversation, official_account_customer_service)}
 

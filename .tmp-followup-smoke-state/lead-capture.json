@@ -1,0 +1,40 @@
+{
+  "forms": [
+    {
+      "id": "default",
+      "name": "服务需求",
+      "consent_text": "我同意为处理本次咨询而提供并使用以上联系信息。",
+      "fields": [
+        {
+          "key": "name",
+          "label": "怎么称呼您",
+          "required": true
+        },
+        {
+          "key": "phone",
+          "label": "联系电话",
+          "required": true
+        },
+        {
+          "key": "request_type",
+          "label": "您需要什么服务",
+          "required": true
+        },
+        {
+          "key": "preferred_time",
+          "label": "方便联系的时间",
+          "required": true
+        },
+        {
+          "key": "requirements",
+          "label": "还有哪些具体要求",
+          "required": true
+        }
+      ]
+    }
+  ],
+  "keyword_triggers": [],
+  "leads": [],
+  "sessions": {},
+  "messages": {}
+}

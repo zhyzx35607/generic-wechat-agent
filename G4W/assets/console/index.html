@@ -213,6 +213,16 @@
           <button type="button" class="service-inbox-filter" data-inbox-status="closed" aria-pressed="false">已结束</button>
         </div>
         <div id="service-inbox-list" class="service-inbox-list empty" aria-live="polite">正在加载咨询…</div>
+        <section class="service-followups" aria-label="会话跟进待办">
+          <div class="service-followups-heading"><h3>跟进待办</h3><span id="service-followup-status" class="mode">正在加载…</span></div>
+          <div class="service-followup-filters" role="group" aria-label="按跟进状态筛选">
+            <button type="button" class="service-followup-filter active" data-followup-status="" aria-pressed="true">全部</button>
+            <button type="button" class="service-followup-filter" data-followup-status="todo" aria-pressed="false">待跟进</button>
+            <button type="button" class="service-followup-filter" data-followup-status="in_progress" aria-pressed="false">跟进中</button>
+            <button type="button" class="service-followup-filter" data-followup-status="done" aria-pressed="false">已完成</button>
+          </div>
+          <div id="service-followup-list" class="service-followup-list empty" aria-live="polite">正在加载跟进待办…</div>
+        </section>
       </section>
       <section class="service-inbox-thread" aria-label="会话详情">
         <div id="service-inbox-detail" class="service-inbox-detail empty" aria-live="polite">选择一条咨询查看会话内容。</div>
