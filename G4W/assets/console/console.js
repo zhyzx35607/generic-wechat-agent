@@ -1828,9 +1828,11 @@
   $("faq-handoff-refresh").addEventListener("click", () => loadHandoffTickets().catch(showError));
   let serviceInboxStatus = "pending";
   let serviceInboxSelectedId = "";
+  let serviceInboxFollowupStatus = "pending";
   let serviceInboxCapability = {available: false, reason: "正在检查微信客服消息权限。"};
   let serviceInboxDetailSignature = "";
   const serviceInboxLabels = {pending: "待处理", active: "接待中", closed: "已结束"};
+  const serviceInboxFollowupLabels = {pending: "待跟进", following: "跟进中", done: "已完成"};
   const inboxDate = (value) => {
     if (!value) return "";
     const date = new Date(value);
@@ -1889,6 +1891,8 @@
     const replyState = inboxReplyState(conversation);
     const signature = JSON.stringify({
       id: conversation.id, status: conversation.status, assigned_to: conversation.assigned_to,
+      followup_status: conversation.followup_status, followup_owner: conversation.followup_owner,
+      followup_note: conversation.followup_note,
       messages: conversation.messages, capability: serviceInboxCapability,
       reply_available: conversation.reply_available, can_reply: conversation.can_reply,
       reply_availability: conversation.reply_availability,
@@ -1971,6 +1975,71 @@
     }
     detail.append(messages);
 
+    const followupForm = document.createElement("form");
+    followupForm.className = "service-inbox-followup-form";
+    const followupHeading = document.createElement("strong");
+    followupHeading.textContent = "会话跟进";
+    const followupFields = document.createElement("div");
+    followupFields.className = "service-inbox-followup-fields";
+    const followupStatusLabel = document.createElement("label");
+    followupStatusLabel.textContent = "跟进状态";
+    const followupStatusSelect = document.createElement("select");
+    followupStatusSelect.name = "status";
+    for (const [value, labelText] of Object.entries(serviceInboxFollowupLabels)) {
+      const option = document.createElement("option");
+      option.value = value;
+      option.textContent = labelText;
+      followupStatusSelect.append(option);
+    }
+    followupStatusSelect.value = conversation.followup_status || "pending";
+    followupStatusLabel.append(followupStatusSelect);
+    const followupOwnerLabel = document.createElement("label");
+    followupOwnerLabel.textContent = "负责人";
+    const followupOwnerInput = document.createElement("input");
+    followupOwnerInput.name = "owner";
+    followupOwnerInput.maxLength = 120;
+    followupOwnerInput.placeholder = "填写跟进负责人";
+    followupOwnerInput.value = conversation.followup_owner || "";
+    followupOwnerLabel.append(followupOwnerInput);
+    const followupNoteLabel = document.createElement("label");
+    followupNoteLabel.className = "service-inbox-followup-note";
+    followupNoteLabel.textContent = "跟进备注";
+    const followupNoteInput = document.createElement("textarea");
+    followupNoteInput.name = "note";
+    followupNoteInput.maxLength = 2000;
+    followupNoteInput.rows = 2;
+    followupNoteInput.placeholder = "记录需要跟进的事项";
+    followupNoteInput.value = conversation.followup_note || "";
+    followupNoteLabel.append(followupNoteInput);
+    followupFields.append(followupStatusLabel, followupOwnerLabel, followupNoteLabel);
+    const followupSave = document.createElement("button");
+    followupSave.type = "submit";
+    followupSave.className = "primary";
+    followupSave.textContent = "保存跟进";
+    followupForm.append(followupHeading, followupFields, followupSave);
+    followupForm.addEventListener("submit", async (event) => {
+      event.preventDefault();
+      followupSave.disabled = true;
+      try {
+        const result = await api("/api/service-inbox/" + encodeURIComponent(conversation.id) + "/followup", {
+          method: "PUT",
+          body: JSON.stringify({
+            status: followupStatusSelect.value,
+            owner: followupOwnerInput.value.trim(),
+            note: followupNoteInput.value.trim(),
+          }),
+        });
+        serviceInboxDetailSignature = "";
+        await loadServiceInboxDetail();
+        await loadServiceInboxFollowups();
+        toast("跟进信息已保存");
+      } catch (error) {
+        showError(error);
+        followupSave.disabled = false;
+      }
+    });
+    detail.append(followupForm);
+
     if (conversation.status === "active") {
       const form = document.createElement("form");
       form.className = "service-inbox-reply-form";
@@ -2051,6 +2120,81 @@
       serviceInboxDetailSignature = "";
     }
   };
+  const renderServiceInboxFollowups = (conversations) => {
+    const list = $("service-inbox-followup-list");
+    list.replaceChildren();
+    list.classList.toggle("empty", conversations.length === 0);
+    $("service-inbox-followup-count").textContent = conversations.length + " 条" + (serviceInboxFollowupLabels[serviceInboxFollowupStatus] || "跟进");
+    if (!conversations.length) {
+      list.textContent = "此状态下暂无待跟进会话。";
+      return;
+    }
+    for (const conversation of conversations) {
+      const card = document.createElement("article");
+      card.className = "service-inbox-followup-card";
+      const heading = document.createElement("div");
+      heading.className = "service-inbox-followup-card-heading";
+      const customer = document.createElement("strong");
+      customer.textContent = conversation.display_name || conversation.nickname || conversation.follower_id || conversation.customer_id || "微信用户";
+      const state = document.createElement("span");
+      state.className = "service-inbox-followup-state " + (conversation.followup_status || "pending");
+      state.textContent = serviceInboxFollowupLabels[conversation.followup_status] || "待跟进";
+      heading.append(customer, state);
+      const meta = document.createElement("p");
+      meta.className = "service-inbox-followup-meta";
+      meta.textContent = [
+        conversation.followup_owner ? "负责人：" + conversation.followup_owner : "未指定负责人",
+        "会话：" + (serviceInboxLabels[conversation.status] || "待处理"),
+        inboxDate(conversation.last_customer_message_at || conversation.last_message_at || conversation.updated_at),
+      ].filter(Boolean).join(" · ");
+      card.append(heading, meta);
+      if (conversation.followup_note) {
+        const note = document.createElement("p");
+        note.className = "service-inbox-followup-note-preview";
+        note.textContent = conversation.followup_note;
+        card.append(note);
+      }
+      const open = document.createElement("button");
+      open.type = "button";
+      open.className = "secondary";
+      open.textContent = "返回会话";
+      open.addEventListener("click", async () => {
+        const targetStatus = ["pending", "active", "closed"].includes(conversation.status) ? conversation.status : "pending";
+        serviceInboxStatus = targetStatus;
+        document.querySelectorAll(".service-inbox-filter").forEach((filter) => {
+          const selected = filter.dataset.inboxStatus === targetStatus;
+          filter.classList.toggle("active", selected);
+          filter.setAttribute("aria-pressed", String(selected));
+        });
+        serviceInboxSelectedId = conversation.id;
+        serviceInboxDetailSignature = "";
+        $("service-inbox-panel").scrollIntoView({behavior: "smooth", block: "start"});
+        try {
+          await loadServiceInbox();
+        } catch (error) {
+          showError(error);
+        }
+      });
+      card.append(open);
+      list.append(card);
+    }
+  };
+  const loadServiceInboxFollowups = async () => {
+    const query = serviceInboxFollowupStatus ? "?followup_status=" + encodeURIComponent(serviceInboxFollowupStatus) : "";
+    const result = await api("/api/service-inbox" + query);
+    const conversations = Array.isArray(result) ? result : result.conversations || [];
+    renderServiceInboxFollowups(conversations);
+  };
+  document.querySelectorAll(".service-inbox-followup-filter").forEach((button) => button.addEventListener("click", () => {
+    serviceInboxFollowupStatus = button.dataset.followupStatus;
+    document.querySelectorAll(".service-inbox-followup-filter").forEach((filter) => {
+      const selected = filter === button;
+      filter.classList.toggle("active", selected);
+      filter.setAttribute("aria-pressed", String(selected));
+    });
+    loadServiceInboxFollowups().catch(showError);
+  }));
+  $("service-inbox-followup-refresh").addEventListener("click", () => loadServiceInboxFollowups().catch(showError));
   const updateServiceInbox = async (conversationId, action, button, successText) => {
     button.disabled = true;
     try {
@@ -2976,6 +3120,7 @@
       await loadFaqCatalog();
       await loadHandoffTickets();
       await loadServiceInbox();
+      await loadServiceInboxFollowups();
       await loadBroadcastScheduler();
       await loadOrderLookupStatus();
       await loadServiceOrders();
@@ -3010,6 +3155,7 @@
       loadAppointments().catch(showError);
       loadHandoffTickets().catch(showError);
       loadServiceInbox().catch(showError);
+      loadServiceInboxFollowups().catch(showError);
       loadBroadcastScheduler().catch(showError);
       loadCoupons().catch(showError);
     }

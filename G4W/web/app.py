@@ -205,6 +205,12 @@ class ServiceInboxClaimInput(BaseModel):
     operator: str = Field(default="控制台客服", min_length=1, max_length=120)
 
 
+class ServiceInboxFollowupInput(BaseModel):
+    status: Literal["pending", "following", "done"]
+    owner: str = Field(default="", max_length=120)
+    note: str = Field(default="", max_length=2000)
+
+
 class ServiceInboxReplyInput(BaseModel):
     text: str = Field(min_length=1, max_length=4000)
 
@@ -968,8 +974,13 @@ def create_app(
         return official_account_customer_service.capability_status()
 
     @app.get("/api/service-inbox", dependencies=web_access)
-    async def list_service_inbox(status: str | None = Query(default=None, max_length=20)):
-        conversations = service_inbox.list_conversations(status=status)
+    async def list_service_inbox(
+        status: str | None = Query(default=None, max_length=20),
+        followup_status: str | None = Query(default=None, max_length=20),
+    ):
+        conversations = service_inbox.list_conversations(
+            status=status, followup_status=followup_status,
+        )
         return {
             "conversations": [
                 _service_inbox_view(conversation, official_account_customer_service)
@@ -1055,6 +1066,20 @@ def create_app(
         return {
             "conversation": _service_inbox_view(conversation, official_account_customer_service),
             "capability": service_inbox_capability(),
+        }
+
+    @app.put("/api/service-inbox/{conversation_id}/followup", dependencies=web_access)
+    async def update_service_inbox_followup(
+        conversation_id: str, body: ServiceInboxFollowupInput,
+    ):
+        try:
+            conversation = service_inbox.update_followup(
+                conversation_id, body.status, body.owner, body.note,
+            )
+        except ValueError as exc:
+            raise HTTPException(422, detail=str(exc)) from exc
+        return {
+            "conversation": _service_inbox_view(conversation, official_account_customer_service),
         }
 
     @app.post("/api/service-inbox/{conversation_id}/claim", dependencies=web_access)

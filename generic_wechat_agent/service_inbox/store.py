@@ -10,6 +10,7 @@ from G4W.core.storage import JsonStore
 
 _STATUSES = {"pending", "active", "closed"}
 _OPEN_STATUSES = {"pending", "active"}
+_FOLLOWUP_STATUSES = {"pending", "following", "done"}
 
 
 def _timestamp(value: str | float | int | None = None) -> str:
@@ -79,15 +80,23 @@ class ServiceInboxStore:
             follower, message, message_id, _timestamp(occurred_at), platform_key, create=False,
         )
 
-    def list_conversations(self, status: str | None = None, limit: int = 200) -> list[dict]:
+    def list_conversations(
+        self,
+        status: str | None = None,
+        limit: int = 200,
+        followup_status: str | None = None,
+    ) -> list[dict]:
         if status is not None and status not in _STATUSES:
             raise ValueError("状态必须是 pending、active 或 closed。")
+        if followup_status is not None and followup_status not in _FOLLOWUP_STATUSES:
+            raise ValueError("跟进状态必须是 pending、following 或 done。")
         if isinstance(limit, bool) or not isinstance(limit, int) or not 1 <= limit <= 1000:
             raise ValueError("列表数量必须是 1 至 1000 的整数。")
         conversations = self._store.read().get("conversations", [])
         selected = [
-            dict(item) for item in conversations
-            if status is None or item.get("status") == status
+            self._with_followup_defaults(dict(item)) for item in conversations
+            if (status is None or item.get("status") == status)
+            and (followup_status is None or item.get("followup_status", "pending") == followup_status)
         ]
         selected.sort(
             key=lambda item: (item.get("last_message_at", ""), item.get("updated_at", "")),
@@ -101,7 +110,7 @@ class ServiceInboxStore:
             (row for row in self._store.read().get("conversations", []) if row.get("id") == target),
             None,
         )
-        return dict(item) if item is not None else None
+        return self._with_followup_defaults(dict(item)) if item is not None else None
 
     def get_open_conversation(self, follower_id: str, platform: str | None = None) -> dict | None:
         follower = str(follower_id or "").strip()
@@ -113,7 +122,26 @@ class ServiceInboxStore:
             and row.get("status") in _OPEN_STATUSES
             and (platform_key is None or row.get("platform", "") == platform_key)
         ), None)
-        return dict(item) if item is not None else None
+        return self._with_followup_defaults(dict(item)) if item is not None else None
+
+    def update_followup(
+        self,
+        conversation_id: str,
+        followup_status: str,
+        followup_owner: str = "",
+        followup_note: str = "",
+    ) -> dict:
+        if followup_status not in _FOLLOWUP_STATUSES:
+            raise ValueError("跟进状态必须是 pending、following 或 done。")
+        assignee = self._optional_text(followup_owner, "跟进负责人", 120)
+        memo = self._optional_text(followup_note, "跟进备注", 2000)
+
+        def update(item: dict) -> None:
+            item["followup_status"] = followup_status
+            item["followup_owner"] = assignee
+            item["followup_note"] = memo
+
+        return self._update_conversation(conversation_id, update)
 
     def claim(self, conversation_id: str, operator: str) -> dict:
         assignee = _text(operator, "接待人员", 120)
@@ -205,7 +233,7 @@ class ServiceInboxStore:
                 existing = next(
                     (item for item in conversations if item.get("id") == seen[key]), None,
                 )
-                return dict(existing) if existing is not None else None
+                return self._with_followup_defaults(dict(existing)) if existing is not None else None
 
             conversation = next((
                 item for item in reversed(conversations)
@@ -222,6 +250,9 @@ class ServiceInboxStore:
                     "platform": platform,
                     "status": "pending",
                     "assigned_to": "",
+                    "followup_status": "pending",
+                    "followup_owner": "",
+                    "followup_note": "",
                     "messages": [],
                     "created_at": timestamp,
                     "updated_at": timestamp,
@@ -237,6 +268,8 @@ class ServiceInboxStore:
                     },
                 }
                 conversations.append(conversation)
+
+            self._with_followup_defaults(conversation)
 
             conversation.setdefault("messages", []).append({
                 "role": "customer",
@@ -272,6 +305,24 @@ class ServiceInboxStore:
         item["assigned_to"] = operator
         item["closed_at"] = ""
 
+    @staticmethod
+    def _optional_text(value: str, label: str, limit: int) -> str:
+        if not isinstance(value, str):
+            raise ValueError(f"{label}必须是文本。")
+        normalized = value.strip()
+        if len(normalized) > limit or any(
+            ord(char) < 32 and char not in "\n\t" for char in normalized
+        ):
+            raise ValueError(f"{label}不能超过 {limit} 个字符或包含控制字符。")
+        return normalized
+
+    @staticmethod
+    def _with_followup_defaults(item: dict) -> dict:
+        item.setdefault("followup_status", "pending")
+        item.setdefault("followup_owner", "")
+        item.setdefault("followup_note", "")
+        return item
+
     def _update_conversation(self, conversation_id: str, update, timestamp: str | None = None) -> dict:
         target = str(conversation_id or "").strip()
         if not target:
@@ -283,6 +334,7 @@ class ServiceInboxStore:
             if item is None:
                 raise KeyError(f"未找到咨询：{target}")
             update(item)
+            self._with_followup_defaults(item)
             item["updated_at"] = updated_at
             item["last_message_at"] = item.get("last_customer_message_at", updated_at)
             if item.get("messages") and item["messages"][-1].get("role") == "operator":
