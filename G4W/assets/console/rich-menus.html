@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <meta name="color-scheme" content="light">
+  <title>图文菜单 · G4W</title>
+  <link rel="stylesheet" href="/assets/rich-menus.css">
+  <script src="/assets/rich-menus.js" defer></script>
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="/"><span class="brand-mark">G</span> G4W <span class="muted">运营控制台</span></a>
+    <nav class="top-links" aria-label="控制台导航"><a href="/">返回控制台</a><a class="active" href="/rich-menus">图文菜单</a><a href="/keyword-replies">关键词回复</a></nav>
+  </header>
+  <main class="layout">
+    <header class="page-heading">
+      <div><p class="eyebrow">微信公众号自定义菜单</p><h1>图文菜单</h1><p class="intro">配置用户可点击的菜单。回复动作通过微信回调发送文字，网页动作由微信直接打开。</p></div>
+      <div class="publish-state"><span id="publish-state" class="state-tag">正在加载…</span><small id="published-at"></small></div>
+    </header>
+    <form id="auth-form" class="auth-box" hidden>
+      <label for="auth-token">控制台访问令牌</label><input id="auth-token" type="password" autocomplete="current-password" required>
+      <button class="button primary" type="submit">解锁</button>
+    </form>
+    <p id="notice" class="notice" role="status" aria-live="polite"></p>
+    <div class="columns">
+      <section class="panel editor-panel" aria-label="菜单编辑器">
+        <div class="panel-heading"><div><p class="eyebrow">菜单草稿</p><h2>编辑菜单</h2></div><span id="menu-count" class="count">0 / 3</span></div>
+        <p class="help">一级菜单最多 3 项，每项最多 5 个子菜单。菜单名称和动作内容会在保存时校验。</p>
+        <div id="menu-list" class="menu-list" aria-live="polite"></div>
+        <div class="editor-actions"><button id="add-action" class="button secondary" type="button">添加一级菜单</button><button id="add-branch" class="button secondary" type="button">添加一级菜单和子菜单</button></div>
+        <div class="form-actions"><button id="save-menu" class="button secondary" type="button">保存草稿</button><button id="publish-menu" class="button primary" type="button">发布菜单</button></div>
+      </section>
+      <section class="panel preview-panel" aria-label="菜单预览">
+        <div class="panel-heading"><div><p class="eyebrow">用户端预览</p><h2>菜单结构与动作</h2></div><span class="state-tag">当前草稿</span></div>
+        <p class="help">点击下方菜单可预览对应回复或网页链接。发布前，微信用户仍会看到已发布版本。</p>
+        <div class="phone">
+          <div class="phone-title">公众号</div>
+          <div id="preview-content" class="preview-content" aria-live="polite"><p class="preview-empty">正在加载菜单…</p></div>
+          <div id="preview-bar" class="preview-bar" aria-label="公众号菜单"></div>
+        </div>
+        <div id="preview-action" class="preview-action empty" aria-live="polite">选择一个菜单项，查看用户会收到的内容。</div>
+      </section>
+    </div>
+  </main>
+</body>
+</html>

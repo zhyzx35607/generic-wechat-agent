@@ -159,3 +159,79 @@ class OfficialAccountCustomerService:
             "window_expires_at": expires_at,
             "permission_state": self._permission_state,
         }
+
+
+class OfficialAccountMenu:
+    """Manage the official account's native clickable menu."""
+
+    def __init__(self, app_id: str = "", app_secret: str = "") -> None:
+        self.app_id = str(app_id or "").strip()
+        self.app_secret = str(app_secret or "").strip()
+        self._access_token = ""
+        self._expires_at = 0.0
+        self._token_lock = threading.Lock()
+
+    @property
+    def configured(self) -> bool:
+        return bool(self.app_id and self.app_secret)
+
+    def create_menu(self, wechat_payload: dict) -> dict:
+        """Replace the native account menu with a WeChat ``button`` payload."""
+        return self._request("POST", "menu/create", "创建公众号菜单", wechat_payload)
+
+    def get_menu(self) -> dict:
+        return self._request("GET", "menu/get", "读取公众号菜单")
+
+    def delete_menu(self) -> dict:
+        return self._request("GET", "menu/delete", "删除公众号菜单")
+
+    def _request(self, method: str, endpoint: str, action: str, payload: dict | None = None) -> dict:
+        token = self._get_access_token()
+        try:
+            response = requests.request(
+                method,
+                f"{_API_ROOT}/{endpoint}",
+                params={"access_token": token},
+                json=payload if method == "POST" else None,
+                timeout=10,
+            )
+            result = response.json()
+        except requests.RequestException:
+            raise RuntimeError(f"连接微信接口失败，无法{action}。请检查服务器网络。") from None
+        except ValueError:
+            raise RuntimeError(f"微信接口返回了无法识别的响应，无法{action}。") from None
+        OfficialAccountCustomerService._check_response(response.status_code, result, action)
+        return result
+
+    def _get_access_token(self) -> str:
+        if not self.configured:
+            raise RuntimeError("未配置公众号 AppID 和 AppSecret，无法同步菜单。")
+        with self._token_lock:
+            if self._access_token and time.monotonic() < self._expires_at:
+                return self._access_token
+            try:
+                response = requests.get(
+                    f"{_API_ROOT}/token",
+                    params={
+                        "grant_type": "client_credential",
+                        "appid": self.app_id,
+                        "secret": self.app_secret,
+                    },
+                    timeout=10,
+                )
+                result = response.json()
+            except requests.RequestException:
+                raise RuntimeError("连接微信令牌接口失败，请检查服务器网络。") from None
+            except ValueError:
+                raise RuntimeError("微信令牌接口返回了无法识别的响应。") from None
+            OfficialAccountCustomerService._check_response(response.status_code, result, "获取公众号访问令牌")
+            token = str(result.get("access_token") or "").strip()
+            if not token:
+                raise RuntimeError("微信未返回公众号访问令牌，请核对 AppID 和 AppSecret。")
+            try:
+                lifetime = int(result.get("expires_in", 7200))
+            except (TypeError, ValueError):
+                lifetime = 7200
+            self._access_token = token
+            self._expires_at = time.monotonic() + max(0, lifetime - 300)
+            return token

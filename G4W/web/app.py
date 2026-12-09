@@ -38,6 +38,8 @@ from generic_wechat_agent.service_orders import ServiceOrderStore, reply_for as 
 from generic_wechat_agent.lead_capture import LeadCaptureStore
 from generic_wechat_agent.keyword_replies import KeywordReplyStore
 from generic_wechat_agent.resource_pickup import ResourcePickupStore
+from generic_wechat_agent.rich_menus import RichMenuStore
+from generic_wechat_agent.rich_menus.callback import resolve_click
 from generic_wechat_agent.reader_polls import ReaderPollConversation, ReaderPollStore
 from generic_wechat_agent.conversation_surveys import SurveyConversation, SurveyStore
 from generic_wechat_agent.service_inbox import ServiceInboxStore
@@ -50,7 +52,7 @@ from ..core.config import Config
 from ..core.scheduler import QuietHours
 from ..core.storage import JsonStore
 from ..wechat.keyword_faq import faq_store, normalize_faq, reply_for
-from ..wechat.official_account import OfficialAccountCustomerService
+from ..wechat.official_account import OfficialAccountCustomerService, OfficialAccountMenu
 
 ASSETS = Path(__file__).resolve().parents[1] / "assets" / "console"
 
@@ -368,6 +370,7 @@ def create_app(
     web = WebChatChannel(runtime)
     webhook = WebhookChannel(runtime, webhook_token)
     service_menu = ServiceMenuStore(config.state_dir)
+    rich_menus = RichMenuStore(config.state_dir)
     registry.register(web)
     registry.register(webhook)
     registry.register(CLIChannel(runtime))
@@ -382,6 +385,7 @@ def create_app(
     official_account_customer_service = OfficialAccountCustomerService(
         config.wechat_app_id, config.wechat_app_secret,
     )
+    official_account_menu = OfficialAccountMenu(config.wechat_app_id, config.wechat_app_secret)
 
     def latest_broadcast_conversations() -> dict[str, dict]:
         latest: dict[str, dict] = {}
@@ -476,6 +480,7 @@ def create_app(
     app.state.runtime = runtime
     app.state.channels = registry
     app.state.service_menu = service_menu
+    app.state.rich_menus = rich_menus
     app.state.appointments = appointments
     app.state.customer_feedback = customer_feedback
     app.state.feedback_conversation = feedback_conversation
@@ -483,6 +488,7 @@ def create_app(
     app.state.faq_catalog = faq_catalog
     app.state.handoffs = handoffs
     app.state.service_inbox = service_inbox
+    app.state.official_account_menu = official_account_menu
     app.state.broadcast_scheduler = broadcast_scheduler
     app.state.service_orders = service_orders
     app.state.resources = resources
@@ -548,12 +554,16 @@ def create_app(
     async def keyword_replies_page():
         return FileResponse(ASSETS / "keyword-replies.html")
 
+    @app.get("/rich-menus")
+    async def rich_menus_page():
+        return FileResponse(ASSETS / "rich-menus.html")
+
     @app.get("/assets/{name}")
     async def asset(name: str):
         if name not in {
             "console.css", "console.js", "icon.svg", "reader-poll.css", "reader-poll.js",
             "coupon.css", "coupon.js", "coupon-redemption.js", "surveys.css", "surveys.js",
-            "keyword-replies.css", "keyword-replies.js",
+            "keyword-replies.css", "keyword-replies.js", "rich-menus.css", "rich-menus.js",
         }:
             raise HTTPException(404)
         return FileResponse(ASSETS / name)
@@ -644,6 +654,44 @@ def create_app(
         if not isinstance(menu, dict):
             raise HTTPException(400, detail="Menu body must be a JSON object.")
         return {"menu": service_menu.publish(menu), "published": True}
+
+    def rich_menu_status() -> dict:
+        state = rich_menus.get_state()
+        return {
+            "menu": state["draft"],
+            "published_menu": state["published"],
+            "published_at": state["published_at"],
+            "wechat_synced": state["wechat_synced"],
+        }
+
+    @app.get("/api/rich-menus", dependencies=web_access)
+    async def get_rich_menus():
+        return rich_menu_status()
+
+    @app.put("/api/rich-menus", dependencies=web_access)
+    async def save_rich_menus(request: Request):
+        try:
+            menu = await request.json()
+        except (ValueError, json.JSONDecodeError) as exc:
+            raise HTTPException(400, detail="菜单内容必须是有效的 JSON。") from exc
+        rich_menus.save_draft(menu)
+        return rich_menu_status()
+
+    @app.post("/api/rich-menus/publish", dependencies=web_access)
+    async def publish_rich_menus():
+        menu = rich_menus.get_state()["draft"]
+        if not menu["buttons"]:
+            raise HTTPException(400, detail="请先保存至少一个菜单项，再发布菜单。")
+        try:
+            if official_account_menu.configured:
+                payload = rich_menus.wechat_payload(menu)
+                await asyncio.to_thread(official_account_menu.create_menu, payload)
+                rich_menus.publish(menu, wechat_synced=True)
+            else:
+                rich_menus.publish(menu, wechat_synced=False)
+        except (ValueError, RuntimeError) as exc:
+            raise HTTPException(502, detail=str(exc)) from exc
+        return rich_menu_status()
 
     @app.get("/api/reader-polls", dependencies=web_access)
     async def list_reader_polls():
@@ -1309,7 +1357,22 @@ def create_app(
             raise HTTPException(400, detail="Invalid WeChat XML message.") from exc
         if message_xml.tag != "xml":
             raise HTTPException(400, detail="Invalid WeChat XML message.")
-        if (message_xml.findtext("MsgType") or "").strip().lower() != "text":
+        message_type = (message_xml.findtext("MsgType") or "").strip().lower()
+        if message_type == "event":
+            event = (message_xml.findtext("Event") or "").strip().upper()
+            if event == "CLICK":
+                sender = (message_xml.findtext("FromUserName") or "").strip()
+                recipient = (message_xml.findtext("ToUserName") or "").strip()
+                reply = resolve_click(rich_menus, message_xml.findtext("EventKey") or "")
+                if sender and recipient and reply:
+                    return Response(
+                        _wechat_reply_xml(sender, recipient, reply),
+                        media_type="application/xml; charset=utf-8",
+                    )
+            # VIEW actions open their URL in WeChat and usually do not generate a
+            # callback. ACK them here if WeChat delivers a VIEW event anyway.
+            return Response("success", media_type="text/plain; charset=utf-8")
+        if message_type != "text":
             return Response("success", media_type="text/plain; charset=utf-8")
 
         sender = (message_xml.findtext("FromUserName") or "").strip()
