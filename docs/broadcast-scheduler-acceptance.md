@@ -1,19 +1,20 @@
-# 微信预约通知第二轮验收记录
+# 微信预约通知第三轮验收记录
 
-记录日期为 2026-12-09 UTC。
+记录日期：2026-12-09 UTC。
 
-## 检查结果
+## 实时发送验收
 
-本地控制台通过项目入口 `python3 -m G4W web --host 127.0.0.1 --port 18765` 运行，工作目录为本仓库。控制台 API 返回客服会话 0 条、目标用户 0 位、可发送用户 0 位、预约任务 0 条。客服消息能力状态为 `unconfigured`，公众号凭据未配置。运行状态目录 `/data/runtime/G4W-data` 中没有 `service-inbox.json` 或 `broadcast-scheduler.json`。
+本轮检查未发现可用于真实发送的公众号凭据或有效客服会话：运行环境中的 `G4W_WECHAT_APP_ID`、`G4W_WECHAT_APP_SECRET` 均未设置，仓库没有本地 `.env`，运行状态目录 `/data/runtime/G4W-data` 中没有 `service-inbox.json` 或 `broadcast-scheduler.json`。本地 `127.0.0.1:18765` 的监听服务对预约通知 API 返回 `404`，不能用作当前版本控制台的验收依据。
 
-本轮没有创建预约或发送通知，也没有把模拟接口响应记录为真实送达。由于没有可选目标用户和公众号发送配置，无法验证真实目标用户、到时自动发送及逐用户发送结果。
+因此本轮没有创建预约、发送通知或记录真实发送结果，也没有将测试替身的响应描述为实际送达。缺少凭据和由获授权测试用户发起的有效客服会话，无法核验到时发送、逐用户状态或发送计数。
 
 ## 本地检查
 
-- `python3 -m pytest -q tests/test_broadcast_scheduler_console.py` 通过，结果为 `1 passed`。该检查覆盖应用调度循环和结果记录，微信 HTTP 响应由测试替身提供。
-- `python3 tools/check_public_tree.py` 通过，结果为 `0 findings`。
-- `git diff --check` 通过。
+- `python3 -m pytest -q tests/test_broadcast_scheduler_console.py`：通过，`1 passed`；该测试用测试替身模拟微信发送接口，不是实时发送验收。
+- `python3 tools/check_public_tree.py`：通过，`0 findings`。
+- `git diff --check`：通过。
+- 未在本记录中保存密钥、用户标识或会话内容。
 
-## 完成真实发送验收所需条件
+## 后续真实验收条件
 
-在运行环境安全配置 `G4W_WECHAT_APP_ID` 和 `G4W_WECHAT_APP_SECRET`，并由获授权的微信测试用户在公众号客服消息窗口内先发起一条真实会话。随后从控制台选择该用户，预约未来的发送时间，等待调度循环发送，并在预约详情中核对收件人、逐用户 `sent` 状态及发送计数。本记录不包含凭据或用户标识。
+在运行环境安全配置 `G4W_WECHAT_APP_ID` 和 `G4W_WECHAT_APP_SECRET`，并由获授权测试用户先在该公众号的客服消息窗口内发起真实会话。随后在当前版本控制台选择该用户，将预约时间设在其客服发送窗口结束之前，等待自动发送，并在预约详情中核对真实收件人、逐用户 `sent` 状态及发送计数。验收记录仅记录汇总结果，不保存凭据或用户标识。
