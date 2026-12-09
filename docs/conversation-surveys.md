@@ -82,3 +82,13 @@ README、问卷指南和问卷管理界面的用户可见说明均使用简体�
 本轮本地检查结果：问卷回调定向测试 `5 passed`；全量 `pytest -v` 收集 260 项并全部通过（`260 passed`），另有一条 Starlette `TestClient` 弃用警告；`ruff check .` 通过；`python tools/check_public_tree.py` 报告 `0 findings`；`python -m benchmarks.long_horizon_eval --check` 通过 30 天、100 场景的全部 100 项，记忆冲突覆盖、静默时段、提醒去重、知识库更新、隐私擦除检查均为 `1.0`，安全门禁绕过为 `0.0`。这些检查验证代码和仓库脱敏门禁，不替代真实微信验收。
 
 实机验收仍待提供可操作的微信测试号及公众号测试后台会话，并为本项目配置有效的公网 HTTPS 回调地址。取得入口后仍需按微信聊天实际发送问卷、答题、退出后继续完成，再在后台核对状态、统计、逐份答案及 CSV 数据行。
+
+## 本次复核记录
+
+2026-12-09 01:53 UTC，本地问卷服务 `127.0.0.1:53033` 可用，并通过临时 HTTPS 隧道 `https://6003a33cc504aa.app.lhr.life` 对公网提供访问。公网 `/health` 与 `/surveys` 返回 HTTP 200；无令牌问卷 API 返回 401；带后台令牌的问卷 API 返回 200；带当前回调令牌的微信签名验证请求返回 HTTP 200 并正确回显 `echostr`。公网管理页面为 `https://6003a33cc504aa.app.lhr.life/surveys`，微信回调地址为 `https://6003a33cc504aa.app.lhr.life/wechat/callback`。隧道为临时免费服务，当前 SSH 会话存续时有效，域名可能轮换。
+
+本次只读取了生产问卷的结果与 CSV 接口，没有写入答卷。当前「满意度问卷」参与人数为 0、完成人数为 0、逐份答卷数为 0，CSV 有表头且没有数据行。本机安全凭据保存在仓库外权限为 `0600` 的临时凭据文件中，文件包含回调 Token 与后台访问 Token，没有加入 Git。
+
+本轮精简检查结果：`python3 -m pytest -q tests/test_conversation_surveys_callback.py` 为 `5 passed`；`ruff check .` 通过；`python3 tools/check_public_tree.py` 报告 `0 findings`；`python3 -m benchmarks.long_horizon_eval --check` 通过 100/100 场景。全量 `pytest -v` 在当前环境因未安装 `numpy`、于 `tests/test_core.py` 收集时报错退出，未完成全套测试。
+
+微信测试号入口为 <https://mp.weixin.qq.com/debug/cgi-bin/sandbox?t=sandbox/login>，公众号管理平台入口为 <https://mp.weixin.qq.com/>。当前没有已登录的测试号或管理后台会话，也没有可用微信客户端，因此尚未保存微信平台回调配置或通过真实微信聊天答题。公网回调连通与签名回显检查不作为微信平台实机验收结果。
