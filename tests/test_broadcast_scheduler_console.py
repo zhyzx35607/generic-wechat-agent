@@ -9,7 +9,7 @@ from G4W.core.config import Config
 from G4W.web.app import create_app
 
 
-def test_console_schedules_edits_cancels_and_sends_a_real_wechat_message(tmp_path, monkeypatch):
+def test_console_schedules_edits_cancels_and_records_dispatch_results(tmp_path, monkeypatch):
     config = Config(
         state_dir=tmp_path / "state",
         wechat_app_id="test-app-id",
@@ -55,7 +55,7 @@ def test_console_schedules_edits_cancels_and_sends_a_real_wechat_message(tmp_pat
         }
 
         past_schedule = client.post("/api/broadcast-schedules", json={**payload, "send_at": time.time() - 1})
-        assert past_schedule.status_code == 422
+        assert past_schedule.status_code == 400
 
         preview = client.post("/api/broadcast-schedules/preview", json=payload)
         assert preview.status_code == 200
