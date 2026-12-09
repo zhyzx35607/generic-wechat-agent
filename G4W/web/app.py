@@ -8,11 +8,12 @@ import json
 import logging
 import os
 import re
+import threading
 import time
 import urllib.parse
 import xml.etree.ElementTree as ET
 from contextlib import asynccontextmanager
-from datetime import datetime, time as time_of_day
+from datetime import datetime, time as time_of_day, timezone
 from hmac import compare_digest
 from pathlib import Path
 from typing import Literal
@@ -43,7 +44,7 @@ from generic_wechat_agent.rich_menus.callback import resolve_click
 from generic_wechat_agent.reader_polls import ReaderPollConversation, ReaderPollStore
 from generic_wechat_agent.conversation_surveys import SurveyConversation, SurveyStore
 from generic_wechat_agent.service_inbox import ServiceInboxStore
-from generic_wechat_agent.broadcast_scheduler import BroadcastScheduler
+from generic_wechat_agent.scheduled_posts import ScheduledPosts
 
 from ..channels.adapters import CLIChannel, WebChatChannel, WebhookChannel, WeixinChannelAdapter
 from ..channels.base import ChannelRegistry, InboundMessage
@@ -398,20 +399,37 @@ def create_app(
                 latest[follower_id] = conversation
         return latest
 
+    local_broadcast_mode = os.environ.get("G4W_BROADCAST_SEND_MODE", "").strip().lower() == "local"
+    local_delivery_log = Path(config.state_dir) / "scheduled-posts-local-deliveries.jsonl"
+    local_delivery_lock = threading.Lock()
+
     def send_broadcast_text(follower_id: str, content: str) -> dict:
         conversation = latest_broadcast_conversations().get(follower_id)
         if conversation is None:
             raise RuntimeError("找不到该用户的微信公众号会话，无法发送预约通知。")
+        if len(content.encode("utf-8")) > 2048:
+            raise RuntimeError("通知内容超过微信公众号客服文本消息的 2048 字节限制。")
+        if local_broadcast_mode:
+            result = {"errcode": 0, "errmsg": "ok", "mode": "local"}
+            record = {
+                "user_id": follower_id,
+                "content": content,
+                "sent_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+                "status": "sent",
+            }
+            with local_delivery_lock, local_delivery_log.open("a", encoding="utf-8") as stream:
+                stream.write(json.dumps(record, ensure_ascii=False) + "\n")
+            return result
         status = official_account_customer_service.reply_status(
             conversation.get("last_customer_message_at", ""), conversation.get("platform", ""),
         )
         if not status["available"]:
             raise RuntimeError(status["reason"])
-        if len(content.encode("utf-8")) > 2048:
-            raise RuntimeError("通知内容超过微信公众号客服文本消息的 2048 字节限制。")
         return official_account_customer_service.send_text(follower_id, content)
 
-    broadcast_scheduler = BroadcastScheduler(config.state_dir, send_broadcast_text)
+    scheduled_posts = ScheduledPosts(config.state_dir, send_broadcast_text)
+    # The old broadcast routes remain compatible with existing console clients.
+    broadcast_scheduler = scheduled_posts
 
     def prepare_broadcast_payload(payload: dict) -> dict:
         payload = broadcast_scheduler.preview(payload)
@@ -432,14 +450,15 @@ def create_app(
             conversation = users.get(follower_id)
             if conversation is None:
                 raise ValueError("所选用户没有可用的微信公众号服务台会话，请刷新用户列表。")
-            status = official_account_customer_service.reply_status(
-                conversation.get("last_customer_message_at", ""), conversation.get("platform", ""),
-            )
-            if not status["available"]:
-                raise ValueError(f"用户 {follower_id} 当前不可发送：{status['reason']}")
-            expiry = datetime.fromisoformat(status["window_expires_at"].replace("Z", "+00:00")).timestamp()
-            if float(payload["send_at"]) > expiry:
-                raise ValueError(f"用户 {follower_id} 的 48 小时客服发送窗口会在计划发送前结束。")
+            if not local_broadcast_mode:
+                status = official_account_customer_service.reply_status(
+                    conversation.get("last_customer_message_at", ""), conversation.get("platform", ""),
+                )
+                if not status["available"]:
+                    raise ValueError(f"用户 {follower_id} 当前不可发送：{status['reason']}")
+                expiry = datetime.fromisoformat(status["window_expires_at"].replace("Z", "+00:00")).timestamp()
+                if float(payload["send_at"]) > expiry:
+                    raise ValueError(f"用户 {follower_id} 的 48 小时客服发送窗口会在计划发送前结束。")
             normalized_recipients.append({"id": follower_id, "name": follower_id})
             seen.add(follower_id)
         if not normalized_recipients:
@@ -490,6 +509,8 @@ def create_app(
     app.state.service_inbox = service_inbox
     app.state.official_account_menu = official_account_menu
     app.state.broadcast_scheduler = broadcast_scheduler
+    app.state.scheduled_posts = scheduled_posts
+    app.state.scheduled_posts_send_mode = "local" if local_broadcast_mode else "wechat"
     app.state.service_orders = service_orders
     app.state.resources = resources
     app.state.reader_polls = reader_polls
@@ -558,12 +579,17 @@ def create_app(
     async def rich_menus_page():
         return FileResponse(ASSETS / "rich-menus.html")
 
+    @app.get("/scheduled-posts")
+    async def scheduled_posts_page():
+        return FileResponse(ASSETS / "scheduled-posts.html")
+
     @app.get("/assets/{name}")
     async def asset(name: str):
         if name not in {
             "console.css", "console.js", "icon.svg", "reader-poll.css", "reader-poll.js",
             "coupon.css", "coupon.js", "coupon-redemption.js", "surveys.css", "surveys.js",
             "keyword-replies.css", "keyword-replies.js", "rich-menus.css", "rich-menus.js",
+            "scheduled-posts.css", "scheduled-posts.js",
         }:
             raise HTTPException(404)
         return FileResponse(ASSETS / name)
@@ -954,8 +980,11 @@ def create_app(
     async def list_broadcast_users():
         users = []
         for follower_id, conversation in latest_broadcast_conversations().items():
-            status = official_account_customer_service.reply_status(
-                conversation.get("last_customer_message_at", ""), conversation.get("platform", ""),
+            status = (
+                {"available": True, "reason": "本地发送模式", "window_expires_at": ""}
+                if local_broadcast_mode else official_account_customer_service.reply_status(
+                    conversation.get("last_customer_message_at", ""), conversation.get("platform", ""),
+                )
             )
             users.append({
                 "id": follower_id,
@@ -968,14 +997,17 @@ def create_app(
         users.sort(key=lambda item: item["last_customer_message_at"], reverse=True)
         return {"users": users}
 
+    @app.get("/api/scheduled-posts", dependencies=web_access)
     @app.get("/api/broadcast-schedules", dependencies=web_access)
     async def list_broadcast_schedules():
         return {"schedules": broadcast_scheduler.list_jobs()}
 
+    @app.get("/api/scheduled-posts/{schedule_id}", dependencies=web_access)
     @app.get("/api/broadcast-schedules/{schedule_id}", dependencies=web_access)
     async def get_broadcast_schedule(schedule_id: str):
         return broadcast_scheduler.get(schedule_id)
 
+    @app.post("/api/scheduled-posts/preview", dependencies=web_access)
     @app.post("/api/broadcast-schedules/preview", dependencies=web_access)
     async def preview_broadcast_schedule(body: BroadcastScheduleInput):
         payload = prepare_broadcast_payload(body.model_dump())
@@ -990,20 +1022,24 @@ def create_app(
             "recipients": preview["recipients"],
         }
 
+    @app.post("/api/scheduled-posts", status_code=201, dependencies=web_access)
     @app.post("/api/broadcast-schedules", status_code=201, dependencies=web_access)
     async def create_broadcast_schedule(body: BroadcastScheduleInput):
         payload = prepare_broadcast_payload(body.model_dump())
         return broadcast_scheduler.create(payload)
 
+    @app.put("/api/scheduled-posts/{schedule_id}", dependencies=web_access)
     @app.put("/api/broadcast-schedules/{schedule_id}", dependencies=web_access)
     async def update_broadcast_schedule(schedule_id: str, body: BroadcastScheduleInput):
         payload = prepare_broadcast_payload(body.model_dump())
         return broadcast_scheduler.update(schedule_id, payload)
 
+    @app.post("/api/scheduled-posts/{schedule_id}/cancel", dependencies=web_access)
     @app.post("/api/broadcast-schedules/{schedule_id}/cancel", dependencies=web_access)
     async def cancel_broadcast_schedule(schedule_id: str):
         return broadcast_scheduler.cancel(schedule_id)
 
+    @app.post("/api/scheduled-posts/dispatch", dependencies=web_access)
     @app.post("/api/broadcast-schedules/dispatch", dependencies=web_access)
     async def dispatch_broadcast_schedules():
         processed = await asyncio.to_thread(broadcast_scheduler.dispatch_due)

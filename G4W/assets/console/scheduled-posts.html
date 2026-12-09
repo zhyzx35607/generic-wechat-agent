@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <meta name="color-scheme" content="light">
+  <title>定时消息 · G4W</title>
+  <link rel="stylesheet" href="/assets/scheduled-posts.css">
+  <script src="/assets/scheduled-posts.js" defer></script>
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="/"><span class="brand-mark">G</span> G4W <span class="muted">运营控制台</span></a>
+    <a class="back-link" href="/">返回控制台</a>
+  </header>
+  <main class="page-layout">
+    <header class="page-heading">
+      <div><p class="eyebrow">微信服务消息</p><h1>定时消息</h1><p class="intro">提前编写内容并预览，消息将在北京时间到达后通过微信客服消息发送。</p></div>
+      <button id="new-post" class="button secondary" type="button">新建消息</button>
+    </header>
+    <form id="auth-form" class="auth-box" hidden>
+      <label for="auth-token">控制台访问令牌</label>
+      <input id="auth-token" type="password" autocomplete="current-password" required>
+      <button class="button primary" type="submit">解锁</button>
+    </form>
+    <p id="notice" class="notice" role="status" aria-live="polite"></p>
+    <div class="post-columns">
+      <section class="panel editor-panel" aria-label="定时消息编辑器">
+        <div class="panel-heading"><div><p class="eyebrow">编辑与预览</p><h2 id="editor-heading">新建消息</h2></div><span id="editor-status" class="status-tag">新建</span></div>
+        <form id="post-form">
+          <label class="field">消息标题<input id="post-title" maxlength="120" placeholder="例如：周末活动提醒" required></label>
+          <fieldset class="recipients-fieldset"><legend>接收用户</legend>
+            <div class="recipient-toolbar"><span id="recipient-count">正在加载联系人…</span><button id="select-sendable" class="button secondary compact-button" type="button">选择当前可发送用户</button></div>
+            <div id="recipient-list" class="recipient-list empty" aria-live="polite">正在加载联系人…</div>
+            <small>仅列出已有服务台会话的微信用户；微信客服消息通常要求用户最近 48 小时内联系过公众号。</small>
+          </fieldset>
+          <label class="field">消息内容<textarea id="post-content" maxlength="4000" rows="6" placeholder="填写将发送给用户的内容" required></textarea></label>
+          <label class="field">发送时间（北京时间）<input id="send-at" type="datetime-local" required></label>
+          <div class="form-actions">
+            <button id="preview-button" class="button secondary" type="button">预览消息</button>
+            <button id="save-button" class="button primary" type="submit">创建定时消息</button>
+            <button id="exit-edit" class="button secondary" type="button" hidden>退出编辑</button>
+          </div>
+          <p class="helper">发送前可修改或取消。编辑后请重新预览，再保存。</p>
+        </form>
+        <section id="preview" class="preview empty" aria-live="polite" aria-label="消息预览">填写消息并点击“预览消息”。</section>
+      </section>
+      <section class="panel list-panel" aria-label="定时消息列表及发送结果">
+        <div class="panel-heading list-panel-heading"><div><p class="eyebrow">发送记录</p><h2>消息列表</h2></div><div class="list-actions"><span id="list-status" class="status-tag">正在加载…</span><button id="refresh" class="button secondary compact-button" type="button">刷新</button></div></div>
+        <p class="list-intro">待发送消息可编辑或取消；已完成的消息会显示逐位接收结果。</p>
+        <div id="post-list" class="post-list empty" aria-live="polite">正在加载定时消息…</div>
+      </section>
+    </div>
+  </main>
+</body>
+</html>
