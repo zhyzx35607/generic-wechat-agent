@@ -1068,20 +1068,6 @@ def create_app(
             "capability": service_inbox_capability(),
         }
 
-    @app.put("/api/service-inbox/{conversation_id}/followup", dependencies=web_access)
-    async def update_service_inbox_followup(
-        conversation_id: str, body: ServiceInboxFollowupInput,
-    ):
-        try:
-            conversation = service_inbox.update_followup(
-                conversation_id, body.status, body.owner, body.note,
-            )
-        except ValueError as exc:
-            raise HTTPException(422, detail=str(exc)) from exc
-        return {
-            "conversation": _service_inbox_view(conversation, official_account_customer_service),
-        }
-
     @app.post("/api/service-inbox/{conversation_id}/claim", dependencies=web_access)
     async def claim_service_inbox_conversation(
         conversation_id: str, body: ServiceInboxClaimInput | None = None,
@@ -1095,10 +1081,13 @@ def create_app(
     async def update_service_inbox_follow_up(
         conversation_id: str, body: ServiceInboxFollowUpInput,
     ):
-        conversation = service_inbox.update_follow_up(
-            conversation_id,
-            **body.model_dump(exclude_unset=True),
-        )
+        try:
+            conversation = service_inbox.update_follow_up(
+                conversation_id,
+                **body.model_dump(exclude_unset=True),
+            )
+        except ValueError as exc:
+            raise HTTPException(422, detail=str(exc)) from exc
         return {"conversation": _service_inbox_view(conversation, official_account_customer_service)}
 
     @app.post("/api/service-inbox/{conversation_id}/finish", dependencies=web_access)

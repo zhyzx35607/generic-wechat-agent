@@ -1951,8 +1951,6 @@
     const replyState = inboxReplyState(conversation);
     const signature = JSON.stringify({
       id: conversation.id, status: conversation.status, assigned_to: conversation.assigned_to,
-      followup_status: conversation.followup_status, followup_owner: conversation.followup_owner,
-      followup_note: conversation.followup_note,
       messages: conversation.messages, capability: serviceInboxCapability,
       reply_available: conversation.reply_available, can_reply: conversation.can_reply,
       reply_availability: conversation.reply_availability,
@@ -2124,71 +2122,6 @@
       messages.append(item);
     }
     detail.append(messages);
-
-    const followupForm = document.createElement("form");
-    followupForm.className = "service-inbox-followup-form";
-    const followupHeading = document.createElement("strong");
-    followupHeading.textContent = "会话跟进";
-    const followupFields = document.createElement("div");
-    followupFields.className = "service-inbox-followup-fields";
-    const followupStatusLabel = document.createElement("label");
-    followupStatusLabel.textContent = "跟进状态";
-    const followupStatusSelect = document.createElement("select");
-    followupStatusSelect.name = "status";
-    for (const [value, labelText] of Object.entries(serviceInboxFollowupLabels)) {
-      const option = document.createElement("option");
-      option.value = value;
-      option.textContent = labelText;
-      followupStatusSelect.append(option);
-    }
-    followupStatusSelect.value = conversation.followup_status || "pending";
-    followupStatusLabel.append(followupStatusSelect);
-    const followupOwnerLabel = document.createElement("label");
-    followupOwnerLabel.textContent = "负责人";
-    const followupOwnerInput = document.createElement("input");
-    followupOwnerInput.name = "owner";
-    followupOwnerInput.maxLength = 120;
-    followupOwnerInput.placeholder = "填写跟进负责人";
-    followupOwnerInput.value = conversation.followup_owner || "";
-    followupOwnerLabel.append(followupOwnerInput);
-    const followupNoteLabel = document.createElement("label");
-    followupNoteLabel.className = "service-inbox-followup-note";
-    followupNoteLabel.textContent = "跟进备注";
-    const followupNoteInput = document.createElement("textarea");
-    followupNoteInput.name = "note";
-    followupNoteInput.maxLength = 2000;
-    followupNoteInput.rows = 2;
-    followupNoteInput.placeholder = "记录需要跟进的事项";
-    followupNoteInput.value = conversation.followup_note || "";
-    followupNoteLabel.append(followupNoteInput);
-    followupFields.append(followupStatusLabel, followupOwnerLabel, followupNoteLabel);
-    const followupSave = document.createElement("button");
-    followupSave.type = "submit";
-    followupSave.className = "primary";
-    followupSave.textContent = "保存跟进";
-    followupForm.append(followupHeading, followupFields, followupSave);
-    followupForm.addEventListener("submit", async (event) => {
-      event.preventDefault();
-      followupSave.disabled = true;
-      try {
-        const result = await api("/api/service-inbox/" + encodeURIComponent(conversation.id) + "/followup", {
-          method: "PUT",
-          body: JSON.stringify({
-            status: followupStatusSelect.value,
-            owner: followupOwnerInput.value.trim(),
-            note: followupNoteInput.value.trim(),
-          }),
-        });
-        serviceInboxDetailSignature = "";
-        await loadServiceInboxDetail();
-        await loadServiceInboxFollowups();
-        toast("跟进信息已保存");
-      } catch (error) {
-        showError(error);
-        followupSave.disabled = false;
-      }
-    });
-    detail.append(followupForm);
 
     if (conversation.status === "active") {
       const form = document.createElement("form");
