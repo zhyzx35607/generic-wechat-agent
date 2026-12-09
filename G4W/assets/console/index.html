@@ -10,7 +10,7 @@
   <script src="/assets/console.js" defer></script>
 </head>
 <body>
-<header class="topbar"><a class="brand" href="/"><span class="brand-mark">G</span> G4W <span class="muted">PERSONAL RUNTIME</span></a><div class="connection"><a class="survey-console-link" href="/keyword-replies">关键词回复</a><a class="survey-console-link" href="/event-signup">活动报名</a><a class="survey-console-link" href="/surveys">问卷管理</a><span class="pulse"></span><span id="connection">Connecting…</span></div></header>
+<header class="topbar"><a class="brand" href="/"><span class="brand-mark">G</span> G4W <span class="muted">PERSONAL RUNTIME</span></a><div class="connection"><a class="survey-console-link" href="#broadcast-scheduler-panel">预约通知</a><a class="survey-console-link" href="/keyword-replies">关键词回复</a><a class="survey-console-link" href="/event-signup">活动报名</a><a class="survey-console-link" href="/surveys">问卷管理</a><span class="pulse"></span><span id="connection">Connecting…</span></div></header>
 <main class="layout">
   <form id="auth-form" class="auth-form" hidden><label for="auth-token">控制台访问令牌</label><input id="auth-token" type="password" autocomplete="current-password" required><button class="secondary" type="submit">解锁控制台</button></form>
   <section class="chat-panel panel"><div class="panel-heading"><div><span class="eyebrow">您的助手</span><h1>网页聊天</h1></div><span class="mode" id="mode">本地模式</span></div>
@@ -79,6 +79,26 @@
       <section class="resource-list-section" aria-label="资料列表">
         <div class="resource-list-heading"><h3>资料列表</h3><span>用户可发送「资料列表」查看上架内容</span></div>
         <div id="resource-list" class="resource-list empty" aria-live="polite">暂无资料</div>
+      </section>
+    </div>
+  </section>
+  <section id="broadcast-scheduler-panel" class="panel broadcast-scheduler-panel">
+    <div class="panel-heading"><div><span class="eyebrow">微信服务通知</span><h2>预约通知</h2></div><div class="broadcast-heading-actions"><span id="broadcast-status" class="mode">正在加载…</span><button id="broadcast-refresh" class="secondary" type="button">刷新</button></div></div>
+    <div class="broadcast-content">
+      <section class="broadcast-editor" aria-label="创建或编辑预约通知">
+        <h3 id="broadcast-editor-title">编写通知</h3>
+        <form id="broadcast-form" class="broadcast-form">
+          <label>通知标题<input id="broadcast-title" maxlength="120" placeholder="例如：周末活动提醒" required></label>
+          <fieldset class="broadcast-recipients"><legend>选择接收用户</legend><div class="broadcast-recipient-actions"><span id="broadcast-user-count">正在加载联系人…</span><button id="broadcast-select-sendable" type="button" class="secondary">选择可发送用户</button></div><div id="broadcast-users" class="broadcast-users empty" aria-live="polite">暂无可选微信用户。</div><small>仅显示已有服务台会话的微信用户；发送前需处于微信客服消息 48 小时窗口。</small></fieldset>
+          <label>通知内容<textarea id="broadcast-content" maxlength="4000" rows="5" placeholder="填写将发送给用户的通知内容" required></textarea></label>
+          <label>发送时间（北京时间）<input id="broadcast-send-at" type="datetime-local" required></label>
+          <div class="broadcast-form-actions"><button id="broadcast-preview-button" type="button" class="secondary">预览通知</button><button id="broadcast-save-button" type="submit" class="primary">创建预约</button><button id="broadcast-edit-cancel" type="button" class="secondary" hidden>退出编辑</button></div>
+        </form>
+        <div id="broadcast-preview" class="broadcast-preview empty" aria-live="polite">预览会显示通知内容、接收人数和发送时间。</div>
+      </section>
+      <section class="broadcast-list-section" aria-label="预约通知任务及发送结果">
+        <div class="broadcast-list-heading"><h3>任务与发送结果</h3><span>待发送任务可编辑或取消。</span></div>
+        <div id="broadcast-list" class="broadcast-list empty" aria-live="polite">暂无预约通知。</div>
       </section>
     </div>
   </section>

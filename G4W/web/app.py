@@ -5,13 +5,14 @@ import csv
 import hashlib
 import io
 import json
+import logging
 import os
 import re
 import time
 import urllib.parse
 import xml.etree.ElementTree as ET
 from contextlib import asynccontextmanager
-from datetime import time as time_of_day
+from datetime import datetime, time as time_of_day
 from hmac import compare_digest
 from pathlib import Path
 from typing import Literal
@@ -40,6 +41,7 @@ from generic_wechat_agent.resource_pickup import ResourcePickupStore
 from generic_wechat_agent.reader_polls import ReaderPollConversation, ReaderPollStore
 from generic_wechat_agent.conversation_surveys import SurveyConversation, SurveyStore
 from generic_wechat_agent.service_inbox import ServiceInboxStore
+from generic_wechat_agent.broadcast_scheduler import BroadcastScheduler
 
 from ..channels.adapters import CLIChannel, WebChatChannel, WebhookChannel, WeixinChannelAdapter
 from ..channels.base import ChannelRegistry, InboundMessage
@@ -200,6 +202,13 @@ class ServiceInboxClaimInput(BaseModel):
 
 class ServiceInboxReplyInput(BaseModel):
     text: str = Field(min_length=1, max_length=4000)
+
+
+class BroadcastScheduleInput(BaseModel):
+    title: str = Field(min_length=1, max_length=120)
+    content: str = Field(min_length=1, max_length=4000)
+    recipients: list[str | dict] = Field(min_length=1, max_length=1000)
+    send_at: str | float
 
 
 class ServiceOrderMilestoneInput(BaseModel):
@@ -373,6 +382,66 @@ def create_app(
     official_account_customer_service = OfficialAccountCustomerService(
         config.wechat_app_id, config.wechat_app_secret,
     )
+
+    def latest_broadcast_conversations() -> dict[str, dict]:
+        latest: dict[str, dict] = {}
+        for conversation in service_inbox.list_conversations(limit=1000):
+            follower_id = str(conversation.get("follower_id") or "").strip()
+            if not follower_id:
+                continue
+            previous = latest.get(follower_id)
+            if previous is None or conversation.get("last_customer_message_at", "") > previous.get("last_customer_message_at", ""):
+                latest[follower_id] = conversation
+        return latest
+
+    def send_broadcast_text(follower_id: str, content: str) -> dict:
+        conversation = latest_broadcast_conversations().get(follower_id)
+        if conversation is None:
+            raise RuntimeError("找不到该用户的微信公众号会话，无法发送预约通知。")
+        status = official_account_customer_service.reply_status(
+            conversation.get("last_customer_message_at", ""), conversation.get("platform", ""),
+        )
+        if not status["available"]:
+            raise RuntimeError(status["reason"])
+        if len(content.encode("utf-8")) > 2048:
+            raise RuntimeError("通知内容超过微信公众号客服文本消息的 2048 字节限制。")
+        return official_account_customer_service.send_text(follower_id, content)
+
+    broadcast_scheduler = BroadcastScheduler(config.state_dir, send_broadcast_text)
+
+    def prepare_broadcast_payload(payload: dict) -> dict:
+        payload = broadcast_scheduler.preview(payload)
+        if len(payload["content"].encode("utf-8")) > 2048:
+            raise ValueError("通知内容不能超过微信公众号客服文本消息的 2048 字节限制。")
+        users = latest_broadcast_conversations()
+        normalized_recipients = []
+        seen = set()
+        for recipient in payload["recipients"]:
+            if isinstance(recipient, str):
+                follower_id = recipient.strip()
+            elif isinstance(recipient, dict):
+                follower_id = str(recipient.get("id", recipient.get("user_id", ""))).strip()
+            else:
+                follower_id = ""
+            if not follower_id or follower_id in seen:
+                continue
+            conversation = users.get(follower_id)
+            if conversation is None:
+                raise ValueError("所选用户没有可用的微信公众号服务台会话，请刷新用户列表。")
+            status = official_account_customer_service.reply_status(
+                conversation.get("last_customer_message_at", ""), conversation.get("platform", ""),
+            )
+            if not status["available"]:
+                raise ValueError(f"用户 {follower_id} 当前不可发送：{status['reason']}")
+            expiry = datetime.fromisoformat(status["window_expires_at"].replace("Z", "+00:00")).timestamp()
+            if float(payload["send_at"]) > expiry:
+                raise ValueError(f"用户 {follower_id} 的 48 小时客服发送窗口会在计划发送前结束。")
+            normalized_recipients.append({"id": follower_id, "name": follower_id})
+            seen.add(follower_id)
+        if not normalized_recipients:
+            raise ValueError("请至少选择一位有效的目标用户。")
+        return {**payload, "recipients": normalized_recipients}
+
     lead_capture = LeadCaptureStore(config.state_dir)
     service_orders = ServiceOrderStore(config.state_dir)
     keyword_replies = KeywordReplyStore(config.state_dir)
@@ -387,9 +456,20 @@ def create_app(
     @asynccontextmanager
     async def lifespan(_):
         runtime.start()
+        async def dispatch_broadcasts() -> None:
+            while True:
+                try:
+                    await asyncio.to_thread(broadcast_scheduler.dispatch_due)
+                except Exception:
+                    logging.getLogger(__name__).exception("预约通知调度失败。")
+                await asyncio.sleep(1)
+
+        broadcast_worker = asyncio.create_task(dispatch_broadcasts())
         try:
             yield
         finally:
+            broadcast_worker.cancel()
+            await asyncio.gather(broadcast_worker, return_exceptions=True)
             await runtime.stop()
 
     app = FastAPI(title="G4W Local Console", docs_url=None, redoc_url=None, openapi_url=None, lifespan=lifespan)
@@ -403,6 +483,7 @@ def create_app(
     app.state.faq_catalog = faq_catalog
     app.state.handoffs = handoffs
     app.state.service_inbox = service_inbox
+    app.state.broadcast_scheduler = broadcast_scheduler
     app.state.service_orders = service_orders
     app.state.resources = resources
     app.state.reader_polls = reader_polls
@@ -820,6 +901,65 @@ def create_app(
             ],
             "capability": service_inbox_capability(),
         }
+
+    @app.get("/api/broadcast-users", dependencies=web_access)
+    async def list_broadcast_users():
+        users = []
+        for follower_id, conversation in latest_broadcast_conversations().items():
+            status = official_account_customer_service.reply_status(
+                conversation.get("last_customer_message_at", ""), conversation.get("platform", ""),
+            )
+            users.append({
+                "id": follower_id,
+                "name": follower_id,
+                "last_customer_message_at": conversation.get("last_customer_message_at", ""),
+                "can_send": status["available"],
+                "reason": status["reason"],
+                "window_expires_at": status["window_expires_at"],
+            })
+        users.sort(key=lambda item: item["last_customer_message_at"], reverse=True)
+        return {"users": users}
+
+    @app.get("/api/broadcast-schedules", dependencies=web_access)
+    async def list_broadcast_schedules():
+        return {"schedules": broadcast_scheduler.list_jobs()}
+
+    @app.get("/api/broadcast-schedules/{schedule_id}", dependencies=web_access)
+    async def get_broadcast_schedule(schedule_id: str):
+        return broadcast_scheduler.get(schedule_id)
+
+    @app.post("/api/broadcast-schedules/preview", dependencies=web_access)
+    async def preview_broadcast_schedule(body: BroadcastScheduleInput):
+        payload = prepare_broadcast_payload(body.model_dump())
+        preview = broadcast_scheduler.preview(payload)
+        return {
+            "preview": {
+                "title": preview["title"],
+                "content": preview["content"],
+                "send_at": preview["send_at"],
+            },
+            "recipient_count": preview["recipient_count"],
+            "recipients": preview["recipients"],
+        }
+
+    @app.post("/api/broadcast-schedules", status_code=201, dependencies=web_access)
+    async def create_broadcast_schedule(body: BroadcastScheduleInput):
+        payload = prepare_broadcast_payload(body.model_dump())
+        return broadcast_scheduler.create(payload)
+
+    @app.put("/api/broadcast-schedules/{schedule_id}", dependencies=web_access)
+    async def update_broadcast_schedule(schedule_id: str, body: BroadcastScheduleInput):
+        payload = prepare_broadcast_payload(body.model_dump())
+        return broadcast_scheduler.update(schedule_id, payload)
+
+    @app.post("/api/broadcast-schedules/{schedule_id}/cancel", dependencies=web_access)
+    async def cancel_broadcast_schedule(schedule_id: str):
+        return broadcast_scheduler.cancel(schedule_id)
+
+    @app.post("/api/broadcast-schedules/dispatch", dependencies=web_access)
+    async def dispatch_broadcast_schedules():
+        processed = await asyncio.to_thread(broadcast_scheduler.dispatch_due)
+        return {"processed": processed}
 
     @app.get("/api/service-inbox/{conversation_id}", dependencies=web_access)
     async def get_service_inbox_conversation(conversation_id: str):

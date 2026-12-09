@@ -2078,6 +2078,224 @@
     loadServiceInbox().catch(showError);
   }));
   $("service-inbox-refresh").addEventListener("click", () => loadServiceInbox().catch(showError));
+  let broadcastUsers = [];
+  let broadcastJobs = [];
+  let broadcastEditingId = "";
+  let broadcastPreviewed = false;
+  const shanghaiDate = (seconds) => {
+    const date = new Date(Number(seconds) * 1000);
+    if (!Number.isFinite(date.getTime())) return "时间未知";
+    const parts = new Intl.DateTimeFormat("zh-CN", {
+      timeZone: "Asia/Shanghai", year: "numeric", month: "2-digit", day: "2-digit",
+      hour: "2-digit", minute: "2-digit", hourCycle: "h23",
+    }).formatToParts(date);
+    const part = (type) => parts.find((item) => item.type === type)?.value || "";
+    return `${part("year")}-${part("month")}-${part("day")} ${part("hour")}:${part("minute")}`;
+  };
+  const shanghaiInputDate = (seconds) => shanghaiDate(seconds).replace(" ", "T");
+  const setBroadcastDefaultTime = () => {
+    const minimum = Math.ceil(Date.now() / 60000) * 60;
+    $("broadcast-send-at").min = shanghaiInputDate(minimum);
+    $("broadcast-send-at").value = shanghaiInputDate(minimum + 3600);
+  };
+  const selectedBroadcastIds = () => new Set(
+    Array.from(document.querySelectorAll("#broadcast-users input:checked"), (input) => input.value),
+  );
+  const updateBroadcastRecipientCount = () => {
+    const selected = selectedBroadcastIds().size;
+    const sendable = broadcastUsers.filter((user) => user.can_send).length;
+    $("broadcast-user-count").textContent = `${broadcastUsers.length} 位联系人 · ${sendable} 位当前可发送 · 已选 ${selected} 位`;
+  };
+  const renderBroadcastUsers = (selectedIds = selectedBroadcastIds()) => {
+    const container = $("broadcast-users");
+    container.replaceChildren();
+    if (!broadcastUsers.length) {
+      container.classList.add("empty");
+      container.textContent = "暂无可选微信用户。用户先向公众号发送消息后，会出现在这里。";
+      updateBroadcastRecipientCount();
+      return;
+    }
+    container.classList.remove("empty");
+    for (const user of broadcastUsers) {
+      const row = document.createElement("label");
+      row.className = "broadcast-user" + (user.can_send ? "" : " unavailable");
+      const checkbox = document.createElement("input");
+      checkbox.type = "checkbox";
+      checkbox.value = user.id;
+      checkbox.checked = selectedIds.has(user.id);
+      checkbox.disabled = !user.can_send && !checkbox.checked;
+      checkbox.addEventListener("change", () => {
+        updateBroadcastRecipientCount();
+        if (broadcastPreviewed) $("broadcast-preview").textContent = "目标用户已修改，请重新预览通知。";
+      });
+      const identity = document.createElement("span");
+      identity.className = "broadcast-user-identity";
+      const name = document.createElement("strong");
+      name.textContent = user.name || user.id;
+      const info = document.createElement("small");
+      info.textContent = user.can_send
+        ? `最近联系：${shanghaiDate(Date.parse(user.last_customer_message_at) / 1000)}`
+        : (user.reason || "当前不在可发送时间窗口内");
+      identity.append(name, info);
+      row.append(checkbox, identity);
+      container.append(row);
+    }
+    updateBroadcastRecipientCount();
+  };
+  const broadcastPayload = () => {
+    const selected = selectedBroadcastIds();
+    return {
+      title: $("broadcast-title").value.trim(),
+      content: $("broadcast-content").value.trim(),
+      send_at: $("broadcast-send-at").value,
+      recipients: broadcastUsers.filter((user) => selected.has(user.id)).map((user) => ({id: user.id, name: user.name || user.id})),
+    };
+  };
+  const setBroadcastStatus = (text, error = false) => {
+    const status = $("broadcast-status");
+    status.textContent = text;
+    status.classList.toggle("broadcast-error", error);
+  };
+  const clearBroadcastEditor = () => {
+    broadcastEditingId = "";
+    broadcastPreviewed = false;
+    $("broadcast-form").reset();
+    $("broadcast-editor-title").textContent = "编写通知";
+    $("broadcast-save-button").textContent = "创建预约";
+    $("broadcast-edit-cancel").hidden = true;
+    $("broadcast-preview").classList.add("empty");
+    $("broadcast-preview").textContent = "预览会显示通知内容、接收人数和发送时间。";
+    renderBroadcastUsers(new Set());
+    setBroadcastDefaultTime();
+  };
+  const renderBroadcastJobs = () => {
+    const container = $("broadcast-list");
+    container.replaceChildren();
+    const pending = broadcastJobs.filter((job) => job.status === "scheduled").length;
+    setBroadcastStatus(`${pending} 条待发送 · 共 ${broadcastJobs.length} 条记录`);
+    if (!broadcastJobs.length) {
+      container.classList.add("empty");
+      container.textContent = "暂无预约通知。";
+      return;
+    }
+    container.classList.remove("empty");
+    for (const job of [...broadcastJobs].reverse()) {
+      const card = document.createElement("article");
+      card.className = "broadcast-card";
+      const heading = document.createElement("div");
+      heading.className = "broadcast-card-heading";
+      const title = document.createElement("strong");
+      title.textContent = job.title;
+      const state = document.createElement("span");
+      state.className = "broadcast-state " + (job.status || "");
+      state.textContent = ({scheduled: "待发送", sending: "发送中", sent: "已发送", partial: "部分成功", failed: "发送失败", cancelled: "已取消"})[job.status] || job.status;
+      heading.append(title, state);
+      const metadata = document.createElement("div");
+      metadata.className = "broadcast-card-meta";
+      const names = (job.recipients || []).map((recipient) => recipient.name || recipient.id).join("、");
+      const resultText = job.status === "scheduled" || job.status === "sending"
+        ? `接收用户 ${job.recipients?.length || 0} 位`
+        : `发送成功 ${job.sent_count || 0} 位 · 失败 ${job.failed_count || 0} 位`;
+      metadata.textContent = `发送时间：${shanghaiDate(job.send_at)}（北京时间） · ${resultText} · ${names}`;
+      const content = document.createElement("p");
+      content.className = "broadcast-card-content";
+      content.textContent = job.content;
+      card.append(heading, metadata, content);
+      if (job.results?.length) {
+        const details = document.createElement("details");
+        details.className = "broadcast-results";
+        const summary = document.createElement("summary");
+        summary.textContent = `查看发送结果（${job.results.length}）`;
+        const list = document.createElement("ul");
+        for (const result of job.results) {
+          const item = document.createElement("li");
+          const resultStatus = result.status === "sent" ? "已发送" : "发送失败";
+          item.textContent = `${result.name || result.user_id}：${resultStatus}${result.error ? `，${result.error}` : ""}`;
+          list.append(item);
+        }
+        details.append(summary, list);
+        card.append(details);
+      }
+      if (job.status === "scheduled") {
+        const actions = document.createElement("div");
+        actions.className = "broadcast-card-actions";
+        const edit = document.createElement("button");
+        edit.type = "button";
+        edit.className = "secondary";
+        edit.textContent = "编辑";
+        edit.addEventListener("click", () => editBroadcastJob(job));
+        const cancel = document.createElement("button");
+        cancel.type = "button";
+        cancel.className = "secondary";
+        cancel.textContent = "取消预约";
+        cancel.addEventListener("click", () => cancelBroadcastJob(job).catch(showError));
+        actions.append(edit, cancel);
+        card.append(actions);
+      }
+      container.append(card);
+    }
+  };
+  const loadBroadcastScheduler = async () => {
+    try {
+      const [usersResult, schedulesResult] = await Promise.all([
+        api("/api/broadcast-users"), api("/api/broadcast-schedules"),
+      ]);
+      broadcastUsers = usersResult.users || [];
+      broadcastJobs = schedulesResult.schedules || [];
+      renderBroadcastUsers();
+      renderBroadcastJobs();
+    } catch (error) {
+      setBroadcastStatus("加载失败", true);
+      throw error;
+    }
+  };
+  const editBroadcastJob = (job) => {
+    broadcastEditingId = job.id;
+    broadcastPreviewed = false;
+    $("broadcast-title").value = job.title;
+    $("broadcast-content").value = job.content;
+    $("broadcast-send-at").value = shanghaiInputDate(job.send_at);
+    $("broadcast-send-at").min = shanghaiInputDate(Math.ceil(Date.now() / 60000) * 60);
+    $("broadcast-editor-title").textContent = "编辑预约通知";
+    $("broadcast-save-button").textContent = "保存修改";
+    $("broadcast-edit-cancel").hidden = false;
+    $("broadcast-preview").classList.add("empty");
+    $("broadcast-preview").textContent = "编辑后请预览并保存修改。";
+    renderBroadcastUsers(new Set((job.recipients || []).map((recipient) => recipient.id)));
+    $("broadcast-scheduler-panel").scrollIntoView({behavior: "smooth", block: "start"});
+  };
+  const cancelBroadcastJob = async (job) => {
+    if (!window.confirm(`确认取消“${job.title}”预约通知？`)) return;
+    await api(`/api/broadcast-schedules/${encodeURIComponent(job.id)}/cancel`, {method: "POST", body: JSON.stringify({})});
+    await loadBroadcastScheduler();
+    toast("预约通知已取消。");
+  };
+  $("broadcast-preview-button").addEventListener("click", async () => {
+    try {
+      const result = await api("/api/broadcast-schedules/preview", {method: "POST", body: JSON.stringify(broadcastPayload())});
+      const preview = result.preview;
+      const container = $("broadcast-preview");
+      container.classList.remove("empty");
+      container.textContent = `${preview.title} · ${result.recipient_count} 位接收用户 · ${shanghaiDate(preview.send_at)}（北京时间）\n${preview.content}`;
+      broadcastPreviewed = true;
+    } catch (error) { showError(error); }
+  });
+  $("broadcast-select-sendable").addEventListener("click", () => {
+    renderBroadcastUsers(new Set(broadcastUsers.filter((user) => user.can_send).map((user) => user.id)));
+  });
+  $("broadcast-edit-cancel").addEventListener("click", clearBroadcastEditor);
+  $("broadcast-refresh").addEventListener("click", () => loadBroadcastScheduler().catch(showError));
+  submitForm("broadcast-form", async (_form, element) => {
+    const payload = broadcastPayload();
+    const endpoint = broadcastEditingId
+      ? `/api/broadcast-schedules/${encodeURIComponent(broadcastEditingId)}`
+      : "/api/broadcast-schedules";
+    await api(endpoint, {method: broadcastEditingId ? "PUT" : "POST", body: JSON.stringify(payload)});
+    clearBroadcastEditor();
+    await loadBroadcastScheduler();
+    toast("预约通知已保存。");
+  });
+  setBroadcastDefaultTime();
   submitForm("chat-form", async (form) => {
     const text = String(form.get("text") || "");
     if (!text.trim() || $("send").disabled) return;
@@ -2758,6 +2976,7 @@
       await loadFaqCatalog();
       await loadHandoffTickets();
       await loadServiceInbox();
+      await loadBroadcastScheduler();
       await loadOrderLookupStatus();
       await loadServiceOrders();
       await loadReaderPolls();
@@ -2791,6 +3010,7 @@
       loadAppointments().catch(showError);
       loadHandoffTickets().catch(showError);
       loadServiceInbox().catch(showError);
+      loadBroadcastScheduler().catch(showError);
       loadCoupons().catch(showError);
     }
   }, 2000);
