@@ -1828,10 +1828,18 @@
   $("faq-handoff-refresh").addEventListener("click", () => loadHandoffTickets().catch(showError));
   let serviceInboxStatus = "pending";
   let serviceInboxReadStatus = "all";
-  let serviceInboxSelectedId = "";
+  const serviceInboxOperatorInput = $("service-inbox-operator");
+  const serviceInboxOperatorStorageKey = "g4w-console-service-inbox-operator";
+  const serviceInboxSelectionStorageKey = (operator) => "g4w-console-service-inbox-selected:" + encodeURIComponent(operator);
+  const storedServiceInboxOperator = localStorage.getItem(serviceInboxOperatorStorageKey);
+  let serviceInboxOperator = (storedServiceInboxOperator || serviceInboxOperatorInput.value).trim() || "控制台客服";
+  serviceInboxOperatorInput.value = serviceInboxOperator;
+  let serviceInboxSelectedId = localStorage.getItem(serviceInboxSelectionStorageKey(serviceInboxOperator)) || "";
+  let serviceInboxHasDraft = false;
   let serviceInboxLabelFilter = "";
   let serviceInboxConversations = [];
   let serviceInboxPinnedConversations = [];
+  let serviceInboxDrafts = [];
   let serviceInboxUnreadCount = 0;
   let serviceInboxCurrentCount = 0;
   let serviceConversationLabels = [];
@@ -1844,6 +1852,12 @@
   let serviceReplySnippets = [];
   let serviceReplySnippetsLoaded = false;
   let serviceReplySnippetsError = "";
+  const serviceInboxPendingDraftSaves = new Map();
+  const serviceInboxDraftWrites = new Map();
+  let serviceInboxOperatorChange = 0;
+  let serviceInboxListRequest = 0;
+  let serviceInboxDraftListRequest = 0;
+  let serviceInboxDraftVersion = 0;
   const serviceInboxDeepLink = new URLSearchParams(window.location.search);
   let serviceInboxJumpConversationId = serviceInboxDeepLink.get("conversation") || "";
   let serviceInboxJumpMessageIndex = Number.parseInt(serviceInboxDeepLink.get("message_index"), 10);
@@ -1853,6 +1867,174 @@
   const serviceInboxLabels = {pending: "待处理", active: "接待中", closed: "已结束"};
   const serviceInboxReadLabels = {all: "全部", unread: "未读", read: "已读"};
   const serviceFollowUpLabels = {todo: "待跟进", in_progress: "跟进中", done: "已完成"};
+  const setServiceInboxSelectedId = (conversationId, operator = serviceInboxOperator) => {
+    if (operator !== serviceInboxOperator) return;
+    serviceInboxSelectedId = conversationId || "";
+    localStorage.setItem(serviceInboxSelectionStorageKey(operator), serviceInboxSelectedId);
+  };
+  const selectServiceInboxConversation = async (conversationId) => {
+    const operator = serviceInboxOperator;
+    const previousConversationId = serviceInboxSelectedId;
+    if (previousConversationId && previousConversationId !== conversationId) {
+      await flushServiceInboxDraftSave(operator, previousConversationId);
+    }
+    if (operator !== serviceInboxOperator) return false;
+    setServiceInboxSelectedId(conversationId, operator);
+    serviceInboxDetailSignature = "";
+    renderServiceInboxList();
+    return true;
+  };
+  const serviceInboxDraftKey = (operator, conversationId) => JSON.stringify([operator, conversationId]);
+  const serviceInboxDraftUrl = (conversationId, operator) => (
+    "/api/service-inbox/" + encodeURIComponent(conversationId) + "/draft?" + new URLSearchParams({operator})
+  );
+  const setServiceInboxDraftStatus = (operator, conversationId, status) => {
+    if (operator === serviceInboxOperator && conversationId === serviceInboxSelectedId) {
+      const statusElement = $("service-inbox-draft-status");
+      if (statusElement) statusElement.textContent = status;
+    }
+  };
+  const updateServiceInboxDraftPresence = (conversationId, hasDraft) => {
+    for (const conversation of [...serviceInboxPinnedConversations, ...serviceInboxConversations]) {
+      if (conversation.id === conversationId) conversation.has_draft = hasDraft;
+    }
+    if (serviceInboxHasDraft && !hasDraft) {
+      serviceInboxPinnedConversations = serviceInboxPinnedConversations.filter((item) => item.id !== conversationId);
+      serviceInboxConversations = serviceInboxConversations.filter((item) => item.id !== conversationId);
+    }
+    renderServiceInboxList();
+  };
+  const renderServiceInboxDraftList = () => {
+    const list = $("service-inbox-draft-list");
+    const count = $("service-inbox-draft-count");
+    count.textContent = serviceInboxDrafts.length + " 条";
+    list.replaceChildren();
+    list.classList.toggle("empty", serviceInboxDrafts.length === 0);
+    if (!serviceInboxDrafts.length) {
+      list.textContent = "暂无未发送草稿。";
+      return;
+    }
+    for (const draft of serviceInboxDrafts) {
+      const open = document.createElement("button");
+      open.type = "button";
+      open.className = "service-inbox-draft-item";
+      open.setAttribute("aria-label", "打开会话草稿：" + draft.conversation_id);
+      const conversation = document.createElement("strong");
+      conversation.textContent = "会话 " + draft.conversation_id;
+      const preview = document.createElement("span");
+      preview.textContent = draft.text.length > 80 ? draft.text.slice(0, 80) + "…" : draft.text;
+      const updated = document.createElement("small");
+      updated.textContent = inboxDate(draft.updated_at);
+      open.append(conversation, preview, updated);
+      open.addEventListener("click", async () => {
+        try {
+          if (await selectServiceInboxConversation(draft.conversation_id)) await loadServiceInboxDetail();
+        } catch (error) {
+          showError(error);
+        }
+      });
+      list.append(open);
+    }
+  };
+  const updateServiceInboxDraftList = (operator, conversationId, draft) => {
+    if (operator !== serviceInboxOperator) return;
+    serviceInboxDraftVersion++;
+    serviceInboxDraftListRequest++;
+    serviceInboxDrafts = serviceInboxDrafts.filter((item) => item.conversation_id !== conversationId);
+    if (draft) serviceInboxDrafts.unshift(draft);
+    renderServiceInboxDraftList();
+    updateServiceInboxDraftPresence(conversationId, Boolean(draft));
+  };
+  const loadServiceInboxDrafts = async (operator = serviceInboxOperator) => {
+    const request = ++serviceInboxDraftListRequest;
+    const params = new URLSearchParams({operator});
+    const result = await api("/api/conversation-drafts?" + params.toString());
+    if (operator !== serviceInboxOperator || request !== serviceInboxDraftListRequest) return;
+    serviceInboxDrafts = Array.isArray(result.drafts) ? result.drafts : [];
+    renderServiceInboxDraftList();
+  };
+  const queueServiceInboxDraftSave = (operator, conversationId, draft) => {
+    const key = serviceInboxDraftKey(operator, conversationId);
+    const previousWrite = serviceInboxDraftWrites.get(key) || Promise.resolve();
+    const write = previousWrite.catch(() => {}).then(async () => {
+      const result = await api(serviceInboxDraftUrl(conversationId, operator), {
+        method: "PUT",
+        body: JSON.stringify({
+          text: draft.text,
+          selection_start: draft.selectionStart,
+          selection_end: draft.selectionEnd,
+        }),
+      });
+      updateServiceInboxDraftList(operator, conversationId, result.draft);
+      setServiceInboxDraftStatus(operator, conversationId, result.draft ? "已保存" : "草稿已清除");
+      return result.draft;
+    });
+    serviceInboxDraftWrites.set(key, write);
+    write.finally(() => {
+      if (serviceInboxDraftWrites.get(key) === write) serviceInboxDraftWrites.delete(key);
+    }).catch(() => {});
+    return write;
+  };
+  const scheduleServiceInboxDraftSave = (operator, conversationId, input) => {
+    const key = serviceInboxDraftKey(operator, conversationId);
+    const existing = serviceInboxPendingDraftSaves.get(key);
+    if (existing) clearTimeout(existing.timer);
+    const pending = {
+      operator,
+      conversationId,
+      draft: {
+        text: input.value,
+        selectionStart: input.selectionStart ?? input.value.length,
+        selectionEnd: input.selectionEnd ?? input.value.length,
+      },
+      timer: null,
+    };
+    pending.timer = setTimeout(() => {
+      if (serviceInboxPendingDraftSaves.get(key) === pending) {
+        serviceInboxPendingDraftSaves.delete(key);
+        queueServiceInboxDraftSave(operator, conversationId, pending.draft).catch((error) => {
+          setServiceInboxDraftStatus(operator, conversationId, "保存失败");
+          if (operator === serviceInboxOperator) showError(error);
+        });
+      }
+    }, 450);
+    serviceInboxPendingDraftSaves.set(key, pending);
+    setServiceInboxDraftStatus(operator, conversationId, input.value ? "正在保存…" : "正在清除…");
+  };
+  const flushServiceInboxDraftSave = (operator, conversationId) => {
+    const key = serviceInboxDraftKey(operator, conversationId);
+    const pending = serviceInboxPendingDraftSaves.get(key);
+    if (!pending) return serviceInboxDraftWrites.get(key) || Promise.resolve();
+    clearTimeout(pending.timer);
+    serviceInboxPendingDraftSaves.delete(key);
+    return queueServiceInboxDraftSave(operator, conversationId, pending.draft);
+  };
+  const flushServiceInboxDraftSaves = async (operator) => {
+    const keys = Array.from(serviceInboxPendingDraftSaves.values())
+      .filter((pending) => pending.operator === operator)
+      .map((pending) => pending.conversationId);
+    const writes = Array.from(serviceInboxDraftWrites.entries())
+      .filter(([key]) => JSON.parse(key)[0] === operator)
+      .map(([, write]) => write.catch(() => {}));
+    await Promise.all([...keys.map((conversationId) => flushServiceInboxDraftSave(operator, conversationId)), ...writes]);
+  };
+  const clearServiceInboxDraft = async (operator, conversationId) => {
+    const key = serviceInboxDraftKey(operator, conversationId);
+    const pending = serviceInboxPendingDraftSaves.get(key);
+    if (pending) {
+      clearTimeout(pending.timer);
+      serviceInboxPendingDraftSaves.delete(key);
+    }
+    const previousWrite = serviceInboxDraftWrites.get(key) || Promise.resolve();
+    const clear = previousWrite.catch(() => {}).then(() => api(serviceInboxDraftUrl(conversationId, operator), {method: "DELETE"}));
+    serviceInboxDraftWrites.set(key, clear);
+    clear.finally(() => {
+      if (serviceInboxDraftWrites.get(key) === clear) serviceInboxDraftWrites.delete(key);
+    }).catch(() => {});
+    await clear;
+    updateServiceInboxDraftList(operator, conversationId, null);
+    setServiceInboxDraftStatus(operator, conversationId, "草稿已清除");
+  };
   const loadServiceReplySnippets = async () => {
     const result = await api("/api/reply-snippets");
     serviceReplySnippetCategories = Array.isArray(result.categories) ? result.categories : [];
@@ -1875,6 +2057,10 @@
       filter.classList.toggle("active", selected);
       filter.setAttribute("aria-pressed", String(selected));
     });
+  };
+  const setServiceInboxHasDraft = (hasDraft) => {
+    serviceInboxHasDraft = Boolean(hasDraft);
+    $("service-inbox-has-draft-filter").checked = serviceInboxHasDraft;
   };
   const labelChip = (label, removable, onRemove) => {
     const chip = document.createElement(removable ? "button" : "span");
@@ -2034,6 +2220,12 @@
           unread.textContent = "未读";
           flags.append(unread);
         }
+        if (conversation.has_draft) {
+          const draft = document.createElement("span");
+          draft.className = "service-inbox-flag draft";
+          draft.textContent = "有草稿";
+          flags.append(draft);
+        }
         const state = document.createElement("span");
         state.className = "service-inbox-state " + (conversation.status || "pending");
         state.textContent = serviceInboxLabels[conversation.status] || conversation.status || "待处理";
@@ -2054,11 +2246,12 @@
         open.append(heading, preview);
         if (labelList.childElementCount) open.append(labelList);
         open.append(metadata, openLabel);
-        open.addEventListener("click", () => {
-          serviceInboxSelectedId = conversation.id;
-          serviceInboxDetailSignature = "";
-          renderServiceInboxList();
-          loadServiceInboxDetail().catch(showError);
+        open.addEventListener("click", async () => {
+          try {
+            if (await selectServiceInboxConversation(conversation.id)) await loadServiceInboxDetail();
+          } catch (error) {
+            showError(error);
+          }
         });
 
         const actions = document.createElement("div");
@@ -2132,20 +2325,24 @@
       open.className = "service-followup-open";
       open.textContent = "查看会话 →";
       button.append(open);
-      button.addEventListener("click", () => {
-        serviceInboxSelectedId = conversation.id;
-        setServiceInboxStatus(serviceInboxLabels[conversation.status] ? conversation.status : "pending");
-        serviceInboxDetailSignature = "";
-        renderServiceFollowUpList(serviceFollowUpConversations);
-        loadServiceInbox().catch(showError);
+      button.addEventListener("click", async () => {
+        try {
+          if (!await selectServiceInboxConversation(conversation.id)) return;
+          setServiceInboxStatus(serviceInboxLabels[conversation.status] ? conversation.status : "pending");
+          renderServiceFollowUpList(serviceFollowUpConversations);
+          await loadServiceInbox();
+        } catch (error) {
+          showError(error);
+        }
       });
       list.append(button);
     }
   };
-  const renderServiceInboxDetail = (conversation) => {
+  const renderServiceInboxDetail = (conversation, draft) => {
     const replyState = inboxReplyState(conversation);
     const signature = JSON.stringify({
-      id: conversation.id, status: conversation.status, assigned_to: conversation.assigned_to,
+      id: conversation.id, operator: serviceInboxOperator, draft,
+      status: conversation.status, assigned_to: conversation.assigned_to,
       messages: conversation.messages, capability: serviceInboxCapability,
       reply_available: conversation.reply_available, can_reply: conversation.can_reply,
       reply_availability: conversation.reply_availability,
@@ -2161,10 +2358,13 @@
     if (signature === serviceInboxDetailSignature) return;
     const detail = $("service-inbox-detail");
     const previousInput = detail.querySelector("#service-inbox-reply-input");
-    const previousText = previousInput?.value || "";
-    const restoreFocus = previousInput === document.activeElement;
-    const selectionStart = previousInput?.selectionStart;
-    const selectionEnd = previousInput?.selectionEnd;
+    const previousForm = previousInput?.closest(".service-inbox-reply-form");
+    const sameReplyEditor = previousForm?.dataset.conversationId === conversation.id
+      && previousForm.dataset.operator === serviceInboxOperator;
+    const previousText = sameReplyEditor ? previousInput.value : (draft?.text || "");
+    const restoreFocus = sameReplyEditor && previousInput === document.activeElement;
+    const selectionStart = sameReplyEditor ? previousInput.selectionStart : draft?.selection_start;
+    const selectionEnd = sameReplyEditor ? previousInput.selectionEnd : draft?.selection_end;
     const previousSnippetSearch = detail.querySelector("#service-inbox-reply-search")?.value || "";
     const previousSnippetCategory = detail.querySelector("#service-inbox-reply-category")?.value || "";
     const previousFollowUpForm = detail.querySelector(".service-inbox-followup-form");
@@ -2393,9 +2593,11 @@
     });
     detail.append(messages);
 
-    if (conversation.status === "active") {
+    if (conversation.status === "active" || draft) {
       const form = document.createElement("form");
       form.className = "service-inbox-reply-form";
+      form.dataset.conversationId = conversation.id;
+      form.dataset.operator = serviceInboxOperator;
       const label = document.createElement("label");
       label.htmlFor = "service-inbox-reply-input";
       label.textContent = "回复客户（单条不超过 2048 字节）";
@@ -2407,13 +2609,50 @@
       input.required = true;
       input.placeholder = "输入要发送给客户的内容";
       input.value = previousText;
+      const draftControls = document.createElement("div");
+      draftControls.className = "service-inbox-draft-controls";
+      const draftStatus = document.createElement("span");
+      draftStatus.id = "service-inbox-draft-status";
+      draftStatus.setAttribute("role", "status");
+      draftStatus.setAttribute("aria-live", "polite");
+      draftStatus.textContent = draft ? "已保存" : "暂无草稿";
+      const clearDraft = document.createElement("button");
+      clearDraft.id = "service-inbox-draft-clear";
+      clearDraft.type = "button";
+      clearDraft.className = "secondary";
+      clearDraft.textContent = "清除草稿";
+      clearDraft.addEventListener("click", async () => {
+        clearDraft.disabled = true;
+        input.disabled = true;
+        try {
+          await clearServiceInboxDraft(serviceInboxOperator, conversation.id);
+          input.value = "";
+          input.setSelectionRange(0, 0);
+          draftStatus.textContent = "草稿已清除";
+          serviceInboxDetailSignature = "";
+        } catch (error) {
+          showError(error);
+          scheduleServiceInboxDraftSave(serviceInboxOperator, conversation.id, input);
+        } finally {
+          clearDraft.disabled = false;
+          input.disabled = false;
+        }
+      });
+      draftControls.append(draftStatus, clearDraft);
+      const saveDraftPosition = () => scheduleServiceInboxDraftSave(serviceInboxOperator, conversation.id, input);
       const validateReplyLength = () => {
         const byteLength = new TextEncoder().encode(input.value).length;
         input.setCustomValidity(byteLength > 2048
           ? "回复内容不能超过 2048 个 UTF-8 字节，请缩短后重试。"
           : "");
       };
-      input.addEventListener("input", validateReplyLength);
+      input.addEventListener("input", () => {
+        validateReplyLength();
+        saveDraftPosition();
+      });
+      input.addEventListener("select", saveDraftPosition);
+      input.addEventListener("keyup", saveDraftPosition);
+      input.addEventListener("pointerup", saveDraftPosition);
       validateReplyLength();
       const snippetPicker = document.createElement("div");
       snippetPicker.className = "service-inbox-snippet-picker";
@@ -2507,27 +2746,39 @@
       send.type = "submit";
       send.className = "primary";
       send.textContent = "发送回复";
-      send.disabled = !replyState.available;
-      if (!replyState.available) send.title = replyState.reason || capability.textContent;
-      form.append(label, snippetPicker, input, send);
+      const canSend = conversation.status === "active" && replyState.available;
+      send.disabled = !canSend;
+      if (!canSend) {
+        send.title = conversation.status !== "active"
+          ? "请先领取接待，再发送回复。"
+          : replyState.reason || capability.textContent;
+      }
+      form.append(label, snippetPicker, draftControls, input, send);
       form.addEventListener("submit", async (event) => {
         event.preventDefault();
         const text = input.value.trim();
-        if (!text || !replyState.available) return;
+        if (!text || !canSend) return;
         send.disabled = true;
+        clearDraft.disabled = true;
+        input.disabled = true;
         try {
+          await flushServiceInboxDraftSave(serviceInboxOperator, conversation.id);
           const result = await api("/api/service-inbox/" + encodeURIComponent(conversation.id) + "/reply", {
-            method: "POST", body: JSON.stringify({text}),
+            method: "POST", body: JSON.stringify({text, operator: serviceInboxOperator}),
           });
           if (result.sent === false || result.success === false) {
             throw new Error(result.detail || result.reason || "微信客服消息未发送。");
           }
+          await clearServiceInboxDraft(serviceInboxOperator, conversation.id);
           input.value = "";
           serviceInboxDetailSignature = "";
           await loadServiceInbox();
           toast("微信客服消息已发送");
         } catch (error) {
           showError(error);
+          input.disabled = false;
+          clearDraft.disabled = false;
+          send.disabled = !replyState.available;
           serviceInboxDetailSignature = "";
           try {
             await loadServiceInboxDetail();
@@ -2539,22 +2790,37 @@
       detail.append(form);
       if (restoreFocus) {
         input.focus();
-        if (selectionStart !== null && selectionEnd !== null) input.setSelectionRange(selectionStart, selectionEnd);
+      }
+      if (Number.isInteger(selectionStart) && Number.isInteger(selectionEnd)) {
+        input.setSelectionRange(selectionStart, selectionEnd);
       }
     }
     serviceInboxDetailSignature = signature;
   };
   const loadServiceInboxDetail = async () => {
     if (!serviceInboxSelectedId) return;
-    const result = await api("/api/service-inbox/" + encodeURIComponent(serviceInboxSelectedId));
+    const conversationId = serviceInboxSelectedId;
+    const operator = serviceInboxOperator;
+    const result = await api("/api/service-inbox/" + encodeURIComponent(conversationId));
+    if (conversationId !== serviceInboxSelectedId || operator !== serviceInboxOperator) return;
+    const draftResult = await api(serviceInboxDraftUrl(conversationId, operator));
+    if (conversationId !== serviceInboxSelectedId || operator !== serviceInboxOperator) return;
     if (result.capability) serviceInboxCapability = result.capability;
     const conversation = result.conversation || result;
-    renderServiceInboxDetail(conversation);
+    renderServiceInboxDetail(conversation, draftResult.draft);
   };
   const loadServiceInbox = async () => {
-    const params = new URLSearchParams({status: serviceInboxStatus, read_status: serviceInboxReadStatus});
+    const operator = serviceInboxOperator;
+    const request = ++serviceInboxListRequest;
+    const params = new URLSearchParams({
+      status: serviceInboxStatus,
+      read_status: serviceInboxReadStatus,
+      operator,
+    });
     if (serviceInboxLabelFilter) params.set("label_id", serviceInboxLabelFilter);
+    if (serviceInboxHasDraft) params.set("has_draft", "true");
     const result = await api("/api/service-inbox?" + params.toString());
+    if (operator !== serviceInboxOperator || request !== serviceInboxListRequest) return;
     serviceInboxCapability = result.capability || serviceInboxCapability;
     const conversations = Array.isArray(result) ? result : result.conversations || [];
     serviceInboxCurrentCount = conversations.length;
@@ -2571,8 +2837,9 @@
     const selectedIsDeepLink = serviceInboxJumpConversationId
       && serviceInboxSelectedId === serviceInboxJumpConversationId;
     if (!visibleConversations.some((item) => item.id === serviceInboxSelectedId) && !selectedIsDeepLink) {
-      serviceInboxSelectedId = visiblePinned[0]?.id || serviceInboxConversations[0]?.id || "";
-      serviceInboxDetailSignature = "";
+      const nextConversationId = visiblePinned[0]?.id || serviceInboxConversations[0]?.id || "";
+      if (!await selectServiceInboxConversation(nextConversationId)) return;
+      if (operator !== serviceInboxOperator || request !== serviceInboxListRequest) return;
     }
     renderServiceInboxList();
     if (serviceInboxSelectedId) {
@@ -2590,7 +2857,7 @@
       const result = await api("/api/service-inbox/" + encodeURIComponent(serviceInboxJumpConversationId));
       const conversation = result.conversation || result;
       if (!["pending", "active", "closed"].includes(conversation.status)) throw new Error("无法识别该会话的接待状态。");
-      serviceInboxSelectedId = conversation.id;
+      if (!await selectServiceInboxConversation(conversation.id)) return;
       serviceInboxLabelFilter = "";
       $("service-inbox-label-filter").value = "";
       setServiceInboxStatus(conversation.status);

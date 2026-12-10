@@ -94,6 +94,12 @@ def test_operator_drafts_filter_clear_and_follow_reply_result(tmp_path, monkeypa
             f"/api/service-inbox/{first['id']}/draft", params={"operator": operator},
         ).json()["draft"] is not None
 
+        client.put(
+            f"/api/service-inbox/{first['id']}/draft",
+            params={"operator": other_operator},
+            json={"text": "客服乙仍在编辑的草稿"},
+        )
+
         claimed = client.post(f"/api/service-inbox/{first['id']}/claim", json={"operator": operator})
         assert claimed.status_code == 200
         sent = client.post(
@@ -102,6 +108,7 @@ def test_operator_drafts_filter_clear_and_follow_reply_result(tmp_path, monkeypa
         )
         assert sent.status_code == 200 and sent.json()["sent"] is True
         assert sent_payloads[0]["touser"] == "openid-first"
+        assert sent_payloads[0]["text"]["content"] == "可以，我来为您安排。"
         assert client.get(
             f"/api/service-inbox/{first['id']}/draft", params={"operator": operator},
         ).json()["draft"] is None
@@ -110,7 +117,7 @@ def test_operator_drafts_filter_clear_and_follow_reply_result(tmp_path, monkeypa
         ).json()["draft"]["text"] == "第二会话草稿"
         assert client.get(
             f"/api/service-inbox/{first['id']}/draft", params={"operator": other_operator},
-        ).json()["draft"] is None
+        ).json()["draft"]["text"] == "客服乙仍在编辑的草稿"
 
         def send_failure(*args, **kwargs):
             return FakeResponse({"errcode": 40001, "errmsg": "invalid credential"})

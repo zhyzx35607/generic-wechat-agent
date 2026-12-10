@@ -207,6 +207,10 @@
     <div class="panel-heading"><div><span class="eyebrow">微信人工接待</span><h2>咨询收件箱</h2></div><div class="service-inbox-heading-actions"><span id="service-inbox-status" class="mode">正在加载…</span><span id="service-inbox-unread-count" class="service-inbox-unread-count" aria-live="polite">未读 0</span><button id="service-inbox-refresh" class="secondary" type="button">刷新</button></div></div>
     <div class="service-inbox-content">
       <section class="service-inbox-queue" aria-label="咨询列表">
+        <div class="service-inbox-draft-tools">
+          <label for="service-inbox-operator">当前操作员<input id="service-inbox-operator" maxlength="120" value="控制台客服" autocomplete="off"></label>
+          <label class="service-inbox-has-draft-label"><input id="service-inbox-has-draft-filter" type="checkbox">有草稿</label>
+        </div>
         <div class="service-inbox-filters" role="group" aria-label="按接待状态筛选">
           <button type="button" class="service-inbox-filter active" data-inbox-status="pending" aria-pressed="true">待处理</button>
           <button type="button" class="service-inbox-filter" data-inbox-status="active" aria-pressed="false">接待中</button>
@@ -239,6 +243,10 @@
           <div id="service-inbox-pinned-list" class="service-inbox-list service-inbox-pinned-list empty" aria-live="polite">正在加载置顶会话…</div>
         </section>
         <div id="service-inbox-list" class="service-inbox-list empty" aria-live="polite">正在加载咨询…</div>
+        <section class="service-inbox-draft-list-section" aria-label="未发送草稿">
+          <div class="service-inbox-draft-list-heading"><h3>未发送草稿</h3><span id="service-inbox-draft-count" class="mode">正在加载…</span></div>
+          <div id="service-inbox-draft-list" class="service-inbox-draft-list empty" aria-live="polite">正在加载草稿…</div>
+        </section>
         <section class="service-followups" aria-label="会话跟进待办">
           <div class="service-followups-heading"><h3>跟进待办</h3><span id="service-followup-status" class="mode">正在加载…</span></div>
           <div class="service-followup-filters" role="group" aria-label="按跟进状态筛选">
