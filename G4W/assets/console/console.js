@@ -1855,9 +1855,9 @@
   const serviceInboxPendingDraftSaves = new Map();
   const serviceInboxDraftWrites = new Map();
   let serviceInboxOperatorChange = 0;
+  let serviceInboxOperatorSwitchControlStates = null;
   let serviceInboxListRequest = 0;
   let serviceInboxDraftListRequest = 0;
-  let serviceInboxDraftVersion = 0;
   const serviceInboxDeepLink = new URLSearchParams(window.location.search);
   let serviceInboxJumpConversationId = serviceInboxDeepLink.get("conversation") || "";
   let serviceInboxJumpMessageIndex = Number.parseInt(serviceInboxDeepLink.get("message_index"), 10);
@@ -1938,7 +1938,6 @@
   };
   const updateServiceInboxDraftList = (operator, conversationId, draft) => {
     if (operator !== serviceInboxOperator) return;
-    serviceInboxDraftVersion++;
     serviceInboxDraftListRequest++;
     serviceInboxDrafts = serviceInboxDrafts.filter((item) => item.conversation_id !== conversationId);
     if (draft) serviceInboxDrafts.unshift(draft);
@@ -2851,6 +2850,56 @@
       serviceInboxDetailSignature = "";
     }
   };
+  serviceInboxOperatorInput.addEventListener("change", async () => {
+    const operator = serviceInboxOperatorInput.value.trim() || "控制台客服";
+    serviceInboxOperatorInput.value = operator;
+    const change = ++serviceInboxOperatorChange;
+    if (operator === serviceInboxOperator) {
+      serviceInboxOperatorSwitchControlStates?.forEach(([control, wasDisabled]) => {
+        if (control.isConnected) control.disabled = wasDisabled;
+      });
+      serviceInboxOperatorSwitchControlStates = null;
+      return;
+    }
+    const previousOperator = serviceInboxOperator;
+    if (!serviceInboxOperatorSwitchControlStates) {
+      const replyForm = $("service-inbox-reply-input")?.closest(".service-inbox-reply-form");
+      serviceInboxOperatorSwitchControlStates = Array.from(replyForm?.querySelectorAll("button, input, select, textarea") || [])
+        .map((control) => [control, control.disabled]);
+      serviceInboxOperatorSwitchControlStates.forEach(([control]) => { control.disabled = true; });
+    }
+    try {
+      await flushServiceInboxDraftSaves(previousOperator);
+      if (change !== serviceInboxOperatorChange) return;
+      serviceInboxOperator = operator;
+      localStorage.setItem(serviceInboxOperatorStorageKey, operator);
+      serviceInboxSelectedId = localStorage.getItem(serviceInboxSelectionStorageKey(operator)) || "";
+      serviceInboxDrafts = [];
+      serviceInboxConversations = [];
+      serviceInboxPinnedConversations = [];
+      serviceInboxUnreadCount = 0;
+      serviceInboxCurrentCount = 0;
+      serviceInboxDetailSignature = "";
+      serviceInboxListRequest++;
+      serviceInboxDraftListRequest++;
+      renderServiceInboxDraftList();
+      renderServiceInboxList();
+      const detail = $("service-inbox-detail");
+      detail.replaceChildren();
+      detail.classList.add("empty");
+      detail.textContent = "选择一条咨询查看会话内容。";
+      serviceInboxOperatorSwitchControlStates = null;
+      await Promise.all([loadServiceInboxDrafts(), loadServiceInbox()]);
+    } catch (error) {
+      if (change !== serviceInboxOperatorChange) return;
+      serviceInboxOperatorSwitchControlStates?.forEach(([control, wasDisabled]) => {
+        if (control.isConnected) control.disabled = wasDisabled;
+      });
+      serviceInboxOperatorSwitchControlStates = null;
+      serviceInboxOperatorInput.value = serviceInboxOperator;
+      showError(error);
+    }
+  });
   const resolveServiceInboxDeepLink = async () => {
     if (!serviceInboxJumpConversationId) return;
     try {
@@ -3850,7 +3899,7 @@
       await resolveServiceInboxDeepLink();
       await loadServiceInboxLabels();
       await loadServiceReplySnippets();
-      await loadServiceInbox();
+      await Promise.all([loadServiceInbox(), loadServiceInboxDrafts()]);
       await loadServiceFollowUps();
       await loadBroadcastScheduler();
       await loadOrderLookupStatus();

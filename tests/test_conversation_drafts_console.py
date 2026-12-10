@@ -39,3 +39,14 @@ def test_console_exposes_operator_scoped_conversation_drafts(tmp_path):
     assert_operator_near_request("/api/conversation-drafts")
     assert_operator_near_request("/draft")
     assert_operator_near_request("/reply")
+
+    connect = script.text[script.text.index("const connect = async () => {"):]
+    connect = connect[:connect.index('submitForm("auth-form"')]
+    assert "Promise.all([loadServiceInbox(), loadServiceInboxDrafts()])" in connect
+
+    switch_start = script.text.index('serviceInboxOperatorInput.addEventListener("change"')
+    switch_end = script.text.index("const resolveServiceInboxDeepLink", switch_start)
+    switch = script.text[switch_start:switch_end]
+    assert switch.index("await flushServiceInboxDraftSaves(previousOperator)") < switch.index("serviceInboxOperator = operator")
+    assert "localStorage.setItem(serviceInboxOperatorStorageKey, operator)" in switch
+    assert 'querySelectorAll("button, input, select, textarea")' in switch
