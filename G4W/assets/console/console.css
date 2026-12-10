@@ -34,6 +34,15 @@
   gap: 8px;
 }
 .service-inbox-heading-actions .secondary { height: 30px; }
+.service-inbox-unread-count {
+  padding: 5px 9px;
+  border-radius: 99px;
+  background: #fff0f1;
+  color: #b13f4e;
+  font-size: 10px;
+  font-weight: 700;
+  white-space: nowrap;
+}
 .service-inbox-content {
   display: grid;
   grid-template-columns: minmax(260px, .68fr) minmax(0, 1.32fr);
@@ -65,6 +74,26 @@
   background: #fff;
   color: var(--accent);
   box-shadow: 0 1px 4px #20234414;
+  font-weight: 700;
+}
+.service-inbox-read-filters {
+  display: flex;
+  gap: 5px;
+  margin: -3px 0 12px;
+}
+.service-inbox-read-filter {
+  min-height: 27px;
+  padding: 0 10px;
+  border: 1px solid transparent;
+  border-radius: 99px;
+  background: transparent;
+  color: var(--muted);
+  font-size: 10px;
+}
+.service-inbox-read-filter.active {
+  border-color: #dcdafe;
+  background: var(--accent-light);
+  color: var(--accent);
   font-weight: 700;
 }
 .service-inbox-label-tools {
@@ -147,6 +176,23 @@ button.service-inbox-label-chip:hover { background: color-mix(in srgb, var(--lab
   overflow: auto;
 }
 .service-inbox-list.empty { padding: 12px 4px; }
+.service-inbox-pinned {
+  margin: 2px 0 14px;
+  padding: 11px;
+  border: 1px solid #e6e4ff;
+  border-radius: 11px;
+  background: #fafaff;
+}
+.service-inbox-pinned-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.service-inbox-pinned-heading { margin-bottom: 8px; }
+.service-inbox-pinned-heading h3 { margin: 0; font-size: 12px; }
+.service-inbox-pinned-heading .mode { padding: 4px 7px; font-size: 9px; }
+.service-inbox-pinned-list { max-height: 370px; }
 .service-inbox-card {
   display: grid;
   gap: 6px;
@@ -163,6 +209,23 @@ button.service-inbox-label-chip:hover { background: color-mix(in srgb, var(--lab
   border-color: #aaa6ff;
   background: #fafaff;
 }
+.service-inbox-card-open {
+  display: grid;
+  gap: 6px;
+  width: 100%;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  text-align: left;
+}
+.service-inbox-card-open:focus-visible,
+.service-inbox-card-actions button:focus-visible,
+.service-inbox-read-filter:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
 .service-inbox-card-heading {
   display: flex;
   align-items: center;
@@ -170,6 +233,28 @@ button.service-inbox-label-chip:hover { background: color-mix(in srgb, var(--lab
   gap: 8px;
   min-width: 0;
 }
+.service-inbox-card-flags { display: inline-flex; align-items: center; gap: 4px; flex: none; }
+.service-inbox-flag {
+  padding: 3px 6px;
+  border-radius: 99px;
+  font-size: 8px;
+  font-weight: 700;
+  line-height: 1.2;
+}
+.service-inbox-flag.pinned { background: #eeedff; color: #5148c4; }
+.service-inbox-flag.unread { background: #fff0f1; color: #b13f4e; }
+.service-inbox-card-open-label { color: var(--accent); font-size: 9px; font-weight: 700; }
+.service-inbox-card-actions {
+  display: flex;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding-top: 6px;
+  border-top: 1px solid #f0f0f6;
+}
+.service-inbox-card-actions button { min-height: 28px; padding: 0 9px; font-size: 9px; }
+.service-inbox-card-actions .unread-action { color: #b13f4e; background: #fff0f1; }
+.service-inbox-card-open:hover .service-inbox-card-open-label { text-decoration: underline; }
 .service-inbox-card-heading strong {
   min-width: 0;
   overflow: hidden;
@@ -497,8 +582,14 @@ button.service-inbox-label-chip:hover { background: color-mix(in srgb, var(--lab
 }
 @media (max-width: 480px) {
   .service-inbox-queue { padding: 12px; }
-  .service-inbox-heading-actions { gap: 5px; }
+  .service-inbox-heading-actions { justify-content: flex-end; flex-wrap: wrap; gap: 5px; }
   .service-inbox-heading-actions .mode { font-size: 8px; }
+  .service-inbox-unread-count { padding: 4px 7px; font-size: 9px; }
+  .service-inbox-read-filters { gap: 2px; }
+  .service-inbox-read-filter { padding: 0 8px; font-size: 9px; }
+  .service-inbox-pinned { padding: 9px; }
+  .service-inbox-card { padding: 9px; }
+  .service-inbox-card-actions button { flex: 1; padding: 0 6px; }
   .service-inbox-label-tools { grid-template-columns: auto minmax(0, 1fr); }
   .service-inbox-label-tools button { grid-column: 1 / -1; justify-self: end; }
   .service-followup-filters { gap: 2px; }

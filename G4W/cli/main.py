@@ -95,7 +95,8 @@ def main():
         epilog=(
             "优惠券活动在本地控制台创建和管理：先运行 `python -m G4W web`，\n"
             "再打开 http://127.0.0.1:8765。用户通过公众号发送活动关键词领取，\n"
-            "店员可在控制台打开核销页扫描券码。详情见 docs/coupon-redemption.md。"
+            "店员可在控制台打开核销页扫描券码。会话列表支持置顶重要会话、标记未读并筛选待跟进对话。\n"
+            "优惠券详情见 docs/coupon-redemption.md。"
         ),
         formatter_class=argparse.RawDescriptionHelpFormatter,
         add_help=False,
@@ -106,7 +107,7 @@ def main():
         choices=("start", "stop", "monitor", "login", "accounts", "doctor", "prepare", "key", "init-env", "sync-runtime-paths", "migrate", "bind-legacy", "export-public-sops", "web", "cli"),
         nargs="?",
         default="start",
-        help="要运行的命令，默认为 start",
+        help="要运行的命令；web 启动管理控制台，可在咨询收件箱置顶会话并标记已读或未读（默认为 start）",
     )
     parser.add_argument("--source", default="", help="迁移或导入时使用的来源目录")
     parser.add_argument("--target", default="", help="导出时使用的目标目录")

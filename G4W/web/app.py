@@ -1107,16 +1107,35 @@ def create_app(
         status: str | None = Query(default=None, max_length=20),
         follow_up_status: str | None = Query(default=None, max_length=20),
         label_id: str | None = Query(default=None, max_length=200),
+        pinned: bool | None = Query(default=None),
+        read_status: Literal["all", "read", "unread"] | None = Query(default=None),
     ):
         conversations = service_inbox.list_conversations(
-            status=status, follow_up_status=follow_up_status,
+            status=status,
+            follow_up_status=follow_up_status,
+            pinned=pinned,
+            unread=True if read_status == "unread" else False if read_status == "read" else None,
         )
         conversations = conversation_labels.filter_conversations(conversations, label_id)
+        pinned_conversations = conversation_labels.filter_conversations(
+            service_inbox.list_conversations(
+                status=status,
+                follow_up_status=follow_up_status,
+                pinned=True,
+                unread=True if read_status == "unread" else False if read_status == "read" else None,
+            ),
+            label_id,
+        )
         return {
             "conversations": [
                 service_inbox_view(conversation)
                 for conversation in conversations
             ],
+            "pinned_conversations": [
+                service_inbox_view(conversation)
+                for conversation in pinned_conversations
+            ],
+            "unread_count": service_inbox.unread_count(),
             "capability": service_inbox_capability(),
         }
 
@@ -1206,6 +1225,26 @@ def create_app(
             "conversation": service_inbox_view(conversation),
             "capability": service_inbox_capability(),
         }
+
+    @app.post("/api/service-inbox/{conversation_id}/pin", dependencies=web_access)
+    async def pin_service_inbox_conversation(conversation_id: str):
+        conversation = service_inbox.set_pinned(conversation_id, True)
+        return {"conversation": service_inbox_view(conversation)}
+
+    @app.post("/api/service-inbox/{conversation_id}/unpin", dependencies=web_access)
+    async def unpin_service_inbox_conversation(conversation_id: str):
+        conversation = service_inbox.set_pinned(conversation_id, False)
+        return {"conversation": service_inbox_view(conversation)}
+
+    @app.post("/api/service-inbox/{conversation_id}/mark-read", dependencies=web_access)
+    async def mark_service_inbox_conversation_read(conversation_id: str):
+        conversation = service_inbox.set_unread(conversation_id, False)
+        return {"conversation": service_inbox_view(conversation)}
+
+    @app.post("/api/service-inbox/{conversation_id}/mark-unread", dependencies=web_access)
+    async def mark_service_inbox_conversation_unread(conversation_id: str):
+        conversation = service_inbox.set_unread(conversation_id, True)
+        return {"conversation": service_inbox_view(conversation)}
 
     @app.post("/api/service-inbox/{conversation_id}/labels/{label_id}", dependencies=web_access)
     async def assign_service_inbox_label(conversation_id: str, label_id: str):

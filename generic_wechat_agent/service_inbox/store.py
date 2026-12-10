@@ -6,6 +6,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 from G4W.core.storage import JsonStore
+from generic_wechat_agent.conversation_pins import sort_key, with_status_defaults
 
 
 _STATUSES = {"pending", "active", "closed"}
@@ -85,36 +86,63 @@ class ServiceInboxStore:
         status: str | None = None,
         limit: int = 200,
         follow_up_status: str | None = None,
+        pinned: bool | None = None,
+        unread: bool | None = None,
     ) -> list[dict]:
         if status is not None and status not in _STATUSES:
             raise ValueError("状态必须是 pending、active 或 closed。")
         if follow_up_status is not None and follow_up_status not in _FOLLOW_UP_STATUSES:
             raise ValueError("跟进状态必须是 todo、in_progress 或 done。")
+        if pinned is not None and not isinstance(pinned, bool):
+            raise ValueError("置顶筛选必须是布尔值。")
+        if unread is not None and not isinstance(unread, bool):
+            raise ValueError("未读筛选必须是布尔值。")
         if isinstance(limit, bool) or not isinstance(limit, int) or not 1 <= limit <= 1000:
             raise ValueError("列表数量必须是 1 至 1000 的整数。")
-        return self._list_conversations(status, follow_up_status, limit)
+        return self._list_conversations(status, follow_up_status, limit, pinned, unread)
 
     def list_all_conversations(self) -> list[dict]:
         """Return every service conversation, newest first, without the UI list cap."""
-        return self._list_conversations(None, None, None)
+        return self._list_conversations(None, None, None, None, None)
 
     def _list_conversations(
         self,
         status: str | None,
         follow_up_status: str | None,
         limit: int | None,
+        pinned: bool | None,
+        unread: bool | None,
     ) -> list[dict]:
         conversations = self._store.read().get("conversations", [])
         selected = [
             self._with_follow_up_defaults(item) for item in conversations
             if (status is None or item.get("status") == status)
             and (follow_up_status is None or item.get("follow_up_status", "todo") == follow_up_status)
+            and (pinned is None or item.get("pinned", False) is pinned)
+            and (unread is None or item.get("unread", False) is unread)
         ]
-        selected.sort(
-            key=lambda item: (item.get("last_message_at", ""), item.get("updated_at", "")),
-            reverse=True,
-        )
+        selected.sort(key=sort_key, reverse=True)
         return selected if limit is None else selected[:limit]
+
+    def set_pinned(self, conversation_id: str, pinned: bool) -> dict:
+        if not isinstance(pinned, bool):
+            raise ValueError("置顶状态必须是布尔值。")
+        return self._update_conversation(
+            conversation_id, lambda item: item.__setitem__("pinned", pinned), touch_activity=False,
+        )
+
+    def set_unread(self, conversation_id: str, unread: bool) -> dict:
+        if not isinstance(unread, bool):
+            raise ValueError("未读状态必须是布尔值。")
+        return self._update_conversation(
+            conversation_id, lambda item: item.__setitem__("unread", unread), touch_activity=False,
+        )
+
+    def unread_count(self) -> int:
+        return sum(
+            bool(item.get("unread", False))
+            for item in self._store.read().get("conversations", [])
+        )
 
     def get_conversation(self, conversation_id: str) -> dict | None:
         target = str(conversation_id or "").strip()
@@ -201,6 +229,7 @@ class ServiceInboxStore:
                 "platform_message_id": str(platform_message_id or "").strip()[:200],
                 "delivery_status": "sent",
             })
+            item["unread"] = False
             item["last_operator_message_at"] = timestamp
 
         return self._update_conversation(conversation_id, append, timestamp=timestamp)
@@ -272,6 +301,8 @@ class ServiceInboxStore:
                     "follow_up_status": "todo",
                     "follow_up_assignee": "",
                     "follow_up_note": "",
+                    "pinned": False,
+                    "unread": True,
                     "messages": [],
                     "created_at": timestamp,
                     "updated_at": timestamp,
@@ -291,6 +322,8 @@ class ServiceInboxStore:
             conversation.setdefault("follow_up_status", "todo")
             conversation.setdefault("follow_up_assignee", "")
             conversation.setdefault("follow_up_note", "")
+            conversation.setdefault("pinned", False)
+            conversation["unread"] = True
 
             conversation.setdefault("messages", []).append({
                 "role": "customer",
@@ -326,7 +359,9 @@ class ServiceInboxStore:
         item["assigned_to"] = operator
         item["closed_at"] = ""
 
-    def _update_conversation(self, conversation_id: str, update, timestamp: str | None = None) -> dict:
+    def _update_conversation(
+        self, conversation_id: str, update, timestamp: str | None = None, *, touch_activity: bool = True,
+    ) -> dict:
         target = str(conversation_id or "").strip()
         if not target:
             raise KeyError("未找到咨询。")
@@ -339,12 +374,15 @@ class ServiceInboxStore:
             item.setdefault("follow_up_status", "todo")
             item.setdefault("follow_up_assignee", "")
             item.setdefault("follow_up_note", "")
+            item.setdefault("pinned", False)
+            item.setdefault("unread", False)
             update(item)
-            item["updated_at"] = updated_at
-            item["last_message_at"] = item.get("last_customer_message_at", updated_at)
-            if item.get("messages") and item["messages"][-1].get("role") == "operator":
-                item["last_message_at"] = item["messages"][-1].get("created_at", updated_at)
-            return dict(item)
+            if touch_activity:
+                item["updated_at"] = updated_at
+                item["last_message_at"] = item.get("last_customer_message_at", updated_at)
+                if item.get("messages") and item["messages"][-1].get("role") == "operator":
+                    item["last_message_at"] = item["messages"][-1].get("created_at", updated_at)
+            return self._with_follow_up_defaults(item)
 
         with self._lock:
             return self._store.update(apply)
@@ -355,7 +393,7 @@ class ServiceInboxStore:
         conversation.setdefault("follow_up_status", "todo")
         conversation.setdefault("follow_up_assignee", "")
         conversation.setdefault("follow_up_note", "")
-        return conversation
+        return with_status_defaults(conversation)
 
     @staticmethod
     def _optional_text(value: str | None, label: str, limit: int) -> str | None:

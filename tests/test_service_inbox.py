@@ -100,6 +100,8 @@ def test_wechat_handoff_pauses_auto_reply_and_console_sends_only_in_window(tmp_p
         assert expired.status_code == 409 and not sent_payloads
 
         assert _reply(client, "今天可以办理吗？", "active-follow-up") == "success"
+        unread = client.get("/api/service-inbox", params={"read_status": "unread"}).json()
+        assert any(item["id"] == conversation_id for item in unread["conversations"])
         oversized = client.post(
             f"/api/service-inbox/{conversation_id}/reply", json={"text": "客" * 683},
         )
@@ -113,6 +115,13 @@ def test_wechat_handoff_pauses_auto_reply_and_console_sends_only_in_window(tmp_p
         detail = sent.json()["conversation"]
         assert detail["messages"][-1]["delivery_status"] == "sent"
         assert detail["reply_permission_state"] == "available"
+        assert detail["unread"] is False
+        read = client.get("/api/service-inbox", params={"read_status": "read"}).json()
+        assert read["unread_count"] == 0
+        assert any(item["id"] == conversation_id for item in read["conversations"])
+        assert not any(item["id"] == conversation_id for item in client.get(
+            "/api/service-inbox", params={"read_status": "unread"},
+        ).json()["conversations"])
         assert client.post(f"/api/service-inbox/{conversation_id}/finish").status_code == 200
         assert client.get("/api/service-inbox?status=closed").json()["conversations"][0]["id"] == conversation_id
 

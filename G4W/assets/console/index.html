@@ -204,13 +204,18 @@
     </div>
   </section>
   <section id="service-inbox-panel" class="panel service-inbox-panel">
-    <div class="panel-heading"><div><span class="eyebrow">微信人工接待</span><h2>咨询收件箱</h2></div><div class="service-inbox-heading-actions"><span id="service-inbox-status" class="mode">正在加载…</span><button id="service-inbox-refresh" class="secondary" type="button">刷新</button></div></div>
+    <div class="panel-heading"><div><span class="eyebrow">微信人工接待</span><h2>咨询收件箱</h2></div><div class="service-inbox-heading-actions"><span id="service-inbox-status" class="mode">正在加载…</span><span id="service-inbox-unread-count" class="service-inbox-unread-count" aria-live="polite">未读 0</span><button id="service-inbox-refresh" class="secondary" type="button">刷新</button></div></div>
     <div class="service-inbox-content">
       <section class="service-inbox-queue" aria-label="咨询列表">
         <div class="service-inbox-filters" role="group" aria-label="按接待状态筛选">
           <button type="button" class="service-inbox-filter active" data-inbox-status="pending" aria-pressed="true">待处理</button>
           <button type="button" class="service-inbox-filter" data-inbox-status="active" aria-pressed="false">接待中</button>
           <button type="button" class="service-inbox-filter" data-inbox-status="closed" aria-pressed="false">已结束</button>
+        </div>
+        <div class="service-inbox-read-filters" role="group" aria-label="按阅读状态筛选">
+          <button type="button" class="service-inbox-read-filter active" data-read-status="all" aria-pressed="true">全部</button>
+          <button type="button" class="service-inbox-read-filter" data-read-status="unread" aria-pressed="false">未读</button>
+          <button type="button" class="service-inbox-read-filter" data-read-status="read" aria-pressed="false">已读</button>
         </div>
         <div class="service-inbox-label-tools">
           <label for="service-inbox-label-filter">标签筛选</label>
@@ -228,6 +233,10 @@
             </div>
           </form>
           <div id="service-inbox-label-list" class="service-inbox-label-list empty" aria-live="polite">暂无自定义标签。</div>
+        </section>
+        <section class="service-inbox-pinned" aria-label="置顶会话">
+          <div class="service-inbox-pinned-heading"><h3>置顶会话</h3><span id="service-inbox-pinned-count" class="mode">正在加载…</span></div>
+          <div id="service-inbox-pinned-list" class="service-inbox-list service-inbox-pinned-list empty" aria-live="polite">正在加载置顶会话…</div>
         </section>
         <div id="service-inbox-list" class="service-inbox-list empty" aria-live="polite">正在加载咨询…</div>
         <section class="service-followups" aria-label="会话跟进待办">

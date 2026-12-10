@@ -1827,8 +1827,13 @@
   $("faq-handoff-filter").addEventListener("change", () => loadHandoffTickets().catch(showError));
   $("faq-handoff-refresh").addEventListener("click", () => loadHandoffTickets().catch(showError));
   let serviceInboxStatus = "pending";
+  let serviceInboxReadStatus = "all";
   let serviceInboxSelectedId = "";
   let serviceInboxLabelFilter = "";
+  let serviceInboxConversations = [];
+  let serviceInboxPinnedConversations = [];
+  let serviceInboxUnreadCount = 0;
+  let serviceInboxCurrentCount = 0;
   let serviceConversationLabels = [];
   let serviceInboxEditingLabelId = "";
   let serviceFollowUpStatus = "";
@@ -1846,6 +1851,7 @@
     serviceInboxJumpMessageIndex = null;
   }
   const serviceInboxLabels = {pending: "待处理", active: "接待中", closed: "已结束"};
+  const serviceInboxReadLabels = {all: "全部", unread: "未读", read: "已读"};
   const serviceFollowUpLabels = {todo: "待跟进", in_progress: "跟进中", done: "已完成"};
   const loadServiceReplySnippets = async () => {
     const result = await api("/api/reply-snippets");
@@ -1858,6 +1864,14 @@
     serviceInboxStatus = status;
     document.querySelectorAll(".service-inbox-filter").forEach((filter) => {
       const selected = filter.dataset.inboxStatus === status;
+      filter.classList.toggle("active", selected);
+      filter.setAttribute("aria-pressed", String(selected));
+    });
+  };
+  const setServiceInboxReadStatus = (status) => {
+    serviceInboxReadStatus = status;
+    document.querySelectorAll(".service-inbox-read-filter").forEach((filter) => {
+      const selected = filter.dataset.readStatus === status;
       filter.classList.toggle("active", selected);
       filter.setAttribute("aria-pressed", String(selected));
     });
@@ -1977,49 +1991,105 @@
     const permissionState = conversation.reply_permission_state || serviceInboxCapability.permission_state || "unverified";
     return {available: Boolean(available) && !expired, expired, reason, permissionState};
   };
-  const renderServiceInboxList = (conversations) => {
+  const renderServiceInboxList = () => {
     const list = $("service-inbox-list");
-    list.replaceChildren();
-    list.classList.toggle("empty", conversations.length === 0);
-    $("service-inbox-status").textContent = conversations.length + " 条" + (serviceInboxLabels[serviceInboxStatus] || "咨询");
-    if (!conversations.length) {
-      list.textContent = serviceInboxStatus === "pending" ? "暂无待处理咨询" : "此状态下暂无会话";
-      return;
-    }
-    for (const conversation of conversations) {
-      const button = document.createElement("button");
-      button.type = "button";
-      button.className = "service-inbox-card" + (conversation.id === serviceInboxSelectedId ? " selected" : "");
-      button.setAttribute("aria-current", conversation.id === serviceInboxSelectedId ? "true" : "false");
-      const heading = document.createElement("span");
-      heading.className = "service-inbox-card-heading";
-      const customer = document.createElement("strong");
-      customer.textContent = conversation.display_name || conversation.nickname || conversation.follower_id || conversation.customer_id || "微信用户";
-      const state = document.createElement("span");
-      state.className = "service-inbox-state " + (conversation.status || "pending");
-      state.textContent = serviceInboxLabels[conversation.status] || conversation.status || "待处理";
-      heading.append(customer, state);
-      const latest = Array.isArray(conversation.messages) ? conversation.messages.at(-1) : null;
-      const preview = document.createElement("span");
-      preview.className = "service-inbox-preview";
-      preview.textContent = latest?.text || conversation.last_message || conversation.original_question || "暂无消息内容";
-      const labelList = document.createElement("span");
-      labelList.className = "service-inbox-card-labels";
-      for (const label of conversation.labels || []) labelList.append(labelChip(label, false));
-      const metadata = document.createElement("span");
-      metadata.className = "service-inbox-card-meta";
-      metadata.textContent = [conversation.assigned_to ? "接待人：" + conversation.assigned_to : "", inboxDate(conversation.last_customer_message_at || conversation.last_message_at || conversation.updated_at)].filter(Boolean).join(" · ");
-      button.append(heading, preview);
-      if (labelList.childElementCount) button.append(labelList);
-      button.append(metadata);
-      button.addEventListener("click", () => {
-        serviceInboxSelectedId = conversation.id;
-        serviceInboxDetailSignature = "";
-        renderServiceInboxList(conversations);
-        loadServiceInboxDetail().catch(showError);
-      });
-      list.append(button);
-    }
+    const pinnedList = $("service-inbox-pinned-list");
+    const visiblePinned = serviceInboxPinnedConversations.filter((conversation) => (
+      serviceInboxReadStatus === "all"
+      || Boolean(conversation.unread) === (serviceInboxReadStatus === "unread")
+    ));
+    $("service-inbox-status").textContent = serviceInboxCurrentCount + " 条" + (serviceInboxLabels[serviceInboxStatus] || "咨询");
+    $("service-inbox-unread-count").textContent = "未读 " + serviceInboxUnreadCount;
+    $("service-inbox-pinned-count").textContent = visiblePinned.length + " 条";
+
+    const renderCards = (target, conversations, emptyText) => {
+      target.replaceChildren();
+      target.classList.toggle("empty", conversations.length === 0);
+      if (!conversations.length) {
+        target.textContent = emptyText;
+        return;
+      }
+      for (const conversation of conversations) {
+        const card = document.createElement("article");
+        card.className = "service-inbox-card" + (conversation.id === serviceInboxSelectedId ? " selected" : "");
+        const open = document.createElement("button");
+        open.type = "button";
+        open.className = "service-inbox-card-open";
+        open.setAttribute("aria-current", conversation.id === serviceInboxSelectedId ? "true" : "false");
+        const heading = document.createElement("span");
+        heading.className = "service-inbox-card-heading";
+        const customer = document.createElement("strong");
+        customer.textContent = conversation.display_name || conversation.nickname || conversation.follower_id || conversation.customer_id || "微信用户";
+        const flags = document.createElement("span");
+        flags.className = "service-inbox-card-flags";
+        if (conversation.pinned) {
+          const pinned = document.createElement("span");
+          pinned.className = "service-inbox-flag pinned";
+          pinned.textContent = "置顶";
+          flags.append(pinned);
+        }
+        if (conversation.unread) {
+          const unread = document.createElement("span");
+          unread.className = "service-inbox-flag unread";
+          unread.textContent = "未读";
+          flags.append(unread);
+        }
+        const state = document.createElement("span");
+        state.className = "service-inbox-state " + (conversation.status || "pending");
+        state.textContent = serviceInboxLabels[conversation.status] || conversation.status || "待处理";
+        heading.append(customer, flags, state);
+        const latest = Array.isArray(conversation.messages) ? conversation.messages.at(-1) : null;
+        const preview = document.createElement("span");
+        preview.className = "service-inbox-preview";
+        preview.textContent = latest?.text || conversation.last_message || conversation.original_question || "暂无消息内容";
+        const labelList = document.createElement("span");
+        labelList.className = "service-inbox-card-labels";
+        for (const label of conversation.labels || []) labelList.append(labelChip(label, false));
+        const metadata = document.createElement("span");
+        metadata.className = "service-inbox-card-meta";
+        metadata.textContent = [conversation.assigned_to ? "接待人：" + conversation.assigned_to : "", inboxDate(conversation.last_customer_message_at || conversation.last_message_at || conversation.updated_at)].filter(Boolean).join(" · ");
+        const openLabel = document.createElement("span");
+        openLabel.className = "service-inbox-card-open-label";
+        openLabel.textContent = "打开会话";
+        open.append(heading, preview);
+        if (labelList.childElementCount) open.append(labelList);
+        open.append(metadata, openLabel);
+        open.addEventListener("click", () => {
+          serviceInboxSelectedId = conversation.id;
+          serviceInboxDetailSignature = "";
+          renderServiceInboxList();
+          loadServiceInboxDetail().catch(showError);
+        });
+
+        const actions = document.createElement("div");
+        actions.className = "service-inbox-card-actions";
+        const pin = document.createElement("button");
+        pin.type = "button";
+        pin.className = "secondary";
+        pin.textContent = conversation.pinned ? "取消置顶" : "置顶";
+        pin.addEventListener("click", () => updateServiceInbox(
+          conversation.id, conversation.pinned ? "unpin" : "pin", pin,
+          conversation.pinned ? "已取消置顶" : "会话已置顶",
+        ));
+        const read = document.createElement("button");
+        read.type = "button";
+        read.className = conversation.unread ? "secondary unread-action" : "secondary";
+        read.textContent = conversation.unread ? "标记已读" : "标记未读";
+        read.addEventListener("click", () => updateServiceInbox(
+          conversation.id, conversation.unread ? "mark-read" : "mark-unread", read,
+          conversation.unread ? "已标记为已读" : "已标记为未读",
+        ));
+        actions.append(pin, read);
+        card.append(open, actions);
+        target.append(card);
+      }
+    };
+
+    renderCards(pinnedList, visiblePinned, serviceInboxReadStatus === "all" ? "暂无置顶会话" : "没有符合当前阅读筛选的置顶会话");
+    const emptyText = serviceInboxReadStatus === "all"
+      ? (serviceInboxStatus === "pending" ? "暂无待处理咨询" : "此状态下暂无会话")
+      : "此阅读状态下暂无" + (serviceInboxLabels[serviceInboxStatus] || "咨询") + "会话";
+    renderCards(list, serviceInboxConversations, emptyText);
   };
   const renderServiceFollowUpList = (conversations) => {
     serviceFollowUpConversations = conversations;
@@ -2482,18 +2552,29 @@
     renderServiceInboxDetail(conversation);
   };
   const loadServiceInbox = async () => {
-    const params = new URLSearchParams({status: serviceInboxStatus});
+    const params = new URLSearchParams({status: serviceInboxStatus, read_status: serviceInboxReadStatus});
     if (serviceInboxLabelFilter) params.set("label_id", serviceInboxLabelFilter);
     const result = await api("/api/service-inbox?" + params.toString());
     serviceInboxCapability = result.capability || serviceInboxCapability;
     const conversations = Array.isArray(result) ? result : result.conversations || [];
+    serviceInboxCurrentCount = conversations.length;
+    serviceInboxUnreadCount = Number(result.unread_count) || 0;
+    serviceInboxPinnedConversations = Array.isArray(result.pinned_conversations)
+      ? result.pinned_conversations
+      : conversations.filter((conversation) => conversation.pinned);
+    serviceInboxConversations = conversations.filter((conversation) => !conversation.pinned);
+    const visiblePinned = serviceInboxPinnedConversations.filter((conversation) => (
+      serviceInboxReadStatus === "all"
+      || Boolean(conversation.unread) === (serviceInboxReadStatus === "unread")
+    ));
+    const visibleConversations = [...visiblePinned, ...serviceInboxConversations];
     const selectedIsDeepLink = serviceInboxJumpConversationId
       && serviceInboxSelectedId === serviceInboxJumpConversationId;
-    if (!conversations.some((item) => item.id === serviceInboxSelectedId) && !selectedIsDeepLink) {
-      serviceInboxSelectedId = conversations[0]?.id || "";
+    if (!visibleConversations.some((item) => item.id === serviceInboxSelectedId) && !selectedIsDeepLink) {
+      serviceInboxSelectedId = visiblePinned[0]?.id || serviceInboxConversations[0]?.id || "";
       serviceInboxDetailSignature = "";
     }
-    renderServiceInboxList(conversations);
+    renderServiceInboxList();
     if (serviceInboxSelectedId) {
       await loadServiceInboxDetail();
     } else {
@@ -2543,6 +2624,12 @@
   };
   document.querySelectorAll(".service-inbox-filter").forEach((button) => button.addEventListener("click", () => {
     setServiceInboxStatus(button.dataset.inboxStatus);
+    serviceInboxSelectedId = "";
+    serviceInboxDetailSignature = "";
+    loadServiceInbox().catch(showError);
+  }));
+  document.querySelectorAll(".service-inbox-read-filter").forEach((button) => button.addEventListener("click", () => {
+    setServiceInboxReadStatus(button.dataset.readStatus);
     serviceInboxSelectedId = "";
     serviceInboxDetailSignature = "";
     loadServiceInbox().catch(showError);
