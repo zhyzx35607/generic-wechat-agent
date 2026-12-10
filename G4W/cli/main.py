@@ -91,11 +91,17 @@ def stop_service(config: Config) -> dict:
 def main():
     parser = argparse.ArgumentParser(
         prog="python -m G4W",
-        description="运行 G4W 微信智能助手、管理命令或本地控制台。",
+        description=(
+            "运行 G4W 微信智能助手和管理命令。使用 web 启动本地控制台后，"
+            "可在「咨询收件箱」置顶会话、筛选未读并手动标记已读或未读。"
+        ),
         epilog=(
             "优惠券活动在本地控制台创建和管理：先运行 `python -m G4W web`，\n"
             "再打开 http://127.0.0.1:8765。用户通过公众号发送活动关键词领取，\n"
-            "店员可在控制台打开核销页扫描券码。会话列表支持置顶重要会话、标记未读并筛选待跟进对话。\n"
+            "店员可在控制台打开核销页扫描券码。\n"
+            "会话跟进：运行 `python -m G4W web --host 127.0.0.1 --port 8765`，\n"
+            "打开控制台的「咨询收件箱」，使用会话卡片上的「置顶／取消置顶」和\n"
+            "「标记未读／标记已读」操作；阅读筛选和未读数量会在刷新后保留。\n"
             "优惠券详情见 docs/coupon-redemption.md。"
         ),
         formatter_class=argparse.RawDescriptionHelpFormatter,
@@ -107,14 +113,14 @@ def main():
         choices=("start", "stop", "monitor", "login", "accounts", "doctor", "prepare", "key", "init-env", "sync-runtime-paths", "migrate", "bind-legacy", "export-public-sops", "web", "cli"),
         nargs="?",
         default="start",
-        help="要运行的命令；web 启动管理控制台，可在咨询收件箱置顶会话并标记已读或未读（默认为 start）",
+        help="要运行的命令；web 启动控制台以管理咨询会话置顶和未读状态（默认为 start）",
     )
     parser.add_argument("--source", default="", help="迁移或导入时使用的来源目录")
     parser.add_argument("--target", default="", help="导出时使用的目标目录")
     parser.add_argument("--sender", default="", help="当前微信用户标识")
     parser.add_argument("--legacy-sender", default="", help="旧数据中的微信用户标识")
-    parser.add_argument("--host", default="localhost", help="本地控制台监听地址")
-    parser.add_argument("--port", type=int, default=8765, help="本地控制台监听端口")
+    parser.add_argument("--host", default="localhost", help="控制台监听地址（默认 localhost）")
+    parser.add_argument("--port", type=int, default=8765, help="控制台监听端口（默认 8765）")
     parser.add_argument("--use-model", action="store_true", help="为本地通道启用已配置的主控模型")
     args = parser.parse_args()
     if args.command == "web":
