@@ -2676,8 +2676,8 @@
       snippetSearch.id = "service-inbox-reply-search";
       snippetSearch.type = "search";
       snippetSearch.maxLength = 120;
-      snippetSearch.placeholder = "搜索常用回复";
-      snippetSearch.setAttribute("aria-label", "搜索常用回复");
+      snippetSearch.placeholder = "搜索标题、内容或分类";
+      snippetSearch.setAttribute("aria-label", "搜索常用回复标题、内容或分类");
       snippetSearch.value = previousSnippetSearch;
       const refreshSnippets = document.createElement("button");
       refreshSnippets.type = "button";
@@ -2691,7 +2691,8 @@
         const categoryId = categorySelect.value;
         const matching = serviceReplySnippets.filter((snippet) => {
           const matchesCategory = !categoryId || snippet.category_id === categoryId;
-          const matchesQuery = !query || (snippet.title + "\n" + snippet.content).toLocaleLowerCase().includes(query);
+          const categoryName = serviceReplySnippetCategories.find((category) => category.id === snippet.category_id)?.name || "未分类";
+          const matchesQuery = !query || (snippet.title + "\n" + snippet.content + "\n" + categoryName).toLocaleLowerCase().includes(query);
           return matchesCategory && matchesQuery;
         });
         snippetResults.replaceChildren();

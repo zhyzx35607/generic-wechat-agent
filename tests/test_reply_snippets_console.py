@@ -91,6 +91,20 @@ def test_reply_snippets_manage_insert_edit_send_and_refresh(tmp_path, monkeypatc
         })
         assert updated.status_code == 200
         snippet_content = updated.json()["snippet"]["content"]
+        assert [item["id"] for item in client.get(
+            "/api/reply-snippets", params={"q": "售前服务"},
+        ).json()["snippets"]] == [snippet_id, exact_limit_id]
+        assert [item["id"] for item in client.get(
+            "/api/reply-snippets", params={"q": "节假日"},
+        ).json()["snippets"]] == [snippet_id]
+        reordered = client.post("/api/reply-snippets/order", json={
+            "snippet_ids": [exact_limit_id, snippet_id],
+        })
+        assert reordered.status_code == 200
+        assert [item["id"] for item in reordered.json()["snippets"]] == [exact_limit_id, snippet_id]
+        assert client.post("/api/reply-snippets/order", json={
+            "snippet_ids": [snippet_id],
+        }).status_code == 400
 
         # A refreshed app reads the saved library from the same configured state directory.
         app = create_app(config=config, runtime=PersonalRuntime(state_dir), access_token="")
@@ -101,7 +115,8 @@ def test_reply_snippets_manage_insert_edit_send_and_refresh(tmp_path, monkeypatc
         with TestClient(app) as refreshed_client:
             library = refreshed_client.get("/api/reply-snippets").json()
             assert library["categories"][0]["name"] == "售前服务"
-            assert library["snippets"][0]["content"] == snippet_content
+            assert [item["id"] for item in library["snippets"]] == [exact_limit_id, snippet_id]
+            assert next(item for item in library["snippets"] if item["id"] == snippet_id)["content"] == snippet_content
             assert refreshed_client.get("/reply-snippets").status_code == 200
             assert refreshed_client.post(
                 f"/api/service-inbox/{conversation['id']}/claim", json={},

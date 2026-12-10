@@ -6,6 +6,7 @@
   let snippets = [];
   let selectedSnippetId = "";
   let selectedCategoryId = "";
+  let reorderingSnippets = false;
   const contentInput = $("snippet-content");
   const validateContentLength = () => {
     const byteLength = new TextEncoder().encode(contentInput.value).length;
@@ -78,6 +79,10 @@
     const list = $("snippet-list");
     const query = $("filter-query").value.trim().toLocaleLowerCase();
     const categoryId = $("filter-category").value;
+    const hasActiveFilter = Boolean(query || categoryId);
+    $("snippet-order-help").textContent = hasActiveFilter
+      ? "清除分类和搜索筛选后即可调整顺序。"
+      : "使用回复右侧的箭头调整显示顺序。";
     const visible = snippets.filter((snippet) => {
       const matchesCategory = !categoryId || snippet.category_id === categoryId;
       const matchesQuery = !query || (snippet.title + "\n" + snippet.content).toLocaleLowerCase().includes(query);
@@ -89,7 +94,9 @@
       list.textContent = snippets.length ? "没有符合条件的回复。" : "暂无常用回复，点击“新增回复”开始保存。";
       return;
     }
-    for (const snippet of visible) {
+    for (const [visibleIndex, snippet] of visible.entries()) {
+      const row = document.createElement("div");
+      row.className = "snippet-row";
       const item = document.createElement("button");
       item.type = "button";
       item.className = "snippet-item" + (snippet.id === selectedSnippetId ? " selected" : "");
@@ -102,7 +109,51 @@
       preview.textContent = snippet.content;
       item.append(title, category, preview);
       item.addEventListener("click", () => selectSnippet(snippet));
-      list.append(item);
+      const order = document.createElement("div");
+      order.className = "snippet-order";
+      for (const [direction, label, disabled] of [
+        [-1, "上移", visibleIndex === 0],
+        [1, "下移", visibleIndex === visible.length - 1],
+      ]) {
+        const move = document.createElement("button");
+        move.type = "button";
+        move.className = "order-button";
+        move.textContent = direction < 0 ? "↑" : "↓";
+        move.setAttribute("aria-label", label + "常用回复：" + snippet.title);
+        move.title = label;
+        move.disabled = disabled || hasActiveFilter || reorderingSnippets;
+        if (hasActiveFilter) move.title = "请先清除筛选再排序";
+        move.addEventListener("click", () => reorderSnippet(snippet.id, visible, visibleIndex + direction));
+        order.append(move);
+      }
+      row.append(item, order);
+      list.append(row);
+    }
+  };
+
+  const reorderSnippet = async (snippetId, visible, targetVisibleIndex) => {
+    if (reorderingSnippets || targetVisibleIndex < 0 || targetVisibleIndex >= visible.length) return;
+    const ordered = snippets.slice();
+    const from = ordered.findIndex((snippet) => snippet.id === snippetId);
+    const targetId = visible[targetVisibleIndex]?.id;
+    const to = ordered.findIndex((snippet) => snippet.id === targetId);
+    if (from < 0 || to < 0) return;
+    [ordered[from], ordered[to]] = [ordered[to], ordered[from]];
+    reorderingSnippets = true;
+    renderSnippets();
+    try {
+      await api("/api/reply-snippets/order", {
+        method: "POST",
+        body: JSON.stringify({snippet_ids: ordered.map((snippet) => snippet.id)}),
+      });
+      snippets = ordered;
+      renderSnippets();
+      showNotice("常用回复顺序已更新。");
+    } catch (error) {
+      showNotice(error.message);
+    } finally {
+      reorderingSnippets = false;
+      renderSnippets();
     }
   };
 
