@@ -2059,8 +2059,6 @@
     const replyState = inboxReplyState(conversation);
     const signature = JSON.stringify({
       id: conversation.id, status: conversation.status, assigned_to: conversation.assigned_to,
-      followup_status: conversation.followup_status, followup_owner: conversation.followup_owner,
-      followup_note: conversation.followup_note,
       messages: conversation.messages, capability: serviceInboxCapability,
       reply_available: conversation.reply_available, can_reply: conversation.can_reply,
       reply_availability: conversation.reply_availability,

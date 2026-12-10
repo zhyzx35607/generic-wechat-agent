@@ -314,24 +314,6 @@ class ServiceInboxStore:
         item["assigned_to"] = operator
         item["closed_at"] = ""
 
-    @staticmethod
-    def _optional_text(value: str, label: str, limit: int) -> str:
-        if not isinstance(value, str):
-            raise ValueError(f"{label}必须是文本。")
-        normalized = value.strip()
-        if len(normalized) > limit or any(
-            ord(char) < 32 and char not in "\n\t" for char in normalized
-        ):
-            raise ValueError(f"{label}不能超过 {limit} 个字符或包含控制字符。")
-        return normalized
-
-    @staticmethod
-    def _with_followup_defaults(item: dict) -> dict:
-        item.setdefault("followup_status", "pending")
-        item.setdefault("followup_owner", "")
-        item.setdefault("followup_note", "")
-        return item
-
     def _update_conversation(self, conversation_id: str, update, timestamp: str | None = None) -> dict:
         target = str(conversation_id or "").strip()
         if not target:
@@ -346,7 +328,6 @@ class ServiceInboxStore:
             item.setdefault("follow_up_assignee", "")
             item.setdefault("follow_up_note", "")
             update(item)
-            self._with_followup_defaults(item)
             item["updated_at"] = updated_at
             item["last_message_at"] = item.get("last_customer_message_at", updated_at)
             if item.get("messages") and item["messages"][-1].get("role") == "operator":

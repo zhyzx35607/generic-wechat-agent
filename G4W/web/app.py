@@ -32,6 +32,7 @@ from generic_wechat_agent.coupon_redemption import CouponRedemptionStore
 from generic_wechat_agent.conversation_labels import ConversationLabelStore
 from generic_wechat_agent.faq_handoff.catalog import FAQCatalog
 from generic_wechat_agent.faq_handoff.handoff import HandoffStore
+from generic_wechat_agent.faq_manager import FAQManagerStore
 from generic_wechat_agent.order_lookup import reply_for as order_lookup_reply_for
 from generic_wechat_agent.order_lookup import preview_csv as preview_order_csv
 from generic_wechat_agent.order_lookup import publish_csv as publish_order_csv
@@ -143,6 +144,28 @@ class KeywordReplyPreviewInput(BaseModel):
     text: str = Field(min_length=1, max_length=4000)
     draft: KeywordReplyInput | None = None
     rule_id: str | None = Field(default=None, min_length=1, max_length=64)
+
+
+class FAQManagerInput(BaseModel):
+    question: str = Field(min_length=1, max_length=80)
+    keywords: list[str] = Field(min_length=1, max_length=24)
+    match_mode: Literal["contains", "exact"] = "contains"
+    answer: str = Field(min_length=1, max_length=4000)
+    enabled: bool = True
+
+
+class FAQManagerEditInput(BaseModel):
+    question: str | None = Field(default=None, min_length=1, max_length=80)
+    keywords: list[str] | None = Field(default=None, min_length=1, max_length=24)
+    match_mode: Literal["contains", "exact"] | None = None
+    answer: str | None = Field(default=None, min_length=1, max_length=4000)
+    enabled: bool | None = None
+
+
+class FAQManagerPreviewInput(BaseModel):
+    text: str = Field(min_length=1, max_length=4000)
+    draft: FAQManagerInput | None = None
+    faq_id: str | None = Field(default=None, min_length=1, max_length=64)
 
 
 class LeadUpdateInput(BaseModel):
@@ -493,6 +516,7 @@ def create_app(
     lead_capture = LeadCaptureStore(config.state_dir)
     service_orders = ServiceOrderStore(config.state_dir)
     keyword_replies = KeywordReplyStore(config.state_dir)
+    faq_manager = FAQManagerStore(config.state_dir, keyword_replies)
     resources = ResourcePickupStore(config.state_dir)
     coupons = CouponRedemptionStore(config.state_dir)
     reader_polls = ReaderPollStore(config.state_dir)
@@ -538,6 +562,7 @@ def create_app(
     app.state.scheduled_posts = scheduled_posts
     app.state.scheduled_posts_send_mode = "local" if local_broadcast_mode else "wechat"
     app.state.service_orders = service_orders
+    app.state.faq_manager = faq_manager
     app.state.resources = resources
     app.state.reader_polls = reader_polls
     app.state.conversation_surveys = conversation_surveys
@@ -599,6 +624,10 @@ def create_app(
 
     @app.get("/keyword-replies")
     async def keyword_replies_page():
+        return FileResponse(ASSETS / "keyword-replies.html")
+
+    @app.get("/faq-manager")
+    async def faq_manager_page():
         return FileResponse(ASSETS / "keyword-replies.html")
 
     @app.get("/rich-menus")
@@ -1298,6 +1327,37 @@ def create_app(
     async def list_keyword_replies():
         return {"rules": keyword_replies.list_rules()}
 
+    @app.get("/api/faq-manager/faqs", dependencies=web_access)
+    async def list_managed_faqs():
+        return {"faqs": faq_manager.list_faqs()}
+
+    @app.post("/api/faq-manager/faqs", status_code=201, dependencies=web_access)
+    async def create_managed_faq(body: FAQManagerInput):
+        return faq_manager.create_faq(body.model_dump())
+
+    @app.patch("/api/faq-manager/faqs/{faq_id}", dependencies=web_access)
+    async def update_managed_faq(faq_id: str, body: FAQManagerEditInput):
+        return faq_manager.update_faq(faq_id, body.model_dump(exclude_unset=True))
+
+    @app.post("/api/faq-manager/faqs/{faq_id}/enabled", dependencies=web_access)
+    async def set_managed_faq_enabled(faq_id: str, body: KeywordReplyEnabledInput):
+        return faq_manager.set_enabled(faq_id, body.enabled)
+
+    @app.delete("/api/faq-manager/faqs/{faq_id}", status_code=204, dependencies=web_access)
+    async def delete_managed_faq(faq_id: str):
+        faq_manager.delete_faq(faq_id)
+        return Response(status_code=204)
+
+    @app.post("/api/faq-manager/preview", dependencies=web_access)
+    async def preview_managed_faq(body: FAQManagerPreviewInput):
+        if body.faq_id and body.draft is None:
+            raise ValueError("试问编辑中的问题时必须提供当前草稿。")
+        return faq_manager.preview(
+            body.text,
+            body.draft.model_dump() if body.draft else None,
+            replacing_faq_id=body.faq_id,
+        )
+
     @app.post("/api/keyword-replies", status_code=201, dependencies=web_access)
     async def create_keyword_reply(body: KeywordReplyInput):
         return keyword_replies.create_rule(body.model_dump())
@@ -1734,9 +1794,9 @@ def create_app(
                             else:
                                 reply = survey_conversation.respond(sender, text, message_id=message_id)
                                 if reply is None:
-                                    keyword_rule = keyword_replies.match(text)
-                                    if keyword_rule is not None:
-                                        reply = keyword_rule["reply"]
+                                    keyword_faq = faq_manager.match(text)
+                                    if keyword_faq is not None:
+                                        reply = keyword_faq["answer"]
                                     else:
                                         faq_match = faq_catalog.match(text)
                                         if faq_match["confidence"] == "high":

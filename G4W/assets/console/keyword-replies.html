@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="referrer" content="no-referrer">
   <meta name="color-scheme" content="light">
-  <title>关键词自动回复 · G4W</title>
+  <title>常见问题管理 · G4W</title>
   <link rel="stylesheet" href="/assets/keyword-replies.css">
   <script src="/assets/keyword-replies.js" defer></script>
 </head>
@@ -20,11 +20,11 @@
   <main class="layout">
     <header class="page-heading">
       <div>
-        <p class="eyebrow">微信自动回复</p>
-        <h1>关键词回复</h1>
-        <p class="intro">用户消息命中已启用的规则后，机器人会自动发送对应回复。</p>
+        <p class="eyebrow">微信常见问题</p>
+        <h1>常见问题管理</h1>
+        <p class="intro">管理常见问题、关键词和标准答复，用户提问命中后机器人会自动回复。</p>
       </div>
-      <button id="new-rule" class="button secondary" type="button">新建规则</button>
+      <button id="new-rule" class="button secondary" type="button">新增问题</button>
     </header>
     <form id="auth-form" class="auth-box" hidden>
       <label for="auth-token">控制台访问令牌</label>
@@ -33,22 +33,22 @@
     </form>
     <p id="notice" class="notice" role="status" aria-live="polite"></p>
     <div class="columns">
-      <section class="panel rules-panel" aria-label="关键词规则列表">
+      <section class="panel rules-panel" aria-label="常见问题列表">
         <div class="panel-heading">
-          <div><p class="eyebrow">规则列表</p><h2>已保存规则</h2></div>
+          <div><p class="eyebrow">问题列表</p><h2>已保存问题</h2></div>
           <button id="refresh-rules" class="button subtle" type="button">刷新</button>
         </div>
         <div id="rule-list" class="rule-list empty" aria-live="polite">
-          <p class="empty-state">正在加载规则…</p>
+          <p class="empty-state">正在加载常见问题…</p>
         </div>
       </section>
-      <section class="panel editor-panel" aria-label="关键词规则编辑器">
+      <section class="panel editor-panel" aria-label="常见问题编辑器">
         <div class="panel-heading">
-          <div><p class="eyebrow">规则内容</p><h2 id="editor-heading">新建规则</h2></div>
-          <span id="editor-state" class="state-tag">新规则</span>
+          <div><p class="eyebrow">问题与答复</p><h2 id="editor-heading">新增问题</h2></div>
+          <span id="editor-state" class="state-tag">新问题</span>
         </div>
         <form id="rule-form" class="rule-form">
-          <label class="field">规则名称<input id="rule-name" maxlength="80" placeholder="例如：营业时间" required></label>
+          <label class="field">常见问题<input id="rule-name" maxlength="80" placeholder="例如：营业时间是什么时候？" required></label>
           <label class="field">关键词<textarea id="rule-keywords" maxlength="1000" rows="3" placeholder="每行一个关键词，也可用逗号分隔" required></textarea></label>
           <label class="field">匹配方式
             <select id="match-mode">
@@ -57,21 +57,21 @@
             </select>
           </label>
           <p id="match-hint" class="field-hint">用户消息与关键词相同（忽略首尾空格）时命中。</p>
-          <label class="field">自动回复<textarea id="rule-reply" maxlength="4000" rows="5" placeholder="输入机器人要发送给用户的内容" required></textarea></label>
-          <label class="enabled-field"><input id="rule-enabled" type="checkbox" checked> 保存后立即启用</label>
+          <label class="field">标准答复<textarea id="rule-reply" maxlength="4000" rows="5" placeholder="输入机器人要发送给用户的标准答复" required></textarea></label>
+          <label class="enabled-field"><input id="rule-enabled" type="checkbox" checked> 保存后启用</label>
           <div class="form-actions">
-            <button id="save-rule" class="button primary" type="submit">保存规则</button>
-            <button id="delete-rule" class="button danger" type="button" hidden>删除规则</button>
+            <button id="save-rule" class="button primary" type="submit">保存问题</button>
+            <button id="delete-rule" class="button danger" type="button" hidden>删除问题</button>
           </div>
         </form>
       </section>
-      <section class="panel preview-panel" aria-label="关键词回复测试预览">
-        <div class="panel-heading"><div><p class="eyebrow">发送前测试</p><h2>回复预览</h2></div></div>
+      <section class="panel preview-panel" aria-label="常见问题匹配预览">
+        <div class="panel-heading"><div><p class="eyebrow">发布前确认</p><h2>关键词预览与试问</h2></div></div>
         <form id="preview-form" class="preview-form">
-          <label class="field" for="preview-message">测试用户消息<input id="preview-message" maxlength="1000" placeholder="例如：你们几点营业？" required></label>
-          <button class="button secondary" type="submit">测试匹配</button>
+          <label class="field" for="preview-message">模拟用户提问<input id="preview-message" maxlength="1000" placeholder="例如：你们几点营业？" required></label>
+          <button class="button secondary" type="submit">立即试问</button>
         </form>
-        <div id="preview-result" class="preview-result empty" aria-live="polite">输入一条消息，查看是否命中规则及对应回复。</div>
+        <div id="preview-result" class="preview-result empty" aria-live="polite">输入一条问题，确认关键词命中结果和标准答复。</div>
       </section>
     </div>
   </main>
