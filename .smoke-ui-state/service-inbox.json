@@ -1,0 +1,37 @@
+{
+  "conversations": [
+    {
+      "id": "0e67e94cc3fd4429b08cfd0371411453",
+      "follower_id": "smoke-user-001",
+      "platform": "smoke",
+      "status": "pending",
+      "assigned_to": "",
+      "follow_up_status": "todo",
+      "follow_up_assignee": "",
+      "follow_up_note": "",
+      "messages": [
+        {
+          "role": "customer",
+          "text": "我需要咨询订单处理进度。",
+          "created_at": "2026-12-10T02:11:57+00:00",
+          "message_id": "smoke-message-001"
+        }
+      ],
+      "created_at": "2026-12-10T02:11:57+00:00",
+      "updated_at": "2026-12-10T02:11:57+00:00",
+      "closed_at": "",
+      "last_customer_message_at": "2026-12-10T02:11:57+00:00",
+      "last_message_at": "2026-12-10T02:11:57+00:00",
+      "reply_availability": {
+        "available": false,
+        "reason": "尚未检查当前账号的客服消息发送能力。",
+        "platform": "smoke",
+        "window_seconds": 0,
+        "checked_at": "2026-12-10T02:11:57+00:00"
+      }
+    }
+  ],
+  "message_ids": {
+    "smoke:smoke-message-001": "0e67e94cc3fd4429b08cfd0371411453"
+  }
+}

@@ -1828,6 +1828,9 @@
   $("faq-handoff-refresh").addEventListener("click", () => loadHandoffTickets().catch(showError));
   let serviceInboxStatus = "pending";
   let serviceInboxSelectedId = "";
+  let serviceInboxLabelFilter = "";
+  let serviceConversationLabels = [];
+  let serviceInboxEditingLabelId = "";
   let serviceFollowUpStatus = "";
   let serviceFollowUpConversations = [];
   let serviceInboxCapability = {available: false, reason: "正在检查微信客服消息权限。"};
@@ -1841,6 +1844,106 @@
       filter.classList.toggle("active", selected);
       filter.setAttribute("aria-pressed", String(selected));
     });
+  };
+  const labelChip = (label, removable, onRemove) => {
+    const chip = document.createElement(removable ? "button" : "span");
+    chip.className = "service-inbox-label-chip";
+    chip.textContent = label.name;
+    chip.style.setProperty("--label-color", label.color || "#64748b");
+    if (removable) {
+      chip.type = "button";
+      chip.title = "移除标签";
+      chip.setAttribute("aria-label", "移除标签：" + label.name);
+      chip.addEventListener("click", onRemove);
+    }
+    return chip;
+  };
+  const renderServiceInboxLabelFilter = () => {
+    const filter = $("service-inbox-label-filter");
+    const selected = serviceInboxLabelFilter;
+    filter.replaceChildren();
+    const all = document.createElement("option");
+    all.value = "";
+    all.textContent = "全部会话";
+    filter.append(all);
+    for (const label of serviceConversationLabels) {
+      const option = document.createElement("option");
+      option.value = label.id;
+      option.textContent = label.name;
+      filter.append(option);
+    }
+    if (selected && !serviceConversationLabels.some((label) => label.id === selected)) {
+      serviceInboxLabelFilter = "";
+    }
+    filter.value = serviceInboxLabelFilter;
+  };
+  const renderServiceInboxLabelManager = () => {
+    const list = $("service-inbox-label-list");
+    list.replaceChildren();
+    list.classList.toggle("empty", serviceConversationLabels.length === 0);
+    if (!serviceConversationLabels.length) {
+      list.textContent = "暂无自定义标签。";
+      return;
+    }
+    for (const label of serviceConversationLabels) {
+      const row = document.createElement("div");
+      row.className = "service-inbox-label-row";
+      const name = document.createElement("span");
+      name.className = "service-inbox-label-row-name";
+      name.append(labelChip(label, false));
+      const actions = document.createElement("span");
+      actions.className = "service-inbox-label-row-actions";
+      const edit = document.createElement("button");
+      edit.type = "button";
+      edit.className = "secondary";
+      edit.textContent = "编辑";
+      edit.addEventListener("click", () => {
+        serviceInboxEditingLabelId = label.id;
+        $("service-inbox-label-name").value = label.name;
+        $("service-inbox-label-color").value = label.color || "#64748b";
+        $("service-inbox-label-form-title").textContent = "编辑标签";
+        $("service-inbox-label-save").textContent = "保存修改";
+        $("service-inbox-label-cancel").hidden = false;
+        $("service-inbox-label-name").focus();
+      });
+      const remove = document.createElement("button");
+      remove.type = "button";
+      remove.className = "danger";
+      remove.textContent = "删除";
+      remove.addEventListener("click", async () => {
+        if (!window.confirm("删除“" + label.name + "”并从所有会话移除？")) return;
+        remove.disabled = true;
+        try {
+          await api("/api/conversation-labels/" + encodeURIComponent(label.id), {method: "DELETE"});
+          if (serviceInboxLabelFilter === label.id) serviceInboxLabelFilter = "";
+          await loadServiceInboxLabels();
+          serviceInboxSelectedId = "";
+          serviceInboxDetailSignature = "";
+          await loadServiceInbox();
+          toast("标签已删除");
+        } catch (error) {
+          showError(error);
+          remove.disabled = false;
+        }
+      });
+      actions.append(edit, remove);
+      row.append(name, actions);
+      list.append(row);
+    }
+  };
+  const loadServiceInboxLabels = async () => {
+    const result = await api("/api/conversation-labels");
+    serviceConversationLabels = Array.isArray(result) ? result : result.labels || [];
+    renderServiceInboxLabelFilter();
+    renderServiceInboxLabelManager();
+  };
+  const resetServiceInboxLabelForm = () => {
+    serviceInboxEditingLabelId = "";
+    $("service-inbox-label-form").reset();
+    $("service-inbox-label-color").value = "#64748b";
+    $("service-inbox-label-form-title").textContent = "新建标签";
+    $("service-inbox-label-save").textContent = "创建标签";
+    $("service-inbox-label-cancel").hidden = true;
   };
   const inboxDate = (value) => {
     if (!value) return "";
@@ -1883,10 +1986,15 @@
       const preview = document.createElement("span");
       preview.className = "service-inbox-preview";
       preview.textContent = latest?.text || conversation.last_message || conversation.original_question || "暂无消息内容";
+      const labelList = document.createElement("span");
+      labelList.className = "service-inbox-card-labels";
+      for (const label of conversation.labels || []) labelList.append(labelChip(label, false));
       const metadata = document.createElement("span");
       metadata.className = "service-inbox-card-meta";
       metadata.textContent = [conversation.assigned_to ? "接待人：" + conversation.assigned_to : "", inboxDate(conversation.last_customer_message_at || conversation.last_message_at || conversation.updated_at)].filter(Boolean).join(" · ");
-      button.append(heading, preview, metadata);
+      button.append(heading, preview);
+      if (labelList.childElementCount) button.append(labelList);
+      button.append(metadata);
       button.addEventListener("click", () => {
         serviceInboxSelectedId = conversation.id;
         serviceInboxDetailSignature = "";
@@ -1960,6 +2068,7 @@
       reply_permission_state: conversation.reply_permission_state,
       reply_window_expires_at: conversation.reply_window_expires_at, reply_expires_at: conversation.reply_expires_at,
       reply_expired: replyState.expired,
+      labels: conversation.labels,
       follow_up_status: conversation.follow_up_status,
       follow_up_assignee: conversation.follow_up_assignee,
       follow_up_note: conversation.follow_up_note,
@@ -2011,6 +2120,71 @@
     }
     heading.append(identity, actions);
     detail.append(heading);
+
+    const labelSection = document.createElement("section");
+    labelSection.className = "service-inbox-conversation-labels";
+    labelSection.setAttribute("aria-label", "会话标签");
+    const labelHeading = document.createElement("strong");
+    labelHeading.textContent = "会话标签";
+    const labelList = document.createElement("div");
+    labelList.className = "service-inbox-detail-labels";
+    const assignedLabels = conversation.labels || [];
+    if (assignedLabels.length) {
+      for (const label of assignedLabels) {
+        labelList.append(labelChip(label, true, async () => {
+          try {
+            await api("/api/service-inbox/" + encodeURIComponent(conversation.id) + "/labels/" + encodeURIComponent(label.id), {method: "DELETE"});
+            serviceInboxDetailSignature = "";
+            await loadServiceInbox();
+            toast("已移除标签：" + label.name);
+          } catch (error) {
+            showError(error);
+          }
+        }));
+      }
+    } else {
+      const emptyLabels = document.createElement("span");
+      emptyLabels.className = "service-inbox-label-empty";
+      emptyLabels.textContent = "暂无标签";
+      labelList.append(emptyLabels);
+    }
+    const assignForm = document.createElement("form");
+    assignForm.className = "service-inbox-label-assign";
+    const labelSelect = document.createElement("select");
+    labelSelect.setAttribute("aria-label", "选择要添加的标签");
+    const availableLabels = serviceConversationLabels.filter((label) => !assignedLabels.some((assigned) => assigned.id === label.id));
+    const chooseLabel = document.createElement("option");
+    chooseLabel.value = "";
+    chooseLabel.textContent = availableLabels.length ? "选择标签…" : "没有可添加的标签";
+    labelSelect.append(chooseLabel);
+    for (const label of availableLabels) {
+      const option = document.createElement("option");
+      option.value = label.id;
+      option.textContent = label.name;
+      labelSelect.append(option);
+    }
+    const assignButton = document.createElement("button");
+    assignButton.type = "submit";
+    assignButton.className = "secondary";
+    assignButton.textContent = "添加标签";
+    assignButton.disabled = !availableLabels.length;
+    assignForm.append(labelSelect, assignButton);
+    assignForm.addEventListener("submit", async (event) => {
+      event.preventDefault();
+      if (!labelSelect.value) return;
+      assignButton.disabled = true;
+      try {
+        await api("/api/service-inbox/" + encodeURIComponent(conversation.id) + "/labels/" + encodeURIComponent(labelSelect.value), {method: "POST"});
+        serviceInboxDetailSignature = "";
+        await loadServiceInbox();
+        toast("已添加会话标签");
+      } catch (error) {
+        showError(error);
+        assignButton.disabled = false;
+      }
+    });
+    labelSection.append(labelHeading, labelList, assignForm);
+    detail.append(labelSection);
 
     const followUpForm = document.createElement("form");
     followUpForm.className = "service-inbox-followup-form";
@@ -2125,71 +2299,6 @@
     }
     detail.append(messages);
 
-    const followupForm = document.createElement("form");
-    followupForm.className = "service-inbox-followup-form";
-    const followupHeading = document.createElement("strong");
-    followupHeading.textContent = "会话跟进";
-    const followupFields = document.createElement("div");
-    followupFields.className = "service-inbox-followup-fields";
-    const followupStatusLabel = document.createElement("label");
-    followupStatusLabel.textContent = "跟进状态";
-    const followupStatusSelect = document.createElement("select");
-    followupStatusSelect.name = "status";
-    for (const [value, labelText] of Object.entries(serviceInboxFollowupLabels)) {
-      const option = document.createElement("option");
-      option.value = value;
-      option.textContent = labelText;
-      followupStatusSelect.append(option);
-    }
-    followupStatusSelect.value = conversation.followup_status || "pending";
-    followupStatusLabel.append(followupStatusSelect);
-    const followupOwnerLabel = document.createElement("label");
-    followupOwnerLabel.textContent = "负责人";
-    const followupOwnerInput = document.createElement("input");
-    followupOwnerInput.name = "owner";
-    followupOwnerInput.maxLength = 120;
-    followupOwnerInput.placeholder = "填写跟进负责人";
-    followupOwnerInput.value = conversation.followup_owner || "";
-    followupOwnerLabel.append(followupOwnerInput);
-    const followupNoteLabel = document.createElement("label");
-    followupNoteLabel.className = "service-inbox-followup-note";
-    followupNoteLabel.textContent = "跟进备注";
-    const followupNoteInput = document.createElement("textarea");
-    followupNoteInput.name = "note";
-    followupNoteInput.maxLength = 2000;
-    followupNoteInput.rows = 2;
-    followupNoteInput.placeholder = "记录需要跟进的事项";
-    followupNoteInput.value = conversation.followup_note || "";
-    followupNoteLabel.append(followupNoteInput);
-    followupFields.append(followupStatusLabel, followupOwnerLabel, followupNoteLabel);
-    const followupSave = document.createElement("button");
-    followupSave.type = "submit";
-    followupSave.className = "primary";
-    followupSave.textContent = "保存跟进";
-    followupForm.append(followupHeading, followupFields, followupSave);
-    followupForm.addEventListener("submit", async (event) => {
-      event.preventDefault();
-      followupSave.disabled = true;
-      try {
-        const result = await api("/api/service-inbox/" + encodeURIComponent(conversation.id) + "/followup", {
-          method: "PUT",
-          body: JSON.stringify({
-            status: followupStatusSelect.value,
-            owner: followupOwnerInput.value.trim(),
-            note: followupNoteInput.value.trim(),
-          }),
-        });
-        serviceInboxDetailSignature = "";
-        await loadServiceInboxDetail();
-        await loadServiceInboxFollowups();
-        toast("跟进信息已保存");
-      } catch (error) {
-        showError(error);
-        followupSave.disabled = false;
-      }
-    });
-    detail.append(followupForm);
-
     if (conversation.status === "active") {
       const form = document.createElement("form");
       form.className = "service-inbox-reply-form";
@@ -2253,7 +2362,9 @@
     renderServiceInboxDetail(conversation);
   };
   const loadServiceInbox = async () => {
-    const result = await api("/api/service-inbox?status=" + encodeURIComponent(serviceInboxStatus));
+    const params = new URLSearchParams({status: serviceInboxStatus});
+    if (serviceInboxLabelFilter) params.set("label_id", serviceInboxLabelFilter);
+    const result = await api("/api/service-inbox?" + params.toString());
     serviceInboxCapability = result.capability || serviceInboxCapability;
     const conversations = Array.isArray(result) ? result : result.conversations || [];
     if (!conversations.some((item) => item.id === serviceInboxSelectedId)) {
@@ -2307,8 +2418,45 @@
     loadServiceFollowUps().catch(showError);
   }));
   $("service-inbox-refresh").addEventListener("click", () => {
-    Promise.all([loadServiceInbox(), loadServiceFollowUps()]).catch(showError);
+    (async () => {
+      await loadServiceInboxLabels();
+      await Promise.all([loadServiceInbox(), loadServiceFollowUps()]);
+    })().catch(showError);
   });
+  $("service-inbox-label-filter").addEventListener("change", (event) => {
+    serviceInboxLabelFilter = event.target.value;
+    serviceInboxSelectedId = "";
+    serviceInboxDetailSignature = "";
+    loadServiceInbox().catch(showError);
+  });
+  $("service-inbox-label-manage-toggle").addEventListener("click", (event) => {
+    const manager = $("service-inbox-label-manager");
+    manager.hidden = !manager.hidden;
+    event.currentTarget.setAttribute("aria-expanded", String(!manager.hidden));
+  });
+  $("service-inbox-label-form").addEventListener("submit", async (event) => {
+    event.preventDefault();
+    const name = $("service-inbox-label-name").value.trim();
+    if (!name) return;
+    const save = $("service-inbox-label-save");
+    save.disabled = true;
+    try {
+      const labelId = serviceInboxEditingLabelId;
+      await api(labelId ? "/api/conversation-labels/" + encodeURIComponent(labelId) : "/api/conversation-labels", {
+        method: labelId ? "PUT" : "POST",
+        body: JSON.stringify({name, color: $("service-inbox-label-color").value}),
+      });
+      resetServiceInboxLabelForm();
+      await loadServiceInboxLabels();
+      await loadServiceInbox();
+      toast(labelId ? "标签已更新" : "标签已创建");
+    } catch (error) {
+      showError(error);
+    } finally {
+      save.disabled = false;
+    }
+  });
+  $("service-inbox-label-cancel").addEventListener("click", resetServiceInboxLabelForm);
   let broadcastUsers = [];
   let broadcastJobs = [];
   let broadcastEditingId = "";
@@ -3206,6 +3354,7 @@
       await loadLeads();
       await loadFaqCatalog();
       await loadHandoffTickets();
+      await loadServiceInboxLabels();
       await loadServiceInbox();
       await loadServiceFollowUps();
       await loadBroadcastScheduler();

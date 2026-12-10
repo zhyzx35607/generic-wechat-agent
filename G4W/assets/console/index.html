@@ -212,6 +212,23 @@
           <button type="button" class="service-inbox-filter" data-inbox-status="active" aria-pressed="false">接待中</button>
           <button type="button" class="service-inbox-filter" data-inbox-status="closed" aria-pressed="false">已结束</button>
         </div>
+        <div class="service-inbox-label-tools">
+          <label for="service-inbox-label-filter">标签筛选</label>
+          <select id="service-inbox-label-filter" aria-label="按会话标签筛选"><option value="">全部会话</option></select>
+          <button id="service-inbox-label-manage-toggle" class="secondary" type="button" aria-expanded="false">管理标签</button>
+        </div>
+        <section id="service-inbox-label-manager" class="service-inbox-label-manager" aria-label="管理会话标签" hidden>
+          <form id="service-inbox-label-form" class="service-inbox-label-form">
+            <strong id="service-inbox-label-form-title">新建标签</strong>
+            <label>标签名称<input id="service-inbox-label-name" name="name" maxlength="40" required placeholder="例如：待跟进"></label>
+            <label>标签颜色<input id="service-inbox-label-color" name="color" type="color" value="#64748b"></label>
+            <div class="service-inbox-label-form-actions">
+              <button id="service-inbox-label-save" class="primary" type="submit">创建标签</button>
+              <button id="service-inbox-label-cancel" class="secondary" type="button" hidden>取消编辑</button>
+            </div>
+          </form>
+          <div id="service-inbox-label-list" class="service-inbox-label-list empty" aria-live="polite">暂无自定义标签。</div>
+        </section>
         <div id="service-inbox-list" class="service-inbox-list empty" aria-live="polite">正在加载咨询…</div>
         <section class="service-followups" aria-label="会话跟进待办">
           <div class="service-followups-heading"><h3>跟进待办</h3><span id="service-followup-status" class="mode">正在加载…</span></div>

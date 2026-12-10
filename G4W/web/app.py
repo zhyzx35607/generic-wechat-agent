@@ -29,6 +29,7 @@ from generic_wechat_agent.appointment_booking.callback import AppointmentConvers
 from generic_wechat_agent.appointment_booking.store import AppointmentBookingStore
 from generic_wechat_agent.customer_feedback import CustomerFeedbackStore, FeedbackConversation
 from generic_wechat_agent.coupon_redemption import CouponRedemptionStore
+from generic_wechat_agent.conversation_labels import ConversationLabelStore
 from generic_wechat_agent.faq_handoff.catalog import FAQCatalog
 from generic_wechat_agent.faq_handoff.handoff import HandoffStore
 from generic_wechat_agent.order_lookup import reply_for as order_lookup_reply_for
@@ -215,6 +216,16 @@ class ServiceInboxReplyInput(BaseModel):
     text: str = Field(min_length=1, max_length=4000)
 
 
+class ConversationLabelInput(BaseModel):
+    name: str = Field(min_length=1, max_length=40)
+    color: str = Field(default="#64748b", max_length=7)
+
+
+class ConversationLabelUpdateInput(BaseModel):
+    name: str | None = Field(default=None, min_length=1, max_length=40)
+    color: str | None = Field(default=None, max_length=7)
+
+
 class BroadcastScheduleInput(BaseModel):
     title: str = Field(min_length=1, max_length=120)
     content: str = Field(min_length=1, max_length=4000)
@@ -310,7 +321,11 @@ def _ticket_view(ticket: dict) -> dict:
     }
 
 
-def _service_inbox_view(conversation: dict, customer_service: OfficialAccountCustomerService) -> dict:
+def _service_inbox_view(
+    conversation: dict,
+    customer_service: OfficialAccountCustomerService,
+    labels: list[dict] | None = None,
+) -> dict:
     state = customer_service.reply_status(
         conversation.get("last_customer_message_at", ""), conversation.get("platform", ""),
     )
@@ -324,6 +339,7 @@ def _service_inbox_view(conversation: dict, customer_service: OfficialAccountCus
         "reply_window_expires_at": state["window_expires_at"],
         "reply_permission_state": state["permission_state"],
         "reply_permission_reason": capability["reason"],
+        "labels": labels or [],
     }
 
 
@@ -391,6 +407,7 @@ def create_app(
     faq_catalog = FAQCatalog(config.state_dir)
     handoffs = HandoffStore(config.state_dir)
     service_inbox = ServiceInboxStore(config.state_dir)
+    conversation_labels = ConversationLabelStore(config.state_dir)
     official_account_customer_service = OfficialAccountCustomerService(
         config.wechat_app_id, config.wechat_app_secret,
     )
@@ -515,6 +532,7 @@ def create_app(
     app.state.faq_catalog = faq_catalog
     app.state.handoffs = handoffs
     app.state.service_inbox = service_inbox
+    app.state.conversation_labels = conversation_labels
     app.state.official_account_menu = official_account_menu
     app.state.broadcast_scheduler = broadcast_scheduler
     app.state.scheduled_posts = scheduled_posts
@@ -973,17 +991,42 @@ def create_app(
     def service_inbox_capability() -> dict:
         return official_account_customer_service.capability_status()
 
+    def service_inbox_view(conversation: dict) -> dict:
+        return _service_inbox_view(
+            conversation,
+            official_account_customer_service,
+            conversation_labels.labels_for_conversation(str(conversation.get("id") or "")),
+        )
+
+    @app.get("/api/conversation-labels", dependencies=web_access)
+    async def list_conversation_labels():
+        return {"labels": conversation_labels.list_labels()}
+
+    @app.post("/api/conversation-labels", status_code=201, dependencies=web_access)
+    async def create_conversation_label(body: ConversationLabelInput):
+        return {"label": conversation_labels.create_label(body.name, body.color)}
+
+    @app.put("/api/conversation-labels/{label_id}", dependencies=web_access)
+    async def update_conversation_label(label_id: str, body: ConversationLabelUpdateInput):
+        return {"label": conversation_labels.update_label(label_id, **body.model_dump(exclude_unset=True))}
+
+    @app.delete("/api/conversation-labels/{label_id}", dependencies=web_access)
+    async def delete_conversation_label(label_id: str):
+        return {"label": conversation_labels.delete_label(label_id)}
+
     @app.get("/api/service-inbox", dependencies=web_access)
     async def list_service_inbox(
         status: str | None = Query(default=None, max_length=20),
         follow_up_status: str | None = Query(default=None, max_length=20),
+        label_id: str | None = Query(default=None, max_length=200),
     ):
         conversations = service_inbox.list_conversations(
             status=status, follow_up_status=follow_up_status,
         )
+        conversations = conversation_labels.filter_conversations(conversations, label_id)
         return {
             "conversations": [
-                _service_inbox_view(conversation, official_account_customer_service)
+                service_inbox_view(conversation)
                 for conversation in conversations
             ],
             "capability": service_inbox_capability(),
@@ -1064,22 +1107,36 @@ def create_app(
         if conversation is None:
             raise KeyError(f"未找到咨询：{conversation_id}")
         return {
-            "conversation": _service_inbox_view(conversation, official_account_customer_service),
+            "conversation": service_inbox_view(conversation),
             "capability": service_inbox_capability(),
         }
 
+    @app.post("/api/service-inbox/{conversation_id}/labels/{label_id}", dependencies=web_access)
+    async def assign_service_inbox_label(conversation_id: str, label_id: str):
+        conversation = service_inbox.get_conversation(conversation_id)
+        if conversation is None:
+            raise KeyError(f"未找到咨询：{conversation_id}")
+        conversation_labels.assign_label(conversation_id, label_id)
+        return {"conversation": service_inbox_view(conversation)}
+
+    @app.delete("/api/service-inbox/{conversation_id}/labels/{label_id}", dependencies=web_access)
+    async def remove_service_inbox_label(conversation_id: str, label_id: str):
+        conversation = service_inbox.get_conversation(conversation_id)
+        if conversation is None:
+            raise KeyError(f"未找到咨询：{conversation_id}")
+        conversation_labels.remove_label(conversation_id, label_id)
+        return {"conversation": service_inbox_view(conversation)}
+
     @app.put("/api/service-inbox/{conversation_id}/followup", dependencies=web_access)
     async def update_service_inbox_followup(
-        conversation_id: str, body: ServiceInboxFollowupInput,
+        conversation_id: str, body: ServiceInboxFollowUpInput,
     ):
-        try:
-            conversation = service_inbox.update_followup(
-                conversation_id, body.status, body.owner, body.note,
-            )
-        except ValueError as exc:
-            raise HTTPException(422, detail=str(exc)) from exc
+        conversation = service_inbox.update_follow_up(
+            conversation_id,
+            **body.model_dump(exclude_unset=True),
+        )
         return {
-            "conversation": _service_inbox_view(conversation, official_account_customer_service),
+            "conversation": service_inbox_view(conversation),
         }
 
     @app.post("/api/service-inbox/{conversation_id}/claim", dependencies=web_access)
@@ -1089,7 +1146,7 @@ def create_app(
         conversation = service_inbox.claim(
             conversation_id, body.operator if body else "控制台客服",
         )
-        return {"conversation": _service_inbox_view(conversation, official_account_customer_service)}
+        return {"conversation": service_inbox_view(conversation)}
 
     @app.patch("/api/service-inbox/{conversation_id}/follow-up", dependencies=web_access)
     async def update_service_inbox_follow_up(
@@ -1099,12 +1156,12 @@ def create_app(
             conversation_id,
             **body.model_dump(exclude_unset=True),
         )
-        return {"conversation": _service_inbox_view(conversation, official_account_customer_service)}
+        return {"conversation": service_inbox_view(conversation)}
 
     @app.post("/api/service-inbox/{conversation_id}/finish", dependencies=web_access)
     async def finish_service_inbox_conversation(conversation_id: str):
         conversation = service_inbox.finish(conversation_id)
-        return {"conversation": _service_inbox_view(conversation, official_account_customer_service)}
+        return {"conversation": service_inbox_view(conversation)}
 
     @app.post("/api/service-inbox/{conversation_id}/reply", dependencies=web_access)
     async def reply_to_service_inbox_conversation(
@@ -1138,7 +1195,7 @@ def create_app(
         )
         return {
             "sent": True,
-            "conversation": _service_inbox_view(updated, official_account_customer_service),
+            "conversation": service_inbox_view(updated),
         }
 
     @app.get("/api/state", dependencies=web_access)
