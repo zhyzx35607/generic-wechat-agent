@@ -22,3 +22,4 @@ runtime/G4W-vector-index/
 .pytest-ci-tmp/
 .survey-smoke-state/
 node_modules/
+.tmp/
