@@ -30,6 +30,7 @@ from generic_wechat_agent.appointment_booking.store import AppointmentBookingSto
 from generic_wechat_agent.customer_feedback import CustomerFeedbackStore, FeedbackConversation
 from generic_wechat_agent.coupon_redemption import CouponRedemptionStore
 from generic_wechat_agent.conversation_labels import ConversationLabelStore
+from generic_wechat_agent.conversation_drafts.store import ConversationDraftStore
 from generic_wechat_agent.conversation_search import search_messages
 from generic_wechat_agent.reply_snippets import ReplySnippetStore
 from generic_wechat_agent.faq_handoff.catalog import FAQCatalog
@@ -239,6 +240,13 @@ class ServiceInboxFollowUpInput(BaseModel):
 
 class ServiceInboxReplyInput(BaseModel):
     text: str = Field(min_length=1, max_length=4000)
+    operator: str = Field(default="控制台客服", min_length=1, max_length=120)
+
+
+class ServiceInboxDraftInput(BaseModel):
+    text: str = Field(default="", max_length=4000)
+    selection_start: int = Field(default=0, ge=0, le=8000)
+    selection_end: int = Field(default=0, ge=0, le=8000)
 
 
 class ConversationLabelInput(BaseModel):
@@ -442,6 +450,7 @@ def create_app(
     faq_catalog = FAQCatalog(config.state_dir)
     handoffs = HandoffStore(config.state_dir)
     service_inbox = ServiceInboxStore(config.state_dir)
+    conversation_drafts = ConversationDraftStore(config.state_dir)
     conversation_labels = ConversationLabelStore(config.state_dir)
     reply_snippets = ReplySnippetStore(config.state_dir)
     official_account_customer_service = OfficialAccountCustomerService(
@@ -569,6 +578,7 @@ def create_app(
     app.state.faq_catalog = faq_catalog
     app.state.handoffs = handoffs
     app.state.service_inbox = service_inbox
+    app.state.conversation_drafts = conversation_drafts
     app.state.conversation_labels = conversation_labels
     app.state.reply_snippets = reply_snippets
     app.state.official_account_menu = official_account_menu
@@ -1051,6 +1061,11 @@ def create_app(
             conversation_labels.labels_for_conversation(str(conversation.get("id") or "")),
         )
 
+    def service_inbox_draft_view(conversation: dict, draft_ids: set[str]) -> dict:
+        result = service_inbox_view(conversation)
+        result["has_draft"] = str(conversation.get("id") or "") in draft_ids
+        return result
+
     @app.get("/api/conversation-labels", dependencies=web_access)
     async def list_conversation_labels():
         return {"labels": conversation_labels.list_labels()}
@@ -1109,6 +1124,8 @@ def create_app(
         label_id: str | None = Query(default=None, max_length=200),
         pinned: bool | None = Query(default=None),
         read_status: Literal["all", "read", "unread"] | None = Query(default=None),
+        has_draft: bool | None = Query(default=None),
+        operator: str = Query(default="控制台客服", min_length=1, max_length=120),
     ):
         conversations = service_inbox.list_conversations(
             status=status,
@@ -1126,18 +1143,75 @@ def create_app(
             ),
             label_id,
         )
+        draft_ids = {
+            str(draft.get("conversation_id") or "")
+            for draft in conversation_drafts.list_for_operator(operator)
+        }
+        if has_draft is not None:
+            conversations = [
+                item for item in conversations
+                if (str(item.get("id") or "") in draft_ids) is has_draft
+            ]
+            pinned_conversations = [
+                item for item in pinned_conversations
+                if (str(item.get("id") or "") in draft_ids) is has_draft
+            ]
         return {
             "conversations": [
-                service_inbox_view(conversation)
+                service_inbox_draft_view(conversation, draft_ids)
                 for conversation in conversations
             ],
             "pinned_conversations": [
-                service_inbox_view(conversation)
+                service_inbox_draft_view(conversation, draft_ids)
                 for conversation in pinned_conversations
             ],
             "unread_count": service_inbox.unread_count(),
             "capability": service_inbox_capability(),
         }
+
+    @app.get("/api/conversation-drafts", dependencies=web_access)
+    async def list_conversation_drafts(
+        operator: str = Query(default="控制台客服", min_length=1, max_length=120),
+    ):
+        return {"drafts": conversation_drafts.list_for_operator(operator)}
+
+    @app.get("/api/service-inbox/{conversation_id}/draft", dependencies=web_access)
+    async def get_service_inbox_draft(
+        conversation_id: str,
+        operator: str = Query(default="控制台客服", min_length=1, max_length=120),
+    ):
+        conversation = service_inbox.get_conversation(conversation_id)
+        if conversation is None:
+            raise KeyError(f"未找到咨询：{conversation_id}")
+        return {"draft": conversation_drafts.get(operator, conversation_id)}
+
+    @app.put("/api/service-inbox/{conversation_id}/draft", dependencies=web_access)
+    async def save_service_inbox_draft(
+        conversation_id: str,
+        body: ServiceInboxDraftInput,
+        operator: str = Query(default="控制台客服", min_length=1, max_length=120),
+    ):
+        conversation = service_inbox.get_conversation(conversation_id)
+        if conversation is None:
+            raise KeyError(f"未找到咨询：{conversation_id}")
+        text_length = len(body.text.encode("utf-16-le")) // 2
+        end = min(body.selection_end, text_length)
+        start = min(body.selection_start, text_length)
+        draft = conversation_drafts.save(
+            operator, conversation_id, body.text, start, end,
+        )
+        return {"draft": draft}
+
+    @app.delete("/api/service-inbox/{conversation_id}/draft", status_code=204, dependencies=web_access)
+    async def clear_service_inbox_draft(
+        conversation_id: str,
+        operator: str = Query(default="控制台客服", min_length=1, max_length=120),
+    ):
+        conversation = service_inbox.get_conversation(conversation_id)
+        if conversation is None:
+            raise KeyError(f"未找到咨询：{conversation_id}")
+        conversation_drafts.clear(operator, conversation_id)
+        return Response(status_code=204)
 
     @app.get("/api/conversation-search", dependencies=web_access)
     async def search_service_conversation_messages(
@@ -1324,6 +1398,7 @@ def create_app(
             )
         except RuntimeError as exc:
             raise HTTPException(502, detail=str(exc)) from exc
+        conversation_drafts.clear(body.operator, conversation_id)
         updated = service_inbox.record_sent_reply(
             conversation_id, conversation.get("assigned_to") or "控制台客服", reply_text,
             "微信公众号客服", str(result.get("msgid") or result.get("msg_id") or ""),
