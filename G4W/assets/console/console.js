@@ -2683,6 +2683,9 @@
       refreshSnippets.type = "button";
       refreshSnippets.className = "secondary service-inbox-snippet-refresh";
       refreshSnippets.textContent = "刷新";
+      const snippetHeading = document.createElement("h3");
+      snippetHeading.className = "service-inbox-snippet-heading";
+      snippetHeading.textContent = "常用回复";
       const snippetResults = document.createElement("div");
       snippetResults.className = "service-inbox-snippet-results empty";
       snippetResults.setAttribute("aria-live", "polite");
@@ -2710,9 +2713,11 @@
           insert.setAttribute("aria-label", "插入常用回复：" + snippet.title);
           const title = document.createElement("strong");
           title.textContent = snippet.title;
+          const category = document.createElement("small");
+          category.textContent = serviceReplySnippetCategories.find((item) => item.id === snippet.category_id)?.name || "未分类";
           const content = document.createElement("span");
           content.textContent = snippet.content;
-          insert.append(title, content);
+          insert.append(title, category, content);
           insert.addEventListener("click", () => {
             const start = input.selectionStart ?? input.value.length;
             const end = input.selectionEnd ?? start;
@@ -2740,7 +2745,7 @@
         }
       });
       pickerFilters.append(categorySelect, snippetSearch, refreshSnippets);
-      snippetPicker.append(pickerFilters, snippetResults);
+      snippetPicker.append(snippetHeading, pickerFilters, snippetResults);
       renderSnippetResults();
       const send = document.createElement("button");
       send.type = "submit";

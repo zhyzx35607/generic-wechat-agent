@@ -85,7 +85,8 @@
       : "使用回复右侧的箭头调整显示顺序。";
     const visible = snippets.filter((snippet) => {
       const matchesCategory = !categoryId || snippet.category_id === categoryId;
-      const matchesQuery = !query || (snippet.title + "\n" + snippet.content).toLocaleLowerCase().includes(query);
+      const searchableText = [snippet.title, snippet.content, categoryName(snippet.category_id)].join("\n");
+      const matchesQuery = !query || searchableText.toLocaleLowerCase().includes(query);
       return matchesCategory && matchesQuery;
     });
     list.replaceChildren();
