@@ -1835,6 +1835,10 @@
   let serviceFollowUpConversations = [];
   let serviceInboxCapability = {available: false, reason: "正在检查微信客服消息权限。"};
   let serviceInboxDetailSignature = "";
+  let serviceReplySnippetCategories = [];
+  let serviceReplySnippets = [];
+  let serviceReplySnippetsLoaded = false;
+  let serviceReplySnippetsError = "";
   const serviceInboxDeepLink = new URLSearchParams(window.location.search);
   let serviceInboxJumpConversationId = serviceInboxDeepLink.get("conversation") || "";
   let serviceInboxJumpMessageIndex = Number.parseInt(serviceInboxDeepLink.get("message_index"), 10);
@@ -1843,6 +1847,13 @@
   }
   const serviceInboxLabels = {pending: "待处理", active: "接待中", closed: "已结束"};
   const serviceFollowUpLabels = {todo: "待跟进", in_progress: "跟进中", done: "已完成"};
+  const loadServiceReplySnippets = async () => {
+    const result = await api("/api/reply-snippets");
+    serviceReplySnippetCategories = Array.isArray(result.categories) ? result.categories : [];
+    serviceReplySnippets = Array.isArray(result.snippets) ? result.snippets : [];
+    serviceReplySnippetsLoaded = true;
+    serviceReplySnippetsError = "";
+  };
   const setServiceInboxStatus = (status) => {
     serviceInboxStatus = status;
     document.querySelectorAll(".service-inbox-filter").forEach((filter) => {
@@ -2084,6 +2095,8 @@
     const restoreFocus = previousInput === document.activeElement;
     const selectionStart = previousInput?.selectionStart;
     const selectionEnd = previousInput?.selectionEnd;
+    const previousSnippetSearch = detail.querySelector("#service-inbox-reply-search")?.value || "";
+    const previousSnippetCategory = detail.querySelector("#service-inbox-reply-category")?.value || "";
     const previousFollowUpForm = detail.querySelector(".service-inbox-followup-form");
     const keepFollowUpInput = previousFollowUpForm?.dataset.conversationId === conversation.id;
     const previousFollowUpControl = keepFollowUpInput && previousFollowUpForm.contains(document.activeElement)
@@ -2324,13 +2337,109 @@
       input.required = true;
       input.placeholder = "输入要发送给客户的内容";
       input.value = previousText;
+      const validateReplyLength = () => {
+        const byteLength = new TextEncoder().encode(input.value).length;
+        input.setCustomValidity(byteLength > 2048
+          ? "回复内容不能超过 2048 个 UTF-8 字节，请缩短后重试。"
+          : "");
+      };
+      input.addEventListener("input", validateReplyLength);
+      validateReplyLength();
+      const snippetPicker = document.createElement("div");
+      snippetPicker.className = "service-inbox-snippet-picker";
+      const pickerFilters = document.createElement("div");
+      pickerFilters.className = "service-inbox-snippet-filters";
+      const categorySelect = document.createElement("select");
+      categorySelect.id = "service-inbox-reply-category";
+      categorySelect.setAttribute("aria-label", "按分类筛选常用回复");
+      const allCategories = document.createElement("option");
+      allCategories.value = "";
+      allCategories.textContent = "全部分类";
+      categorySelect.append(allCategories);
+      for (const category of serviceReplySnippetCategories) {
+        const option = document.createElement("option");
+        option.value = category.id;
+        option.textContent = category.name;
+        categorySelect.append(option);
+      }
+      categorySelect.value = serviceReplySnippetCategories.some((category) => category.id === previousSnippetCategory)
+        ? previousSnippetCategory : "";
+      const snippetSearch = document.createElement("input");
+      snippetSearch.id = "service-inbox-reply-search";
+      snippetSearch.type = "search";
+      snippetSearch.maxLength = 120;
+      snippetSearch.placeholder = "搜索常用回复";
+      snippetSearch.setAttribute("aria-label", "搜索常用回复");
+      snippetSearch.value = previousSnippetSearch;
+      const refreshSnippets = document.createElement("button");
+      refreshSnippets.type = "button";
+      refreshSnippets.className = "secondary service-inbox-snippet-refresh";
+      refreshSnippets.textContent = "刷新";
+      const snippetResults = document.createElement("div");
+      snippetResults.className = "service-inbox-snippet-results empty";
+      snippetResults.setAttribute("aria-live", "polite");
+      const renderSnippetResults = () => {
+        const query = snippetSearch.value.trim().toLocaleLowerCase();
+        const categoryId = categorySelect.value;
+        const matching = serviceReplySnippets.filter((snippet) => {
+          const matchesCategory = !categoryId || snippet.category_id === categoryId;
+          const matchesQuery = !query || (snippet.title + "\n" + snippet.content).toLocaleLowerCase().includes(query);
+          return matchesCategory && matchesQuery;
+        });
+        snippetResults.replaceChildren();
+        snippetResults.classList.toggle("empty", matching.length === 0);
+        if (!matching.length) {
+          snippetResults.textContent = serviceReplySnippetsError || (serviceReplySnippetsLoaded
+            ? "暂无符合条件的常用回复。"
+            : "正在加载常用回复…");
+          return;
+        }
+        for (const snippet of matching) {
+          const insert = document.createElement("button");
+          insert.type = "button";
+          insert.className = "service-inbox-snippet-option";
+          insert.setAttribute("aria-label", "插入常用回复：" + snippet.title);
+          const title = document.createElement("strong");
+          title.textContent = snippet.title;
+          const content = document.createElement("span");
+          content.textContent = snippet.content;
+          insert.append(title, content);
+          insert.addEventListener("click", () => {
+            const start = input.selectionStart ?? input.value.length;
+            const end = input.selectionEnd ?? start;
+            input.setRangeText(snippet.content, start, end, "end");
+            input.focus();
+            input.dispatchEvent(new Event("input", {bubbles: true}));
+          });
+          snippetResults.append(insert);
+        }
+      };
+      categorySelect.addEventListener("change", renderSnippetResults);
+      snippetSearch.addEventListener("input", renderSnippetResults);
+      refreshSnippets.addEventListener("click", async () => {
+        refreshSnippets.disabled = true;
+        try {
+          await loadServiceReplySnippets();
+          serviceInboxDetailSignature = "";
+          await loadServiceInboxDetail();
+        } catch (error) {
+          serviceReplySnippetsError = error.message;
+          renderSnippetResults();
+          showError(error);
+        } finally {
+          refreshSnippets.disabled = false;
+        }
+      });
+      pickerFilters.append(categorySelect, snippetSearch, refreshSnippets);
+      snippetPicker.append(pickerFilters, snippetResults);
+      renderSnippetResults();
       const send = document.createElement("button");
       send.type = "submit";
       send.className = "primary";
       send.textContent = "发送回复";
       send.disabled = !replyState.available;
       if (!replyState.available) send.title = replyState.reason || capability.textContent;
-      form.append(label, input, send);
+      form.append(label, snippetPicker, input, send);
       form.addEventListener("submit", async (event) => {
         event.preventDefault();
         const text = input.value.trim();
@@ -3386,6 +3495,7 @@
       await loadHandoffTickets();
       await resolveServiceInboxDeepLink();
       await loadServiceInboxLabels();
+      await loadServiceReplySnippets();
       await loadServiceInbox();
       await loadServiceFollowUps();
       await loadBroadcastScheduler();

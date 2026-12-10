@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <meta name="color-scheme" content="light">
+  <title>常用回复管理 · G4W</title>
+  <link rel="stylesheet" href="/assets/reply-snippets.css">
+  <script src="/assets/reply-snippets.js" defer></script>
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="/"><span class="brand-mark">G</span> G4W <span class="muted">运营控制台</span></a>
+    <nav class="top-links" aria-label="控制台导航">
+      <a href="/">返回控制台</a>
+      <a href="/conversation-search">会话搜索</a>
+    </nav>
+  </header>
+  <main class="layout">
+    <header class="page-heading">
+      <div>
+        <p class="eyebrow">客服工作台</p>
+        <h1>常用回复</h1>
+        <p class="intro">按分类保存常见答复，在会话中搜索插入后仍可编辑。</p>
+      </div>
+      <button id="new-snippet" class="button secondary" type="button">新增回复</button>
+    </header>
+    <form id="auth-form" class="auth-box" hidden>
+      <label for="auth-token">控制台访问令牌</label>
+      <input id="auth-token" type="password" autocomplete="current-password" required>
+      <button class="button primary" type="submit">解锁</button>
+    </form>
+    <p id="notice" class="notice" role="status" aria-live="polite"></p>
+    <div class="columns">
+      <section class="panel category-panel" aria-label="回复分类管理">
+        <div class="panel-heading">
+          <div><p class="eyebrow">分类</p><h2>回复分类</h2></div>
+          <button id="new-category" class="button subtle" type="button">新增分类</button>
+        </div>
+        <form id="category-form" class="category-form">
+          <label class="field" for="category-name">分类名称<input id="category-name" maxlength="60" placeholder="例如：售前咨询" required></label>
+          <div class="form-actions">
+            <button id="save-category" class="button primary" type="submit">保存分类</button>
+            <button id="delete-category" class="button danger" type="button" hidden>删除分类</button>
+          </div>
+        </form>
+        <div id="category-list" class="category-list empty" aria-live="polite">正在加载分类…</div>
+      </section>
+      <section class="panel snippet-list-panel" aria-label="常用回复列表">
+        <div class="panel-heading">
+          <div><p class="eyebrow">已保存内容</p><h2>常用回复</h2></div>
+          <button id="refresh-snippets" class="button subtle" type="button">刷新</button>
+        </div>
+        <div class="list-filters">
+          <label for="filter-category">分类</label>
+          <select id="filter-category"><option value="">全部分类</option></select>
+          <label class="sr-only" for="filter-query">搜索回复</label>
+          <input id="filter-query" type="search" maxlength="120" placeholder="搜索标题或内容">
+        </div>
+        <div id="snippet-list" class="snippet-list empty" aria-live="polite">正在加载常用回复…</div>
+      </section>
+      <section class="panel editor-panel" aria-label="常用回复编辑器">
+        <div class="panel-heading">
+          <div><p class="eyebrow">回复内容</p><h2 id="editor-heading">新增回复</h2></div>
+          <span id="editor-state" class="state-tag">新回复</span>
+        </div>
+        <form id="snippet-form" class="snippet-form">
+          <label class="field" for="snippet-title">标题<input id="snippet-title" maxlength="100" placeholder="例如：营业时间说明" required></label>
+          <label class="field" for="snippet-category">分类<select id="snippet-category"><option value="">未分类</option></select></label>
+          <label class="field" for="snippet-content">回复内容（最多 2048 个 UTF-8 字节）<textarea id="snippet-content" maxlength="2048" rows="8" placeholder="输入可在会话中复用的回复内容" required></textarea></label>
+          <div class="form-actions">
+            <button id="save-snippet" class="button primary" type="submit">保存回复</button>
+            <button id="delete-snippet" class="button danger" type="button" hidden>删除回复</button>
+          </div>
+        </form>
+      </section>
+    </div>
+  </main>
+</body>
+</html>

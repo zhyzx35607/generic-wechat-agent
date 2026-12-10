@@ -31,6 +31,7 @@ from generic_wechat_agent.customer_feedback import CustomerFeedbackStore, Feedba
 from generic_wechat_agent.coupon_redemption import CouponRedemptionStore
 from generic_wechat_agent.conversation_labels import ConversationLabelStore
 from generic_wechat_agent.conversation_search import search_messages
+from generic_wechat_agent.reply_snippets import ReplySnippetStore
 from generic_wechat_agent.faq_handoff.catalog import FAQCatalog
 from generic_wechat_agent.faq_handoff.handoff import HandoffStore
 from generic_wechat_agent.faq_manager import FAQManagerStore
@@ -250,6 +251,16 @@ class ConversationLabelUpdateInput(BaseModel):
     color: str | None = Field(default=None, max_length=7)
 
 
+class ReplySnippetCategoryInput(BaseModel):
+    name: str = Field(min_length=1, max_length=40)
+
+
+class ReplySnippetInput(BaseModel):
+    title: str = Field(min_length=1, max_length=100)
+    category_id: str | None = Field(default=None, max_length=200)
+    content: str = Field(min_length=1, max_length=4000)
+
+
 class BroadcastScheduleInput(BaseModel):
     title: str = Field(min_length=1, max_length=120)
     content: str = Field(min_length=1, max_length=4000)
@@ -432,6 +443,7 @@ def create_app(
     handoffs = HandoffStore(config.state_dir)
     service_inbox = ServiceInboxStore(config.state_dir)
     conversation_labels = ConversationLabelStore(config.state_dir)
+    reply_snippets = ReplySnippetStore(config.state_dir)
     official_account_customer_service = OfficialAccountCustomerService(
         config.wechat_app_id, config.wechat_app_secret,
     )
@@ -558,6 +570,7 @@ def create_app(
     app.state.handoffs = handoffs
     app.state.service_inbox = service_inbox
     app.state.conversation_labels = conversation_labels
+    app.state.reply_snippets = reply_snippets
     app.state.official_account_menu = official_account_menu
     app.state.broadcast_scheduler = broadcast_scheduler
     app.state.scheduled_posts = scheduled_posts
@@ -627,6 +640,10 @@ def create_app(
     async def keyword_replies_page():
         return FileResponse(ASSETS / "keyword-replies.html")
 
+    @app.get("/reply-snippets")
+    async def reply_snippets_page():
+        return FileResponse(ASSETS / "reply-snippets.html")
+
     @app.get("/faq-manager")
     async def faq_manager_page():
         return FileResponse(ASSETS / "keyword-replies.html")
@@ -651,6 +668,7 @@ def create_app(
             "keyword-replies.css", "keyword-replies.js", "rich-menus.css", "rich-menus.js",
             "scheduled-posts.css", "scheduled-posts.js",
             "conversation-search.css", "conversation-search.js",
+            "reply-snippets.css", "reply-snippets.js",
         }:
             raise HTTPException(404)
         return FileResponse(ASSETS / name)
@@ -1048,6 +1066,41 @@ def create_app(
     @app.delete("/api/conversation-labels/{label_id}", dependencies=web_access)
     async def delete_conversation_label(label_id: str):
         return {"label": conversation_labels.delete_label(label_id)}
+
+    @app.get("/api/reply-snippets", dependencies=web_access)
+    async def list_reply_snippets():
+        return reply_snippets.list_items()
+
+    @app.post("/api/reply-snippets/categories", status_code=201, dependencies=web_access)
+    async def create_reply_snippet_category(body: ReplySnippetCategoryInput):
+        return {"category": reply_snippets.create_category(body.name)}
+
+    @app.put("/api/reply-snippets/categories/{category_id}", dependencies=web_access)
+    async def update_reply_snippet_category(category_id: str, body: ReplySnippetCategoryInput):
+        return {"category": reply_snippets.update_category(category_id, body.name)}
+
+    @app.delete("/api/reply-snippets/categories/{category_id}", status_code=204, dependencies=web_access)
+    async def delete_reply_snippet_category(category_id: str):
+        reply_snippets.delete_category(category_id)
+        return Response(status_code=204)
+
+    @app.post("/api/reply-snippets", status_code=201, dependencies=web_access)
+    async def create_reply_snippet(body: ReplySnippetInput):
+        return {"snippet": reply_snippets.create_snippet(body.title, body.category_id, body.content)}
+
+    @app.put("/api/reply-snippets/{snippet_id}", dependencies=web_access)
+    async def update_reply_snippet(snippet_id: str, body: ReplySnippetInput):
+        return {"snippet": reply_snippets.update_snippet(
+            snippet_id,
+            title=body.title,
+            category_id=body.category_id,
+            content=body.content,
+        )}
+
+    @app.delete("/api/reply-snippets/{snippet_id}", status_code=204, dependencies=web_access)
+    async def delete_reply_snippet(snippet_id: str):
+        reply_snippets.delete_snippet(snippet_id)
+        return Response(status_code=204)
 
     @app.get("/api/service-inbox", dependencies=web_access)
     async def list_service_inbox(
