@@ -30,6 +30,7 @@ from generic_wechat_agent.appointment_booking.store import AppointmentBookingSto
 from generic_wechat_agent.customer_feedback import CustomerFeedbackStore, FeedbackConversation
 from generic_wechat_agent.coupon_redemption import CouponRedemptionStore
 from generic_wechat_agent.conversation_labels import ConversationLabelStore
+from generic_wechat_agent.conversation_search import search_messages
 from generic_wechat_agent.faq_handoff.catalog import FAQCatalog
 from generic_wechat_agent.faq_handoff.handoff import HandoffStore
 from generic_wechat_agent.faq_manager import FAQManagerStore
@@ -638,6 +639,10 @@ def create_app(
     async def scheduled_posts_page():
         return FileResponse(ASSETS / "scheduled-posts.html")
 
+    @app.get("/conversation-search")
+    async def conversation_search_page():
+        return FileResponse(ASSETS / "conversation-search.html")
+
     @app.get("/assets/{name}")
     async def asset(name: str):
         if name not in {
@@ -645,6 +650,7 @@ def create_app(
             "coupon.css", "coupon.js", "coupon-redemption.js", "surveys.css", "surveys.js",
             "keyword-replies.css", "keyword-replies.js", "rich-menus.css", "rich-menus.js",
             "scheduled-posts.css", "scheduled-posts.js",
+            "conversation-search.css", "conversation-search.js",
         }:
             raise HTTPException(404)
         return FileResponse(ASSETS / name)
@@ -1060,6 +1066,14 @@ def create_app(
             ],
             "capability": service_inbox_capability(),
         }
+
+    @app.get("/api/conversation-search", dependencies=web_access)
+    async def search_service_conversation_messages(
+        q: str = Query(default="", max_length=200),
+        limit: int = Query(default=100, ge=1, le=200),
+    ):
+        results = search_messages(service_inbox.list_all_conversations(), q, limit)
+        return {"query": q.strip(), "results": results}
 
     @app.get("/api/broadcast-users", dependencies=web_access)
     async def list_broadcast_users():

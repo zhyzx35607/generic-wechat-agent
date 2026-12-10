@@ -139,6 +139,10 @@ python3 -m pytest -q tests/test_conversation_surveys_callback.py
 
 标签及其会话分配保存在应用状态目录的 `conversation-labels.json` 文件中，刷新页面或重启应用后仍会保留。若控制台启用了 `G4W_WEB_TOKEN`，需先输入令牌解锁。
 
+## 搜索微信会话消息
+
+在管理控制台打开 `/conversation-search` 页面，或点击顶部导航「会话搜索」，输入关键词并执行搜索，即可查找已有咨询会话中的匹配消息。结果会显示消息摘要、发送人和发送时间；点击结果可打开对应的「咨询收件箱」会话，查看上下文并继续处理或回复。
+
 ## 其他指南
 
 - [微信聊天问卷](docs/conversation-surveys.md)

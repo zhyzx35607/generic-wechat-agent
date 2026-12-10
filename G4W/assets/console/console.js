@@ -1835,6 +1835,12 @@
   let serviceFollowUpConversations = [];
   let serviceInboxCapability = {available: false, reason: "正在检查微信客服消息权限。"};
   let serviceInboxDetailSignature = "";
+  const serviceInboxDeepLink = new URLSearchParams(window.location.search);
+  let serviceInboxJumpConversationId = serviceInboxDeepLink.get("conversation") || "";
+  let serviceInboxJumpMessageIndex = Number.parseInt(serviceInboxDeepLink.get("message_index"), 10);
+  if (!Number.isInteger(serviceInboxJumpMessageIndex) || serviceInboxJumpMessageIndex < 0) {
+    serviceInboxJumpMessageIndex = null;
+  }
   const serviceInboxLabels = {pending: "待处理", active: "接待中", closed: "已结束"};
   const serviceFollowUpLabels = {todo: "待跟进", in_progress: "跟进中", done: "已完成"};
   const setServiceInboxStatus = (status) => {
@@ -2282,10 +2288,12 @@
       messages.classList.add("empty");
       messages.textContent = "暂无会话消息";
     }
-    for (const entry of entries) {
+    entries.forEach((entry, messageIndex) => {
       const item = document.createElement("article");
+      item.dataset.messageIndex = String(messageIndex);
       const fromStaff = ["operator", "staff", "agent", "客服"].includes(String(entry.role || entry.direction || "").toLowerCase());
-      item.className = "service-inbox-message " + (fromStaff ? "staff" : "customer");
+      const isJumpTarget = conversation.id === serviceInboxJumpConversationId && messageIndex === serviceInboxJumpMessageIndex;
+      item.className = "service-inbox-message " + (fromStaff ? "staff" : "customer") + (isJumpTarget ? " jump-target" : "");
       const label = document.createElement("span");
       label.textContent = fromStaff ? (entry.author || entry.operator || "客服") : "客户";
       const text = document.createElement("p");
@@ -2294,7 +2302,12 @@
       time.textContent = inboxMessageDate(entry);
       item.append(label, text, time);
       messages.append(item);
-    }
+      if (isJumpTarget) {
+        requestAnimationFrame(() => item.scrollIntoView({behavior: "smooth", block: "center"}));
+        serviceInboxJumpConversationId = "";
+        serviceInboxJumpMessageIndex = null;
+      }
+    });
     detail.append(messages);
 
     if (conversation.status === "active") {
@@ -2365,7 +2378,9 @@
     const result = await api("/api/service-inbox?" + params.toString());
     serviceInboxCapability = result.capability || serviceInboxCapability;
     const conversations = Array.isArray(result) ? result : result.conversations || [];
-    if (!conversations.some((item) => item.id === serviceInboxSelectedId)) {
+    const selectedIsDeepLink = serviceInboxJumpConversationId
+      && serviceInboxSelectedId === serviceInboxJumpConversationId;
+    if (!conversations.some((item) => item.id === serviceInboxSelectedId) && !selectedIsDeepLink) {
       serviceInboxSelectedId = conversations[0]?.id || "";
       serviceInboxDetailSignature = "";
     }
@@ -2377,6 +2392,23 @@
       detail.classList.add("empty");
       detail.textContent = "选择一条咨询查看会话内容。";
       serviceInboxDetailSignature = "";
+    }
+  };
+  const resolveServiceInboxDeepLink = async () => {
+    if (!serviceInboxJumpConversationId) return;
+    try {
+      const result = await api("/api/service-inbox/" + encodeURIComponent(serviceInboxJumpConversationId));
+      const conversation = result.conversation || result;
+      if (!["pending", "active", "closed"].includes(conversation.status)) throw new Error("无法识别该会话的接待状态。");
+      serviceInboxSelectedId = conversation.id;
+      serviceInboxLabelFilter = "";
+      $("service-inbox-label-filter").value = "";
+      setServiceInboxStatus(conversation.status);
+      serviceInboxDetailSignature = "";
+    } catch (error) {
+      serviceInboxJumpConversationId = "";
+      serviceInboxJumpMessageIndex = null;
+      toast("无法打开搜索结果对应的会话：" + error.message);
     }
   };
   const loadServiceFollowUps = async () => {
@@ -3352,6 +3384,7 @@
       await loadLeads();
       await loadFaqCatalog();
       await loadHandoffTickets();
+      await resolveServiceInboxDeepLink();
       await loadServiceInboxLabels();
       await loadServiceInbox();
       await loadServiceFollowUps();

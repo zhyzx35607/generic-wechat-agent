@@ -1,3 +1,5 @@
+from datetime import datetime, timedelta, timezone
+
 from generic_wechat_agent.service_inbox import ServiceInboxStore
 
 
@@ -24,3 +26,25 @@ def test_inbox_handoff_claim_reply_and_finish(tmp_path):
     assert finished["reply_availability"]["available"] is True
     assert inbox.append_customer_message("openid-1", "谢谢", "msg-3", platform="gh-account") is None
     assert inbox.list_conversations("closed")[0]["id"] == first["id"]
+
+
+def test_list_all_conversations_includes_more_than_the_ui_limit(tmp_path):
+    inbox = ServiceInboxStore(tmp_path)
+    start = datetime(2026, 1, 1, tzinfo=timezone.utc)
+    conversations = [
+        {
+            "id": f"conversation-{index}",
+            "status": "closed",
+            "last_message_at": (start + timedelta(seconds=index)).isoformat(timespec="seconds"),
+            "updated_at": "",
+            "messages": [],
+        }
+        for index in range(1001)
+    ]
+    inbox._store.write({"conversations": conversations, "message_ids": {}})
+
+    all_conversations = inbox.list_all_conversations()
+
+    assert len(all_conversations) == 1001
+    assert all_conversations[0]["id"] == "conversation-1000"
+    assert all_conversations[-1]["id"] == "conversation-0"

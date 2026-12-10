@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <meta name="color-scheme" content="light">
+  <title>会话消息搜索 · G4W</title>
+  <link rel="stylesheet" href="/assets/conversation-search.css">
+  <script src="/assets/conversation-search.js" defer></script>
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="/"><span class="brand-mark">G</span> G4W <span class="muted">运营控制台</span></a>
+    <nav aria-label="控制台导航"><a href="/">返回控制台</a><a href="/surveys">问卷管理</a></nav>
+  </header>
+  <main class="layout">
+    <header class="page-heading">
+      <div><p class="eyebrow">微信人工接待</p><h1>会话消息搜索</h1><p class="intro">按关键词查找已有咨询消息，查看发送人和时间，点击结果打开对应会话。</p></div>
+    </header>
+    <form id="auth-form" class="auth-box" hidden>
+      <label for="auth-token">控制台访问令牌</label>
+      <input id="auth-token" type="password" autocomplete="current-password" required>
+      <button class="primary" type="submit">解锁</button>
+    </form>
+    <form id="search-form" class="search-form">
+      <label for="search-query">搜索关键词</label>
+      <div class="search-controls"><input id="search-query" name="q" maxlength="200" placeholder="例如：我要人工客服" required><button class="primary" type="submit">搜索消息</button></div>
+    </form>
+    <p id="notice" class="notice" role="status" aria-live="polite"></p>
+    <section class="results-panel" aria-label="会话搜索结果">
+      <div class="results-heading"><h2>匹配消息</h2><span id="result-count" aria-live="polite"></span></div>
+      <div id="results" class="results empty" aria-live="polite">输入关键词搜索已有会话消息。</div>
+    </section>
+  </main>
+</body>
+</html>

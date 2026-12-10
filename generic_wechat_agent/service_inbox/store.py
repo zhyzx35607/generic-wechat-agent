@@ -92,6 +92,18 @@ class ServiceInboxStore:
             raise ValueError("跟进状态必须是 todo、in_progress 或 done。")
         if isinstance(limit, bool) or not isinstance(limit, int) or not 1 <= limit <= 1000:
             raise ValueError("列表数量必须是 1 至 1000 的整数。")
+        return self._list_conversations(status, follow_up_status, limit)
+
+    def list_all_conversations(self) -> list[dict]:
+        """Return every service conversation, newest first, without the UI list cap."""
+        return self._list_conversations(None, None, None)
+
+    def _list_conversations(
+        self,
+        status: str | None,
+        follow_up_status: str | None,
+        limit: int | None,
+    ) -> list[dict]:
         conversations = self._store.read().get("conversations", [])
         selected = [
             self._with_follow_up_defaults(item) for item in conversations
@@ -102,7 +114,7 @@ class ServiceInboxStore:
             key=lambda item: (item.get("last_message_at", ""), item.get("updated_at", "")),
             reverse=True,
         )
-        return selected[:limit]
+        return selected if limit is None else selected[:limit]
 
     def get_conversation(self, conversation_id: str) -> dict | None:
         target = str(conversation_id or "").strip()
