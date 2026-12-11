@@ -49,9 +49,37 @@ def test_reply_snippets_manage_insert_edit_send_and_refresh(tmp_path, monkeypatc
         assert 'href="/reply-snippets"' in conversation_page.text
         assert 'id="service-inbox-panel"' in conversation_page.text
         assert 'id = "service-inbox-reply-search"' in conversation_script.text
-        assert "input.setRangeText(snippet.content" in conversation_script.text
+        assert 'input.setRangeText(content, start, end, "end")' in conversation_script.text
+        assert "getSnippetPlaceholders" in conversation_script.text
+        assert "fillSnippetTemplate(snippet.content, values)" in conversation_script.text
+        assert "fill.disabled = missing.length > 0" in conversation_script.text
+        assert "if (missing.length) return" in conversation_script.text
+        assert "填入草稿" in conversation_script.text
+        assert 'id="placeholder-preview"' in page.text
+        assert "{{称呼}}" in page.text
+        assert "/api/reply-snippets/preview" in management_script.text
         assert "2048 个 UTF-8 字节" in management_script.text
         assert "2048 个 UTF-8 字节" in conversation_script.text
+
+        template = "您好，{{称呼}}，预约日期 {{日期}}。"
+        partial_preview = client.post("/api/reply-snippets/preview", json={
+            "content": template,
+            "values": {"称呼": "林女士"},
+        })
+        assert partial_preview.status_code == 200
+        assert partial_preview.json() == {
+            "content": "您好，林女士，预约日期 {{日期}}。",
+            "placeholders": ["称呼", "日期"],
+            "missing": ["日期"],
+            "ready": False,
+        }
+        complete_preview = client.post("/api/reply-snippets/preview", json={
+            "content": template,
+            "values": {"称呼": "林女士", "日期": "周五"},
+        })
+        assert complete_preview.status_code == 200
+        assert complete_preview.json()["content"] == "您好，林女士，预约日期 周五。"
+        assert complete_preview.json()["ready"] is True
 
         category_response = client.post(
             "/api/reply-snippets/categories", json={"name": "售前咨询"},

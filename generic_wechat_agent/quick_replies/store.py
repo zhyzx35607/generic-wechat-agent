@@ -1,6 +1,15 @@
 from __future__ import annotations
 
+import re
+from collections.abc import Mapping
+from typing import Any
+
 from generic_wechat_agent.reply_snippets import ReplySnippetStore
+
+
+_PLACEHOLDER = re.compile(
+    r"\{\{\s*([A-Za-z0-9_\u4e00-\u9fff][A-Za-z0-9_\u4e00-\u9fff -]{0,39}?)\s*\}\}"
+)
 
 
 class QuickReplyStore(ReplySnippetStore):
@@ -26,6 +35,38 @@ class QuickReplyStore(ReplySnippetStore):
                 )).casefold()
             ]
         return {"categories": categories, "snippets": snippets}
+
+    @staticmethod
+    def extract_placeholders(content: str) -> list[str]:
+        """按首次出现顺序提取 {{称呼}} 形式的变量名。"""
+        if not isinstance(content, str):
+            raise ValueError("回复内容必须是文本。")
+        return list(dict.fromkeys(match.group(1).strip() for match in _PLACEHOLDER.finditer(content)))
+
+    @classmethod
+    def fill_placeholders(cls, content: str, values: Mapping[str, str]) -> dict[str, Any]:
+        """生成可预览草稿；缺少或为空的变量保留原占位符并返回提示。"""
+        if not isinstance(content, str):
+            raise ValueError("回复内容必须是文本。")
+        if not isinstance(values, Mapping) or any(
+            not isinstance(key, str) or not isinstance(value, str)
+            for key, value in values.items()
+        ):
+            raise ValueError("变量填写内容必须是文本。")
+
+        names = cls.extract_placeholders(content)
+        missing = [name for name in names if not values.get(name, "").strip()]
+        rendered = _PLACEHOLDER.sub(
+            lambda match: values.get(match.group(1).strip(), "").strip()
+            or match.group(0),
+            content,
+        )
+        return {
+            "content": rendered,
+            "placeholders": names,
+            "missing": missing,
+            "ready": not missing,
+        }
 
     def create_snippet(self, title: str, category_id: str | None, content: str) -> dict:
         snippet = super().create_snippet(title, category_id, content)

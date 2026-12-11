@@ -2897,6 +2897,77 @@
       const snippetResults = document.createElement("div");
       snippetResults.className = "service-inbox-snippet-results empty";
       snippetResults.setAttribute("aria-live", "polite");
+      const snippetFill = document.createElement("div");
+      snippetFill.className = "service-inbox-snippet-fill";
+      snippetFill.hidden = true;
+      snippetFill.setAttribute("aria-live", "polite");
+      const getSnippetPlaceholders = (content) => Array.from(new Set(
+        Array.from(content.matchAll(/\{\{\s*([A-Za-z0-9_\u4e00-\u9fff][A-Za-z0-9_\u4e00-\u9fff -]{0,39}?)\s*\}\}/g),
+          (match) => match[1].trim()),
+      ));
+      const fillSnippetTemplate = (content, values) => content.replace(
+        /\{\{\s*([A-Za-z0-9_\u4e00-\u9fff][A-Za-z0-9_\u4e00-\u9fff -]{0,39}?)\s*\}\}/g,
+        (placeholder, name) => values.get(name.trim())?.trim() || placeholder,
+      );
+      const insertSnippetContent = (content) => {
+        const start = input.selectionStart ?? input.value.length;
+        const end = input.selectionEnd ?? start;
+        input.setRangeText(content, start, end, "end");
+        input.focus();
+        input.dispatchEvent(new Event("input", {bubbles: true}));
+      };
+      const showSnippetVariables = (snippet, names) => {
+        const heading = document.createElement("strong");
+        heading.textContent = "填写话术变量";
+        const fields = document.createElement("div");
+        fields.className = "service-inbox-snippet-fields";
+        const values = new Map();
+        const previewHeading = document.createElement("strong");
+        previewHeading.textContent = "填写预览";
+        const preview = document.createElement("p");
+        preview.className = "service-inbox-snippet-preview";
+        preview.setAttribute("aria-label", "填写后的话术预览");
+        const missingHint = document.createElement("small");
+        missingHint.className = "service-inbox-snippet-missing";
+        const fill = document.createElement("button");
+        fill.type = "button";
+        fill.className = "primary";
+        fill.textContent = "填入草稿";
+        fill.disabled = true;
+        const controls = new Map();
+        for (const name of names) {
+          const label = document.createElement("label");
+          label.className = "service-inbox-snippet-field";
+          label.textContent = name;
+          const control = document.createElement("input");
+          control.type = "text";
+          control.maxLength = 120;
+          control.setAttribute("aria-label", name);
+          label.append(control);
+          fields.append(label);
+          controls.set(name, control);
+        }
+        const renderPreview = () => {
+          for (const [name, control] of controls) values.set(name, control.value.trim());
+          const missing = names.filter((name) => !values.get(name));
+          preview.textContent = fillSnippetTemplate(snippet.content, values);
+          missingHint.textContent = missing.length ? "请补齐：" + missing.join("、") : "变量已填写，请检查预览。";
+          fill.disabled = missing.length > 0;
+          return {missing};
+        };
+        for (const control of controls.values()) control.addEventListener("input", renderPreview);
+        fill.addEventListener("click", () => {
+          const {missing} = renderPreview();
+          if (missing.length) return;
+          insertSnippetContent(fillSnippetTemplate(snippet.content, values));
+          snippetFill.replaceChildren();
+          snippetFill.hidden = true;
+        });
+        snippetFill.replaceChildren(heading, fields, previewHeading, preview, missingHint, fill);
+        snippetFill.hidden = false;
+        renderPreview();
+        controls.values().next().value?.focus();
+      };
       const renderSnippetResults = () => {
         const query = snippetSearch.value.trim().toLocaleLowerCase();
         const categoryId = categorySelect.value;
@@ -2918,7 +2989,8 @@
           const insert = document.createElement("button");
           insert.type = "button";
           insert.className = "service-inbox-snippet-option";
-          insert.setAttribute("aria-label", "插入常用回复：" + snippet.title);
+          const placeholders = getSnippetPlaceholders(snippet.content);
+          insert.setAttribute("aria-label", (placeholders.length ? "填写常用回复：" : "插入常用回复：") + snippet.title);
           const title = document.createElement("strong");
           title.textContent = snippet.title;
           const category = document.createElement("small");
@@ -2927,11 +2999,13 @@
           content.textContent = snippet.content;
           insert.append(title, category, content);
           insert.addEventListener("click", () => {
-            const start = input.selectionStart ?? input.value.length;
-            const end = input.selectionEnd ?? start;
-            input.setRangeText(snippet.content, start, end, "end");
-            input.focus();
-            input.dispatchEvent(new Event("input", {bubbles: true}));
+            if (placeholders.length) {
+              showSnippetVariables(snippet, placeholders);
+              return;
+            }
+            snippetFill.replaceChildren();
+            snippetFill.hidden = true;
+            insertSnippetContent(snippet.content);
           });
           snippetResults.append(insert);
         }
@@ -2953,7 +3027,7 @@
         }
       });
       pickerFilters.append(categorySelect, snippetSearch, refreshSnippets);
-      snippetPicker.append(snippetHeading, pickerFilters, snippetResults);
+      snippetPicker.append(snippetHeading, pickerFilters, snippetResults, snippetFill);
       renderSnippetResults();
       const send = document.createElement("button");
       send.type = "submit";

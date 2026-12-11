@@ -69,7 +69,16 @@
         <form id="snippet-form" class="snippet-form">
           <label class="field" for="snippet-title">标题<input id="snippet-title" maxlength="100" placeholder="例如：营业时间说明" required></label>
           <label class="field" for="snippet-category">分类<select id="snippet-category"><option value="">未分类</option></select></label>
-          <label class="field" for="snippet-content">回复内容（最多 2048 个 UTF-8 字节）<textarea id="snippet-content" maxlength="2048" rows="8" placeholder="输入可在会话中复用的回复内容" required></textarea></label>
+          <label class="field" for="snippet-content">回复内容（最多 2048 个 UTF-8 字节）<textarea id="snippet-content" maxlength="2048" rows="8" placeholder="输入可在会话中复用的回复内容" required></textarea><small class="field-help">需要填写的信息可写成 {{称呼}}、{{日期}}。变量名称支持中文、英文、数字、空格、连字符和下划线。</small></label>
+          <section id="placeholder-preview" class="placeholder-preview" aria-label="变量填写预览" hidden>
+            <div>
+              <p class="eyebrow">编辑时预览</p>
+              <h3>填写话术变量</h3>
+            </div>
+            <div id="placeholder-fields" class="placeholder-fields"></div>
+            <p id="placeholder-state" class="placeholder-state" role="status" aria-live="polite"></p>
+            <pre id="placeholder-content" class="placeholder-content"></pre>
+          </section>
           <div class="form-actions">
             <button id="save-snippet" class="button primary" type="submit">保存回复</button>
             <button id="delete-snippet" class="button danger" type="button" hidden>删除回复</button>

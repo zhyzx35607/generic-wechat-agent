@@ -7,7 +7,15 @@
   let selectedSnippetId = "";
   let selectedCategoryId = "";
   let reorderingSnippets = false;
+  let placeholderValues = {};
+  let placeholderNames = [];
+  let previewTimer = 0;
+  let previewRequest = 0;
   const contentInput = $("snippet-content");
+  const previewBox = $("placeholder-preview");
+  const previewFields = $("placeholder-fields");
+  const previewState = $("placeholder-state");
+  const previewContent = $("placeholder-content");
   const validateContentLength = () => {
     const byteLength = new TextEncoder().encode(contentInput.value).length;
     contentInput.setCustomValidity(byteLength > 2048
@@ -33,6 +41,67 @@
   };
   const showNotice = (message) => { $("notice").textContent = message || ""; };
   const categoryName = (categoryId) => categories.find((category) => category.id === categoryId)?.name || "未分类";
+
+  const syncPlaceholderFields = (names) => {
+    if (names.length === placeholderNames.length && names.every((name, index) => name === placeholderNames[index])) return;
+    placeholderNames = names;
+    placeholderValues = Object.fromEntries(names.map((name) => [name, placeholderValues[name] || ""]));
+    previewFields.replaceChildren();
+    for (const name of names) {
+      const label = document.createElement("label");
+      label.className = "field";
+      label.textContent = name;
+      const input = document.createElement("input");
+      input.type = "text";
+      input.maxLength = 200;
+      input.value = placeholderValues[name] || "";
+      input.autocomplete = "off";
+      input.addEventListener("input", () => {
+        placeholderValues[name] = input.value;
+        schedulePlaceholderPreview();
+      });
+      label.append(input);
+      previewFields.append(label);
+    }
+  };
+
+  const updatePlaceholderPreview = async () => {
+    const requestId = ++previewRequest;
+    const content = contentInput.value;
+    if (!content.includes("{{")) {
+      previewBox.hidden = true;
+      previewFields.replaceChildren();
+      previewContent.textContent = "";
+      previewState.textContent = "";
+      placeholderNames = [];
+      return;
+    }
+    previewBox.hidden = false;
+    previewState.textContent = "正在生成预览…";
+    try {
+      const result = await api("/api/reply-snippets/preview", {
+        method: "POST",
+        body: JSON.stringify({content, values: placeholderValues}),
+      });
+      if (requestId !== previewRequest) return;
+      const names = Array.isArray(result.placeholders) ? result.placeholders : [];
+      syncPlaceholderFields(names);
+      previewContent.textContent = result.content || "";
+      previewState.textContent = result.missing?.length
+        ? "还需填写：" + result.missing.join("、")
+        : names.length
+          ? "变量已填写完整；在会话中核对后再发送。"
+          : "未识别到变量，请使用 {{称呼}} 格式。";
+    } catch (error) {
+      if (requestId === previewRequest) previewState.textContent = "预览生成失败：" + error.message;
+    }
+  };
+
+  function schedulePlaceholderPreview() {
+    previewRequest += 1;
+    window.clearTimeout(previewTimer);
+    previewTimer = window.setTimeout(updatePlaceholderPreview, 180);
+  }
 
   const renderCategoryOptions = () => {
     const selectedFilter = $("filter-category").value;
@@ -166,10 +235,12 @@
 
   const clearSnippet = () => {
     selectedSnippetId = "";
+    placeholderValues = {};
     $("snippet-title").value = "";
     $("snippet-category").value = "";
     contentInput.value = "";
     validateContentLength();
+    schedulePlaceholderPreview();
     $("editor-heading").textContent = "新增回复";
     $("editor-state").textContent = "新回复";
     $("editor-state").className = "state-tag";
@@ -179,10 +250,12 @@
 
   const selectSnippet = (snippet) => {
     selectedSnippetId = snippet.id;
+    placeholderValues = {};
     $("snippet-title").value = snippet.title || "";
     $("snippet-category").value = snippet.category_id || "";
     contentInput.value = snippet.content || "";
     validateContentLength();
+    schedulePlaceholderPreview();
     $("editor-heading").textContent = snippet.title || "编辑回复";
     $("editor-state").textContent = "已保存";
     $("editor-state").className = "state-tag active";
@@ -218,7 +291,10 @@
   };
 
   $("new-snippet").addEventListener("click", clearSnippet);
-  contentInput.addEventListener("input", validateContentLength);
+  contentInput.addEventListener("input", () => {
+    validateContentLength();
+    schedulePlaceholderPreview();
+  });
   $("refresh-snippets").addEventListener("click", () => loadData().catch((error) => showNotice(error.message)));
   $("filter-category").addEventListener("change", renderSnippets);
   $("filter-query").addEventListener("input", renderSnippets);

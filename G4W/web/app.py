@@ -276,6 +276,11 @@ class ReplySnippetInput(BaseModel):
     content: str = Field(min_length=1, max_length=4000)
 
 
+class ReplySnippetPreviewInput(BaseModel):
+    content: str = Field(max_length=2048)
+    values: dict[str, str] = Field(default_factory=dict, max_length=100)
+
+
 class ReplySnippetOrderInput(BaseModel):
     snippet_ids: list[str]
 
@@ -1139,6 +1144,10 @@ def create_app(
     @app.get("/api/reply-snippets", dependencies=web_access)
     async def list_reply_snippets(q: str = Query(default="", max_length=120)):
         return reply_snippets.list_items(q)
+
+    @app.post("/api/reply-snippets/preview", dependencies=web_access)
+    async def preview_reply_snippet(body: ReplySnippetPreviewInput):
+        return reply_snippets.fill_placeholders(body.content, body.values)
 
     @app.post("/api/reply-snippets/categories", status_code=201, dependencies=web_access)
     async def create_reply_snippet_category(body: ReplySnippetCategoryInput):
