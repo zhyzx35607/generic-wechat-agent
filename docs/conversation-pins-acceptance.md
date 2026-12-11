@@ -1,10 +1,19 @@
-# 微信会话置顶与未读第二轮验收记录
+# 微信会话置顶与未读第三轮验收记录
 
 日期：2026-12-11 UTC。
 
 ## 真实控制台冒烟
 
-状态：未执行。当前环境没有可用的真实收件箱会话或本分支控制台入口。仅检查配置项是否设置，未读取任何配置值；`G4W_WECHAT_APP_ID`、`G4W_WECHAT_APP_SECRET`、`G4W_WEB_TOKEN` 和 `G4W_WECHAT_CALLBACK_TOKEN` 均未设置，`/data/runtime/G4W-data/service-inbox.json` 与运行目录 `.env` 均不存在。`127.0.0.1:8765/` 返回 HTTP 200，但其 `/api/service-inbox` 返回 404；`127.0.0.1:52391/` 返回 HTTP 500，其收件箱 API 也返回 404。没有取得或操作真实会话，也没有发送消息。
+状态：阻塞，未执行真实微信操作。当前进程中仅检查配置项名称是否设置，未读取任何配置值；`G4W_WECHAT_APP_ID`、`G4W_WECHAT_APP_SECRET`、`G4W_WEB_TOKEN` 和 `G4W_WECHAT_CALLBACK_TOKEN` 均未设置。预期状态文件 `/data/runtime/G4W-data/service-inbox.json` 和运行目录 `.env` 均不存在。探测到的 `127.0.0.1:8765/` 返回 HTTP 200，但其 `/api/service-inbox` 返回 404；`127.0.0.1:52391/` 返回 HTTP 500，其收件箱 API 也返回 404，因此两者都不是本分支的收件箱控制台入口。另有 `/data/runtime/ui-smoke-state/service-inbox.json`，其中是合成烟测会话，本轮未使用。没有取得或操作真实会话，也没有发送消息。
+
+继续验收需要在运行本分支控制台的环境中注入以下配置，并提供已授权的测试会话：
+
+- 公众号 `G4W_WECHAT_APP_ID`、`G4W_WECHAT_APP_SECRET` 和与平台一致的 `G4W_WECHAT_CALLBACK_TOKEN`。AppSecret 只应注入服务端运行环境。
+- 控制台访问令牌 `G4W_WEB_TOKEN`，以及可访问该控制台的地址或端口。
+- 公众号客服消息接口权限、出口 IP 白名单和可公网访问的 HTTPS `/wechat/callback`。测试微信用户需要处于微信允许客服回复的 48 小时互动窗口内。
+- 一个获授权的测试微信会话，允许发送一条明确标记为验收用途的测试消息，并能观察手机端实际送达。
+
+请提供上述运行环境和授权。凭据不要贴在对话或提交到仓库，直接注入服务进程即可。拿到配置后会按下列步骤执行，并只把状态、计数、筛选结果、刷新结果和发送结果等脱敏汇总写入本记录。
 
 拿到已授权的真实控制台和测试会话后，按以下步骤完成实机验收，并只记录脱敏汇总，不记录用户标识、消息正文、令牌或凭据：
 
@@ -28,3 +37,11 @@
 - `git diff --check`：通过。
 
 本地自动化结果不替代上面的真实微信会话验收；真实控制台步骤仍待在具备授权会话和正确入口的环境中完成。
+
+## 第三轮复验
+
+- `python3 -m pytest -q tests/test_conversation_pins_store.py tests/test_conversation_pins_e2e.py tests/test_service_inbox.py`：4 passed，1 条 Starlette `TestClient` 弃用警告。测试覆盖本地 store、控制台 API 与回复状态行为，不连接微信平台。
+- `python3 tools/check_public_tree.py`：通过，0 findings。
+- `git diff --check`：通过。
+
+本轮真实控制台和微信发送步骤未执行，原因及继续验收所需配置见「真实控制台冒烟」。
