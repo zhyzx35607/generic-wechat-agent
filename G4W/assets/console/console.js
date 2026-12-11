@@ -1848,6 +1848,7 @@
   let serviceFollowUpConversations = [];
   let serviceInboxCapability = {available: false, reason: "正在检查微信客服消息权限。"};
   let serviceInboxDetailSignature = "";
+  let serviceInboxScheduledEditor = null;
   let serviceReplySnippetCategories = [];
   let serviceReplySnippets = [];
   let serviceReplySnippetsLoaded = false;
@@ -2166,6 +2167,17 @@
     const date = new Date(value);
     return Number.isNaN(date.getTime()) ? String(value) : date.toLocaleString("zh-CN");
   };
+  const scheduledMessageDate = (value) => {
+    if (!value) return null;
+    const numeric = typeof value === "number" || (typeof value === "string" && /^\d+(?:\.\d+)?$/.test(value));
+    const timestamp = numeric ? Number(value) : value;
+    const date = new Date(numeric && timestamp < 1e12 ? timestamp * 1000 : timestamp);
+    return Number.isNaN(date.getTime()) ? null : date;
+  };
+  const scheduledMessageDateText = (value) => {
+    const date = scheduledMessageDate(value);
+    return date ? date.toLocaleString("zh-CN") : String(value || "");
+  };
   const inboxMessageDate = (entry) => inboxDate(entry.created_at || entry.timestamp || entry.time);
   const inboxReplyState = (conversation) => {
     const availability = conversation.reply_availability || {};
@@ -2337,7 +2349,7 @@
       list.append(button);
     }
   };
-  const renderServiceInboxDetail = (conversation, draft) => {
+  const renderServiceInboxDetail = (conversation, draft, scheduledItems = []) => {
     const replyState = inboxReplyState(conversation);
     const signature = JSON.stringify({
       id: conversation.id, operator: serviceInboxOperator, draft,
@@ -2353,6 +2365,7 @@
       follow_up_status: conversation.follow_up_status,
       follow_up_assignee: conversation.follow_up_assignee,
       follow_up_note: conversation.follow_up_note,
+      scheduled_messages: scheduledItems,
     });
     if (signature === serviceInboxDetailSignature) return;
     const detail = $("service-inbox-detail");
@@ -2592,6 +2605,192 @@
     });
     detail.append(messages);
 
+    const scheduledSection = document.createElement("section");
+    scheduledSection.className = "service-inbox-scheduled-messages";
+    const scheduledHeading = document.createElement("div");
+    scheduledHeading.className = "service-inbox-scheduled-heading";
+    const scheduledTitle = document.createElement("h3");
+    scheduledTitle.textContent = "预约发送";
+    const scheduledCount = document.createElement("span");
+    scheduledCount.textContent = (scheduledItems.length || 0) + " 条计划";
+    scheduledHeading.append(scheduledTitle, scheduledCount);
+
+    const scheduledForm = document.createElement("form");
+    scheduledForm.className = "service-inbox-scheduled-form";
+    scheduledForm.dataset.conversationId = conversation.id;
+    const activeEditor = serviceInboxScheduledEditor?.conversationId === conversation.id
+      ? serviceInboxScheduledEditor : null;
+    const scheduledLabel = document.createElement("label");
+    scheduledLabel.htmlFor = "service-inbox-scheduled-text";
+    scheduledLabel.textContent = activeEditor?.messageId ? "编辑预约消息" : "消息内容（单条不超过 2048 字节）";
+    const scheduledText = document.createElement("textarea");
+    scheduledText.id = "service-inbox-scheduled-text";
+    scheduledText.rows = 2;
+    scheduledText.maxLength = 2048;
+    scheduledText.required = true;
+    scheduledText.placeholder = "输入要发送给该会话的内容";
+    scheduledText.value = activeEditor?.text || "";
+    const scheduledAtLabel = document.createElement("label");
+    scheduledAtLabel.htmlFor = "service-inbox-scheduled-at";
+    scheduledAtLabel.textContent = "发送时间";
+    const scheduledAt = document.createElement("input");
+    scheduledAt.id = "service-inbox-scheduled-at";
+    scheduledAt.type = "datetime-local";
+    scheduledAt.required = true;
+    const localDateTime = (date) => {
+      const local = new Date(date.getTime() - date.getTimezoneOffset() * 60000);
+      return local.toISOString().slice(0, 16);
+    };
+    scheduledAt.min = localDateTime(new Date());
+    scheduledAt.value = activeEditor?.scheduledAt || localDateTime(new Date(Date.now() + 5 * 60000));
+    const scheduledActions = document.createElement("div");
+    scheduledActions.className = "service-inbox-scheduled-actions";
+    const scheduledSave = document.createElement("button");
+    scheduledSave.type = "submit";
+    scheduledSave.className = "primary";
+    scheduledSave.textContent = activeEditor?.messageId ? "保存修改" : "创建预约";
+    const scheduledCancelEdit = document.createElement("button");
+    scheduledCancelEdit.type = "button";
+    scheduledCancelEdit.className = "secondary";
+    scheduledCancelEdit.textContent = "取消编辑";
+    scheduledCancelEdit.hidden = !activeEditor?.messageId;
+    scheduledActions.append(scheduledSave, scheduledCancelEdit);
+    const preserveScheduledEditor = () => {
+      serviceInboxScheduledEditor = {
+        conversationId: conversation.id,
+        messageId: activeEditor?.messageId || "",
+        text: scheduledText.value,
+        scheduledAt: scheduledAt.value,
+      };
+    };
+    scheduledText.addEventListener("input", preserveScheduledEditor);
+    scheduledAt.addEventListener("input", preserveScheduledEditor);
+    scheduledText.addEventListener("input", () => {
+      scheduledText.setCustomValidity(new TextEncoder().encode(scheduledText.value).length > 2048
+        ? "消息内容不能超过 2048 个 UTF-8 字节，请缩短后重试。" : "");
+    });
+    scheduledCancelEdit.addEventListener("click", () => {
+      serviceInboxScheduledEditor = null;
+      serviceInboxDetailSignature = "";
+      loadServiceInboxDetail().catch(showError);
+    });
+    scheduledForm.append(scheduledLabel, scheduledText, scheduledAtLabel, scheduledAt, scheduledActions);
+    scheduledForm.addEventListener("submit", async (event) => {
+      event.preventDefault();
+      const text = scheduledText.value.trim();
+      if (!text || !scheduledForm.reportValidity()) return;
+      if (new TextEncoder().encode(text).length > 2048) {
+        scheduledText.setCustomValidity("消息内容不能超过 2048 个 UTF-8 字节，请缩短后重试。");
+        scheduledText.reportValidity();
+        return;
+      }
+      scheduledSave.disabled = true;
+      try {
+        const editingId = activeEditor?.messageId;
+        const base = "/api/service-inbox/" + encodeURIComponent(conversation.id) + "/scheduled-messages";
+        const result = await api(editingId ? base + "/" + encodeURIComponent(editingId) : base, {
+          method: editingId ? "PUT" : "POST",
+          body: JSON.stringify({text, scheduled_at: new Date(scheduledAt.value).toISOString(), operator: serviceInboxOperator}),
+        });
+        if (result.success === false) throw new Error(result.detail || "预约消息保存失败。");
+        serviceInboxScheduledEditor = null;
+        serviceInboxDetailSignature = "";
+        await loadServiceInbox();
+        toast(editingId ? "预约消息已修改" : "预约消息已创建");
+      } catch (error) {
+        showError(error);
+        scheduledSave.disabled = false;
+      }
+    });
+    if (conversation.status === "active") {
+      scheduledSection.append(scheduledForm);
+    } else {
+      const unavailable = document.createElement("p");
+      unavailable.className = "service-inbox-scheduled-unavailable";
+      unavailable.textContent = "请先领取待处理咨询，再创建或编辑预约消息。";
+      scheduledSection.append(unavailable);
+    }
+
+    const scheduledList = document.createElement("div");
+    scheduledList.className = "service-inbox-scheduled-list" + (scheduledItems.length ? "" : " empty");
+    if (!scheduledItems.length) scheduledList.textContent = "暂无预约消息。";
+    const scheduledStates = {
+      scheduled: "待发送", pending: "待发送", sending: "发送中", sent: "已发送",
+      failed: "发送失败", cancelled: "已取消", canceled: "已取消",
+    };
+    for (const item of scheduledItems) {
+      const card = document.createElement("article");
+      card.className = "service-inbox-scheduled-card";
+      const cardHeading = document.createElement("div");
+      cardHeading.className = "service-inbox-scheduled-card-heading";
+      const state = document.createElement("span");
+      state.className = "service-inbox-scheduled-state " + (item.status || "scheduled");
+      state.textContent = scheduledStates[item.status] || item.status || "待发送";
+      const time = document.createElement("time");
+      time.textContent = scheduledMessageDateText(item.scheduled_at || item.send_at);
+      cardHeading.append(state, time);
+      const content = document.createElement("p");
+      content.className = "service-inbox-scheduled-content";
+      content.textContent = item.text || item.content || "";
+      card.append(cardHeading, content);
+      const resultText = item.error || item.result?.error || item.result?.detail || item.result_message;
+      if (resultText) {
+        const result = document.createElement("p");
+        result.className = "service-inbox-scheduled-result" + (item.status === "failed" ? " failed" : "");
+        result.textContent = item.status === "failed" ? "发送失败：" + resultText : resultText;
+        card.append(result);
+      } else if (item.status === "sent") {
+        const result = document.createElement("p");
+        result.className = "service-inbox-scheduled-result success";
+        result.textContent = "微信客服消息已发送" + (item.result?.sent_at ? "（" + scheduledMessageDateText(item.result.sent_at) + "）" : "。");
+        card.append(result);
+      }
+      if (item.status === "scheduled" || item.status === "pending") {
+        const cardActions = document.createElement("div");
+        cardActions.className = "service-inbox-scheduled-card-actions";
+        const edit = document.createElement("button");
+        edit.type = "button";
+        edit.className = "secondary";
+        edit.textContent = "编辑";
+        edit.addEventListener("click", () => {
+          serviceInboxScheduledEditor = {
+            conversationId: conversation.id,
+            messageId: item.id,
+            text: item.text || item.content || "",
+            scheduledAt: localDateTime(scheduledMessageDate(item.scheduled_at || item.send_at) || new Date()),
+          };
+          serviceInboxDetailSignature = "";
+          loadServiceInboxDetail().catch(showError);
+        });
+        const cancel = document.createElement("button");
+        cancel.type = "button";
+        cancel.className = "secondary";
+        cancel.textContent = "取消预约";
+        cancel.addEventListener("click", async () => {
+          cancel.disabled = true;
+          try {
+            const result = await api("/api/service-inbox/" + encodeURIComponent(conversation.id)
+              + "/scheduled-messages/" + encodeURIComponent(item.id), {method: "DELETE"});
+            if (result.success === false) throw new Error(result.detail || "预约消息取消失败。");
+            serviceInboxScheduledEditor = null;
+            serviceInboxDetailSignature = "";
+            await loadServiceInbox();
+            toast("预约消息已取消");
+          } catch (error) {
+            showError(error);
+            cancel.disabled = false;
+          }
+        });
+        if (conversation.status === "active") cardActions.append(edit);
+        cardActions.append(cancel);
+        card.append(cardActions);
+      }
+      scheduledList.append(card);
+    }
+    scheduledSection.prepend(scheduledHeading);
+    scheduledSection.append(scheduledList);
+    detail.append(scheduledSection);
+
     if (conversation.status === "active" || draft) {
       const form = document.createElement("form");
       form.className = "service-inbox-reply-form";
@@ -2810,9 +3009,11 @@
     if (conversationId !== serviceInboxSelectedId || operator !== serviceInboxOperator) return;
     const draftResult = await api(serviceInboxDraftUrl(conversationId, operator));
     if (conversationId !== serviceInboxSelectedId || operator !== serviceInboxOperator) return;
+    const scheduledResult = await api("/api/service-inbox/" + encodeURIComponent(conversationId) + "/scheduled-messages");
+    if (conversationId !== serviceInboxSelectedId || operator !== serviceInboxOperator) return;
     if (result.capability) serviceInboxCapability = result.capability;
     const conversation = result.conversation || result;
-    renderServiceInboxDetail(conversation, draftResult.draft);
+    renderServiceInboxDetail(conversation, draftResult.draft, Array.isArray(scheduledResult) ? scheduledResult : scheduledResult.items || []);
   };
   const loadServiceInbox = async () => {
     const operator = serviceInboxOperator;

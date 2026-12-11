@@ -48,6 +48,7 @@ from generic_wechat_agent.rich_menus import RichMenuStore
 from generic_wechat_agent.rich_menus.callback import resolve_click
 from generic_wechat_agent.reader_polls import ReaderPollConversation, ReaderPollStore
 from generic_wechat_agent.conversation_surveys import SurveyConversation, SurveyStore
+from generic_wechat_agent.scheduled_messages.store import ScheduledMessageStore
 from generic_wechat_agent.service_inbox import ServiceInboxStore
 from generic_wechat_agent.scheduled_posts import ScheduledPosts
 
@@ -240,6 +241,12 @@ class ServiceInboxFollowUpInput(BaseModel):
 
 class ServiceInboxReplyInput(BaseModel):
     text: str = Field(min_length=1, max_length=4000)
+    operator: str = Field(default="控制台客服", min_length=1, max_length=120)
+
+
+class ScheduledMessageInput(BaseModel):
+    text: str = Field(min_length=1, max_length=4000)
+    scheduled_at: str | float
     operator: str = Field(default="控制台客服", min_length=1, max_length=120)
 
 
@@ -461,6 +468,44 @@ def create_app(
         config.wechat_app_id, config.wechat_app_secret,
     )
     official_account_menu = OfficialAccountMenu(config.wechat_app_id, config.wechat_app_secret)
+    local_scheduled_delivery_log = Path(config.state_dir) / "scheduled-messages-local-deliveries.jsonl"
+    local_scheduled_delivery_lock = threading.Lock()
+
+    def send_scheduled_message(follower_id: str, content: str, message: dict) -> dict:
+        conversation = service_inbox.get_conversation(message.get("conversation_id", ""))
+        if conversation is None or conversation.get("follower_id") != follower_id:
+            raise RuntimeError("原服务台会话或收件人已不存在，无法发送预约消息。")
+        if conversation.get("status") != "active":
+            raise RuntimeError("原服务台会话已关闭或尚未领取，无法发送预约消息。")
+        if len(content.encode("utf-8")) > 2048:
+            raise RuntimeError("消息内容超过微信公众号客服文本消息的 2048 字节限制。")
+        if local_broadcast_mode:
+            result = {"errcode": 0, "errmsg": "ok", "mode": "local"}
+            record = {
+                "conversation_id": conversation["id"],
+                "user_id": follower_id,
+                "content": content,
+                "sent_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+                "status": "sent",
+            }
+            with local_scheduled_delivery_lock, local_scheduled_delivery_log.open("a", encoding="utf-8") as stream:
+                stream.write(json.dumps(record, ensure_ascii=False) + "\n")
+        else:
+            availability = official_account_customer_service.reply_status(
+                conversation.get("last_customer_message_at", ""), conversation.get("platform", ""),
+            )
+            if not availability["available"]:
+                raise RuntimeError(availability["reason"])
+            result = official_account_customer_service.send_text(follower_id, content)
+        if isinstance(result, dict) and result.get("errcode") not in (None, 0, "0"):
+            raise RuntimeError(str(result.get("errmsg") or f"微信发送失败（{result['errcode']}）。"))
+        service_inbox.record_sent_reply(
+            conversation["id"], conversation.get("assigned_to") or "控制台客服", content,
+            "微信公众号客服", str(result.get("msgid") or result.get("msg_id") or ""),
+        )
+        return result
+
+    scheduled_messages = ScheduledMessageStore(config.state_dir, send_scheduled_message)
 
     def latest_broadcast_conversations() -> dict[str, dict]:
         latest: dict[str, dict] = {}
@@ -560,6 +605,10 @@ def create_app(
                     await asyncio.to_thread(broadcast_scheduler.dispatch_due)
                 except Exception:
                     logging.getLogger(__name__).exception("预约通知调度失败。")
+                try:
+                    await asyncio.to_thread(scheduled_messages.dispatch_due)
+                except Exception:
+                    logging.getLogger(__name__).exception("会话预约消息调度失败。")
                 await asyncio.sleep(1)
 
         broadcast_worker = asyncio.create_task(dispatch_broadcasts())
@@ -588,6 +637,7 @@ def create_app(
     app.state.official_account_menu = official_account_menu
     app.state.broadcast_scheduler = broadcast_scheduler
     app.state.scheduled_posts = scheduled_posts
+    app.state.scheduled_messages = scheduled_messages
     app.state.scheduled_posts_send_mode = "local" if local_broadcast_mode else "wechat"
     app.state.service_orders = service_orders
     app.state.faq_manager = faq_manager
@@ -1415,6 +1465,102 @@ def create_app(
             "sent": True,
             "conversation": service_inbox_view(updated),
         }
+
+    def scheduled_message_view(message: dict) -> dict:
+        return {
+            **message,
+            "scheduled_at": datetime.fromtimestamp(
+                float(message["send_at"]), timezone.utc,
+            ).isoformat(timespec="seconds"),
+        }
+
+    def scheduled_message_in_conversation(conversation_id: str, message_id: str) -> dict:
+        try:
+            message = scheduled_messages.get(message_id)
+        except KeyError as exc:
+            raise HTTPException(404, detail="未找到预约消息。") from exc
+        if message.get("conversation_id") != conversation_id:
+            raise HTTPException(404, detail="该预约消息不属于当前会话。")
+        return message
+
+    def active_scheduled_message_conversation(conversation_id: str) -> dict:
+        conversation = service_inbox.get_conversation(conversation_id)
+        if conversation is None:
+            raise HTTPException(404, detail="未找到咨询。")
+        if conversation.get("status") != "active":
+            raise HTTPException(409, detail="请先领取待处理咨询，再创建或编辑预约消息。")
+        return conversation
+
+    @app.get("/api/service-inbox/{conversation_id}/scheduled-messages", dependencies=web_access)
+    async def list_service_inbox_scheduled_messages(conversation_id: str):
+        if service_inbox.get_conversation(conversation_id) is None:
+            raise HTTPException(404, detail="未找到咨询。")
+        items = scheduled_messages.list_messages(conversation_id=conversation_id)
+        return {"items": [scheduled_message_view(item) for item in items]}
+
+    @app.post(
+        "/api/service-inbox/{conversation_id}/scheduled-messages",
+        status_code=201,
+        dependencies=web_access,
+    )
+    async def create_service_inbox_scheduled_message(
+        conversation_id: str, body: ScheduledMessageInput,
+    ):
+        conversation = active_scheduled_message_conversation(conversation_id)
+        try:
+            message = scheduled_messages.create(
+                conversation_id,
+                body.text,
+                body.scheduled_at,
+                follower_id=conversation.get("follower_id"),
+                recipient_name=conversation.get("follower_id", ""),
+            )
+        except ValueError as exc:
+            raise HTTPException(422, detail=str(exc)) from exc
+        return scheduled_message_view(message)
+
+    @app.get(
+        "/api/service-inbox/{conversation_id}/scheduled-messages/{message_id}",
+        dependencies=web_access,
+    )
+    async def get_service_inbox_scheduled_message(conversation_id: str, message_id: str):
+        return scheduled_message_view(scheduled_message_in_conversation(conversation_id, message_id))
+
+    @app.put(
+        "/api/service-inbox/{conversation_id}/scheduled-messages/{message_id}",
+        dependencies=web_access,
+    )
+    async def update_service_inbox_scheduled_message(
+        conversation_id: str, message_id: str, body: ScheduledMessageInput,
+    ):
+        active_scheduled_message_conversation(conversation_id)
+        scheduled_message_in_conversation(conversation_id, message_id)
+        try:
+            message = scheduled_messages.update(
+                message_id, {"text": body.text, "send_at": body.scheduled_at},
+            )
+        except ValueError as exc:
+            raise HTTPException(422, detail=str(exc)) from exc
+        return scheduled_message_view(message)
+
+    @app.delete(
+        "/api/service-inbox/{conversation_id}/scheduled-messages/{message_id}",
+        dependencies=web_access,
+    )
+    async def cancel_service_inbox_scheduled_message(conversation_id: str, message_id: str):
+        scheduled_message_in_conversation(conversation_id, message_id)
+        try:
+            return scheduled_message_view(scheduled_messages.cancel(message_id))
+        except ValueError as exc:
+            raise HTTPException(409, detail=str(exc)) from exc
+
+    @app.get("/api/scheduled-messages", dependencies=web_access)
+    async def list_scheduled_messages():
+        return {"items": [scheduled_message_view(item) for item in scheduled_messages.list_messages()]}
+
+    @app.get("/api/scheduled-messages/{message_id}", dependencies=web_access)
+    async def get_scheduled_message(message_id: str):
+        return scheduled_message_view(scheduled_messages.get(message_id))
 
     @app.get("/api/state", dependencies=web_access)
     async def state():
