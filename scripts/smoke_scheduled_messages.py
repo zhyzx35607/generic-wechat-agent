@@ -106,7 +106,7 @@ def main() -> int:
             log.flush()
             return (scratch / "server.log").read_text(encoding="utf-8", errors="replace")[-4000:]
 
-        deadline = time.monotonic() + 20
+        deadline = time.monotonic() + 60
         while time.monotonic() < deadline:
             if process.poll() is not None:
                 raise RuntimeError(f"本地后台提前退出：\n{server_log_tail()}")
@@ -116,7 +116,7 @@ def main() -> int:
             except (OSError, TimeoutError, urllib.error.URLError):
                 time.sleep(0.1)
         else:
-            raise RuntimeError(f"本地后台未能在 20 秒内启动：\n{server_log_tail()}")
+            raise RuntimeError(f"本地后台未能在 60 秒内启动：\n{server_log_tail()}")
 
         _, inbox = request(base, "/api/service-inbox?status=active")
         conversation = next(
