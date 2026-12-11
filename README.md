@@ -190,6 +190,8 @@ python -m G4W web --host 127.0.0.1 --port 8765
 python3 -m pytest -q tests/test_conversation_pins_store.py
 ```
 
+本地与真实控制台的验收步骤和本轮脱敏结果见[微信会话置顶与未读验收记录](docs/conversation-pins-acceptance.md)。
+
 ## 搜索微信会话消息
 
 启动管理控制台后，点击顶部导航「会话搜索」，或直接打开 <http://127.0.0.1:8765/conversation-search>。输入关键词并点击「搜索消息」，即可检索咨询收件箱已有会话中的消息。搜索采用不区分大小写的连续文本匹配，结果按消息时间从新到旧排列，最多显示 100 条；每条结果包含消息摘要、发送人、会话状态和发送时间。

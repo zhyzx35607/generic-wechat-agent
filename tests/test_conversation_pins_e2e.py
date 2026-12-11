@@ -95,6 +95,7 @@ def test_wechat_callback_pin_unread_refresh_and_reply(tmp_path, monkeypatch):
         assert sent_payloads[-1]["touser"] == follower_id
         assert sent_payloads[-1]["text"]["content"] == "您好，我来为您查询。"
         assert reply.json()["conversation"]["unread"] is False
+        assert reply.json()["conversation"]["pinned"] is True
         assert [message["role"] for message in reply.json()["conversation"]["messages"]] == [
             "customer", "operator",
         ]
