@@ -74,6 +74,7 @@ def test_operator_drafts_filter_clear_and_follow_reply_result(tmp_path, monkeypa
 
         owned = client.get("/api/conversation-drafts", params={"operator": operator}).json()["drafts"]
         assert {draft["conversation_id"] for draft in owned} == {first["id"], second["id"]}
+        assert {draft["conversation_name"] for draft in owned} == {"openid-first", "openid-second"}
         other_owned = client.get(
             "/api/conversation-drafts", params={"operator": other_operator},
         ).json()["drafts"]

@@ -1231,7 +1231,19 @@ def create_app(
     async def list_conversation_drafts(
         operator: str = Query(default="控制台客服", min_length=1, max_length=120),
     ):
-        return {"drafts": conversation_drafts.list_for_operator(operator)}
+        drafts = []
+        for draft in conversation_drafts.list_for_operator(operator):
+            conversation = service_inbox.get_conversation(str(draft.get("conversation_id") or ""))
+            conversation_name = ""
+            if conversation is not None:
+                conversation_name = (
+                    conversation.get("display_name")
+                    or conversation.get("nickname")
+                    or conversation.get("follower_id")
+                    or ""
+                )
+            drafts.append({**draft, "conversation_name": conversation_name})
+        return {"drafts": drafts}
 
     @app.get("/api/service-inbox/{conversation_id}/draft", dependencies=web_access)
     async def get_service_inbox_draft(

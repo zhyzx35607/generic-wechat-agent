@@ -47,7 +47,7 @@ class ConversationDraftStore:
             "selection_start": start,
             "selection_end": end,
             "status": "unsent",
-            "updated_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+            "updated_at": datetime.now(timezone.utc).isoformat(timespec="microseconds"),
         }
 
         def save_to(state: dict) -> dict:

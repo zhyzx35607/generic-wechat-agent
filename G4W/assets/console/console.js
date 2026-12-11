@@ -1919,14 +1919,17 @@
       const open = document.createElement("button");
       open.type = "button";
       open.className = "service-inbox-draft-item";
-      open.setAttribute("aria-label", "打开会话草稿：" + draft.conversation_id);
+      const conversationName = String(draft.conversation_name || "").trim();
+      open.setAttribute("aria-label", "打开会话草稿：" + (conversationName || draft.conversation_id));
       const conversation = document.createElement("strong");
-      conversation.textContent = "会话 " + draft.conversation_id;
+      conversation.textContent = conversationName || "微信用户";
       const preview = document.createElement("span");
       preview.textContent = draft.text.length > 80 ? draft.text.slice(0, 80) + "…" : draft.text;
+      const conversationId = document.createElement("small");
+      conversationId.textContent = "会话 " + draft.conversation_id;
       const updated = document.createElement("small");
       updated.textContent = inboxDate(draft.updated_at);
-      open.append(conversation, preview, updated);
+      open.append(conversation, preview, conversationId, updated);
       open.addEventListener("click", async () => {
         try {
           if (await selectServiceInboxConversation(draft.conversation_id)) await loadServiceInboxDetail();
@@ -1940,8 +1943,19 @@
   const updateServiceInboxDraftList = (operator, conversationId, draft) => {
     if (operator !== serviceInboxOperator) return;
     serviceInboxDraftListRequest++;
+    const existingDraft = serviceInboxDrafts.find((item) => item.conversation_id === conversationId);
+    const conversation = [...serviceInboxPinnedConversations, ...serviceInboxConversations]
+      .find((item) => item.id === conversationId);
     serviceInboxDrafts = serviceInboxDrafts.filter((item) => item.conversation_id !== conversationId);
-    if (draft) serviceInboxDrafts.unshift(draft);
+    if (draft) {
+      const conversationName = draft.conversation_name
+        || existingDraft?.conversation_name
+        || conversation?.display_name
+        || conversation?.nickname
+        || conversation?.follower_id
+        || "";
+      serviceInboxDrafts.unshift({...draft, conversation_name: conversationName});
+    }
     renderServiceInboxDraftList();
     updateServiceInboxDraftPresence(conversationId, Boolean(draft));
   };
