@@ -83,6 +83,10 @@ def test_wechat_callback_pin_unread_refresh_and_reply(tmp_path, monkeypatch):
         assert refreshed["pinned"] is True and refreshed["unread"] is True
         assert unread["unread_count"] == 1
 
+        detail = client.get(f"/api/service-inbox/{conversation_id}")
+        assert detail.status_code == 200
+        assert detail.json()["conversation"]["messages"][-1]["text"] == "转人工"
+
         assert client.post(f"/api/service-inbox/{conversation_id}/claim", json={}).status_code == 200
         reply = client.post(
             f"/api/service-inbox/{conversation_id}/reply", json={"text": "您好，我来为您查询。"},
@@ -91,5 +95,8 @@ def test_wechat_callback_pin_unread_refresh_and_reply(tmp_path, monkeypatch):
         assert sent_payloads[-1]["touser"] == follower_id
         assert sent_payloads[-1]["text"]["content"] == "您好，我来为您查询。"
         assert reply.json()["conversation"]["unread"] is False
+        assert [message["role"] for message in reply.json()["conversation"]["messages"]] == [
+            "customer", "operator",
+        ]
         assert client.get("/api/service-inbox", params={"read_status": "unread"}).json()["unread_count"] == 0
         assert client.post(f"/api/service-inbox/{conversation_id}/unpin").json()["conversation"]["pinned"] is False

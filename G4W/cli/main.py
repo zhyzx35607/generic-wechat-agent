@@ -99,9 +99,9 @@ def main():
             "优惠券活动在本地控制台创建和管理：先运行 `python -m G4W web`，\n"
             "再打开 http://127.0.0.1:8765。用户通过公众号发送活动关键词领取，\n"
             "店员可在控制台打开核销页扫描券码。\n"
-            "会话跟进：运行 `python -m G4W web --host 127.0.0.1 --port 8765`，\n"
+            "会话置顶与未读：运行 `python -m G4W web --host 127.0.0.1 --port 8765`，\n"
             "打开控制台的「咨询收件箱」，使用会话卡片上的「置顶／取消置顶」和\n"
-            "「标记未读／标记已读」操作；阅读筛选和未读数量会在刷新后保留。\n"
+            "「标记未读／标记已读」操作；置顶和未读状态刷新后仍会保留，列表顶部显示未读数量。\n"
             "优惠券详情见 docs/coupon-redemption.md。"
         ),
         formatter_class=argparse.RawDescriptionHelpFormatter,
