@@ -144,15 +144,18 @@ class ConversationLabelStore:
         return [dict(item) for item in state.get("labels", []) if item.get("id") in assigned]
 
     def filter_conversations(
-        self, conversations: list[dict], label_id: str | None = None,
+        self, conversations: list[dict], label_id: str | list[str] | None = None,
     ) -> list[dict]:
-        if label_id is None or not str(label_id).strip():
+        if label_id is None:
             return list(conversations)
-        target = self._identifier(label_id, "标签标识")
+        values = [label_id] if isinstance(label_id, str) else label_id
+        targets = {self._identifier(value, "标签标识") for value in values if value.strip()}
+        if not targets:
+            return list(conversations)
         assignments = self._store.read().get("assignments", {})
         return [
             item for item in conversations
-            if target in assignments.get(str(item.get("id") or ""), [])
+            if targets.issubset(set(assignments.get(str(item.get("id") or ""), [])))
         ]
 
     @staticmethod

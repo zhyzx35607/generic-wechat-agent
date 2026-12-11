@@ -1179,7 +1179,7 @@ def create_app(
     async def list_service_inbox(
         status: str | None = Query(default=None, max_length=20),
         follow_up_status: str | None = Query(default=None, max_length=20),
-        label_id: str | None = Query(default=None, max_length=200),
+        label_id: list[str] = Query(default=[]),
         pinned: bool | None = Query(default=None),
         read_status: Literal["all", "read", "unread"] | None = Query(default=None),
         has_draft: bool | None = Query(default=None),

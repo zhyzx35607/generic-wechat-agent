@@ -223,8 +223,9 @@
         </div>
         <div class="service-inbox-label-tools">
           <label for="service-inbox-label-filter">标签筛选</label>
-          <select id="service-inbox-label-filter" aria-label="按会话标签筛选"><option value="">全部会话</option></select>
+          <select id="service-inbox-label-filter" aria-label="按会话标签筛选" multiple size="4"></select>
           <button id="service-inbox-label-manage-toggle" class="secondary" type="button" aria-expanded="false">管理标签</button>
+          <small class="service-inbox-label-filter-help">按住 Ctrl/⌘ 多选；仅显示同时拥有全部所选标签的会话。清空选择显示全部。</small>
         </div>
         <section id="service-inbox-label-manager" class="service-inbox-label-manager" aria-label="管理会话标签" hidden>
           <form id="service-inbox-label-form" class="service-inbox-label-form">

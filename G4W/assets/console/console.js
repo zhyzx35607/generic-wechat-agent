@@ -1836,7 +1836,7 @@
   serviceInboxOperatorInput.value = serviceInboxOperator;
   let serviceInboxSelectedId = localStorage.getItem(serviceInboxSelectionStorageKey(serviceInboxOperator)) || "";
   let serviceInboxHasDraft = false;
-  let serviceInboxLabelFilter = "";
+  let serviceInboxLabelFilter = [];
   let serviceInboxConversations = [];
   let serviceInboxPinnedConversations = [];
   let serviceInboxDrafts = [];
@@ -2091,22 +2091,18 @@
   };
   const renderServiceInboxLabelFilter = () => {
     const filter = $("service-inbox-label-filter");
-    const selected = serviceInboxLabelFilter;
+    const selected = new Set(serviceInboxLabelFilter);
     filter.replaceChildren();
-    const all = document.createElement("option");
-    all.value = "";
-    all.textContent = "全部会话";
-    filter.append(all);
     for (const label of serviceConversationLabels) {
       const option = document.createElement("option");
       option.value = label.id;
       option.textContent = label.name;
+      option.selected = selected.has(label.id);
       filter.append(option);
     }
-    if (selected && !serviceConversationLabels.some((label) => label.id === selected)) {
-      serviceInboxLabelFilter = "";
-    }
-    filter.value = serviceInboxLabelFilter;
+    serviceInboxLabelFilter = serviceInboxLabelFilter.filter((id) =>
+      serviceConversationLabels.some((label) => label.id === id),
+    );
   };
   const renderServiceInboxLabelManager = () => {
     const list = $("service-inbox-label-list");
@@ -2146,7 +2142,6 @@
         remove.disabled = true;
         try {
           await api("/api/conversation-labels/" + encodeURIComponent(label.id), {method: "DELETE"});
-          if (serviceInboxLabelFilter === label.id) serviceInboxLabelFilter = "";
           await loadServiceInboxLabels();
           serviceInboxSelectedId = "";
           serviceInboxDetailSignature = "";
@@ -3037,7 +3032,7 @@
       read_status: serviceInboxReadStatus,
       operator,
     });
-    if (serviceInboxLabelFilter) params.set("label_id", serviceInboxLabelFilter);
+    serviceInboxLabelFilter.forEach((labelId) => params.append("label_id", labelId));
     if (serviceInboxHasDraft) params.set("has_draft", "true");
     const result = await api("/api/service-inbox?" + params.toString());
     if (operator !== serviceInboxOperator || request !== serviceInboxListRequest) return;
@@ -3128,8 +3123,8 @@
       const conversation = result.conversation || result;
       if (!["pending", "active", "closed"].includes(conversation.status)) throw new Error("无法识别该会话的接待状态。");
       if (!await selectServiceInboxConversation(conversation.id)) return;
-      serviceInboxLabelFilter = "";
-      $("service-inbox-label-filter").value = "";
+      serviceInboxLabelFilter = [];
+      Array.from($("service-inbox-label-filter").options).forEach((option) => { option.selected = false; });
       setServiceInboxStatus(conversation.status);
       serviceInboxDetailSignature = "";
     } catch (error) {
@@ -3187,7 +3182,7 @@
     })().catch(showError);
   });
   $("service-inbox-label-filter").addEventListener("change", (event) => {
-    serviceInboxLabelFilter = event.target.value;
+    serviceInboxLabelFilter = Array.from(event.target.selectedOptions, (option) => option.value);
     serviceInboxSelectedId = "";
     serviceInboxDetailSignature = "";
     loadServiceInbox().catch(showError);
