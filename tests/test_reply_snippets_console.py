@@ -46,6 +46,7 @@ def test_reply_snippets_manage_insert_edit_send_and_refresh(tmp_path, monkeypatc
         assert page.status_code == management_script.status_code == 200
         assert conversation_page.status_code == conversation_script.status_code == 200
         assert 'id="snippet-form"' in page.text
+        assert 'id="category-name" maxlength="40"' in page.text
         assert 'href="/reply-snippets"' in conversation_page.text
         assert 'id="service-inbox-panel"' in conversation_page.text
         assert 'id = "service-inbox-reply-search"' in conversation_script.text
