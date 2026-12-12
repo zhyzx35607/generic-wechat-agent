@@ -7,7 +7,7 @@
   let selectedSnippetId = "";
   let selectedCategoryId = "";
   let reorderingSnippets = false;
-  let placeholderValues = {};
+  let placeholderValues = Object.create(null);
   let placeholderNames = [];
   let previewTimer = 0;
   let previewRequest = 0;
@@ -43,7 +43,14 @@
   const categoryName = (categoryId) => categories.find((category) => category.id === categoryId)?.name || "未分类";
 
   const syncPlaceholderFields = (names) => {
-    if (names.length === placeholderNames.length && names.every((name, index) => name === placeholderNames[index])) return;
+    const sameNames = names.length === placeholderNames.length
+      && names.every((name, index) => name === placeholderNames[index]);
+    if (sameNames) {
+      for (const input of previewFields.querySelectorAll("input")) {
+        input.value = placeholderValues[input.getAttribute("aria-label")] || "";
+      }
+      return;
+    }
     placeholderNames = names;
     placeholderValues = Object.fromEntries(names.map((name) => [name, placeholderValues[name] || ""]));
     previewFields.replaceChildren();
@@ -54,6 +61,7 @@
       const input = document.createElement("input");
       input.type = "text";
       input.maxLength = 200;
+      input.setAttribute("aria-label", name);
       input.value = placeholderValues[name] || "";
       input.autocomplete = "off";
       input.addEventListener("input", () => {
@@ -235,7 +243,7 @@
 
   const clearSnippet = () => {
     selectedSnippetId = "";
-    placeholderValues = {};
+    placeholderValues = Object.create(null);
     $("snippet-title").value = "";
     $("snippet-category").value = "";
     contentInput.value = "";
@@ -250,7 +258,7 @@
 
   const selectSnippet = (snippet) => {
     selectedSnippetId = snippet.id;
-    placeholderValues = {};
+    placeholderValues = Object.create(null);
     $("snippet-title").value = snippet.title || "";
     $("snippet-category").value = snippet.category_id || "";
     contentInput.value = snippet.content || "";
@@ -313,10 +321,11 @@
       content: $("snippet-content").value.trim(),
     });
     try {
-      await api("/api/reply-snippets" + (id ? "/" + encodeURIComponent(id) : ""), {
+      const result = await api("/api/reply-snippets" + (id ? "/" + encodeURIComponent(id) : ""), {
         method: id ? "PUT" : "POST",
         body,
       });
+      if (!id) selectedSnippetId = result.snippet.id;
       await loadData();
       showNotice(id ? "常用回复已更新。" : "常用回复已保存。" );
     } catch (error) {

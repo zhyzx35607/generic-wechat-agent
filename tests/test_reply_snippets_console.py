@@ -93,9 +93,9 @@ def test_reply_snippets_manage_insert_edit_send_and_refresh(tmp_path, monkeypatc
         assert renamed_category.json()["category"]["name"] == "售前服务"
 
         created = client.post("/api/reply-snippets", json={
-            "title": "营业时间",
+            "title": "节假日安排",
             "category_id": category_id,
-            "content": "您好，我们每天 9 点至 18 点营业。",
+            "content": "您好，{{称呼}}，我会在 {{日期}} 前告知您节假日安排。",
         })
         assert created.status_code == 201
         snippet_id = created.json()["snippet"]["id"]
@@ -113,9 +113,9 @@ def test_reply_snippets_manage_insert_edit_send_and_refresh(tmp_path, monkeypatc
         })
         assert too_long.status_code == 400
         updated = client.put(f"/api/reply-snippets/{snippet_id}", json={
-            "title": "营业时间说明",
+            "title": "节假日安排说明",
             "category_id": category_id,
-            "content": "您好，我们每天 9 点至 18 点营业，节假日安排请留意通知。",
+            "content": "您好，{{称呼}}，我会在 {{日期}} 前告知您节假日安排。",
         })
         assert updated.status_code == 200
         snippet_content = updated.json()["snippet"]["content"]
@@ -136,8 +136,12 @@ def test_reply_snippets_manage_insert_edit_send_and_refresh(tmp_path, monkeypatc
 
         # A refreshed app reads the saved library from the same configured state directory.
         app = create_app(config=config, runtime=PersonalRuntime(state_dir), access_token="")
-        conversation = app.state.service_inbox.request_handoff(
-            "openid-snippet-customer", "请问你们几点营业？", "snippet-customer-message",
+        first_conversation = app.state.service_inbox.request_handoff(
+            "openid-snippet-customer", "请问节假日安排？", "snippet-customer-message",
+            platform="gh-demo-account",
+        )
+        second_conversation = app.state.service_inbox.request_handoff(
+            "openid-second-snippet-customer", "也请告知我节假日安排。", "second-snippet-customer-message",
             platform="gh-demo-account",
         )
         with TestClient(app) as refreshed_client:
@@ -146,21 +150,60 @@ def test_reply_snippets_manage_insert_edit_send_and_refresh(tmp_path, monkeypatc
             assert [item["id"] for item in library["snippets"]] == [exact_limit_id, snippet_id]
             assert next(item for item in library["snippets"] if item["id"] == snippet_id)["content"] == snippet_content
             assert refreshed_client.get("/reply-snippets").status_code == 200
-            assert refreshed_client.post(
-                f"/api/service-inbox/{conversation['id']}/claim", json={},
-            ).status_code == 200
+            for conversation in (first_conversation, second_conversation):
+                claimed = refreshed_client.post(
+                    f"/api/service-inbox/{conversation['id']}/claim", json={},
+                )
+                assert claimed.status_code == 200
 
-            edited_reply = snippet_content + " 我再为您确认具体安排。"
-            sent = refreshed_client.post(
-                f"/api/service-inbox/{conversation['id']}/reply", json={"text": edited_reply},
-            )
-            assert sent.status_code == 200
-            assert sent.json()["sent"] is True
-            assert sent_payloads[-1]["text"]["content"] == edited_reply
-            history = refreshed_client.get(f"/api/service-inbox/{conversation['id']}")
-            messages = history.json()["conversation"]["messages"]
-            assert messages[-1]["text"] == edited_reply
-            assert messages[-1]["delivery_status"] == "sent"
+            first_fill = refreshed_client.post("/api/reply-snippets/preview", json={
+                "content": snippet_content,
+                "values": {"称呼": "林女士", "日期": "周五"},
+            }).json()
+            second_fill = refreshed_client.post("/api/reply-snippets/preview", json={
+                "content": snippet_content,
+                "values": {"称呼": "陈先生", "日期": "下周一"},
+            }).json()
+            assert first_fill["ready"] and second_fill["ready"]
+            first_draft = first_fill["content"] + " 我已为您备注。"
+            second_draft = second_fill["content"] + " 我会单独跟进。"
+
+            # Filling and editing saves separate unsent drafts; neither action sends a message.
+            assert refreshed_client.put(
+                f"/api/service-inbox/{first_conversation['id']}/draft",
+                json={"text": first_draft},
+            ).json()["draft"]["text"] == first_draft
+            assert refreshed_client.put(
+                f"/api/service-inbox/{second_conversation['id']}/draft",
+                json={"text": second_draft},
+            ).json()["draft"]["text"] == second_draft
+            assert sent_payloads == []
+            assert refreshed_client.get(
+                f"/api/service-inbox/{first_conversation['id']}/draft",
+            ).json()["draft"]["text"] == first_draft
+            assert refreshed_client.get(
+                f"/api/service-inbox/{second_conversation['id']}/draft",
+            ).json()["draft"]["text"] == second_draft
+
+            for conversation, draft in (
+                (first_conversation, first_draft),
+                (second_conversation, second_draft),
+            ):
+                sent = refreshed_client.post(
+                    f"/api/service-inbox/{conversation['id']}/reply", json={"text": draft},
+                )
+                assert sent.status_code == 200
+                assert sent.json()["sent"] is True
+                history = refreshed_client.get(f"/api/service-inbox/{conversation['id']}")
+                messages = history.json()["conversation"]["messages"]
+                assert messages[-1]["text"] == draft
+                assert messages[-1]["delivery_status"] == "sent"
+            assert [payload["touser"] for payload in sent_payloads] == [
+                "openid-snippet-customer", "openid-second-snippet-customer",
+            ]
+            assert [payload["text"]["content"] for payload in sent_payloads] == [
+                first_draft, second_draft,
+            ]
 
             assert refreshed_client.delete(f"/api/reply-snippets/{snippet_id}").status_code == 204
             assert refreshed_client.delete(f"/api/reply-snippets/{exact_limit_id}").status_code == 204

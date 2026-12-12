@@ -2863,6 +2863,13 @@
       validateReplyLength();
       const snippetPicker = document.createElement("div");
       snippetPicker.className = "service-inbox-snippet-picker";
+      snippetPicker.addEventListener("keydown", (event) => {
+        if (event.key === "Enter" && !event.isComposing && event.keyCode !== 229
+          && event.target instanceof HTMLInputElement
+          && (event.target.type === "text" || event.target.type === "search")) {
+          event.preventDefault();
+        }
+      });
       const pickerFilters = document.createElement("div");
       pickerFilters.className = "service-inbox-snippet-filters";
       const categorySelect = document.createElement("select");

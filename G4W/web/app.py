@@ -1142,8 +1142,11 @@ def create_app(
         return {"label": conversation_labels.delete_label(label_id)}
 
     @app.get("/api/reply-snippets", dependencies=web_access)
-    async def list_reply_snippets(q: str = Query(default="", max_length=120)):
-        return reply_snippets.list_items(q)
+    async def list_reply_snippets(
+        q: str = Query(default="", max_length=120),
+        category_id: str | None = Query(default=None, max_length=200),
+    ):
+        return reply_snippets.list_items(q, category_id)
 
     @app.post("/api/reply-snippets/preview", dependencies=web_access)
     async def preview_reply_snippet(body: ReplySnippetPreviewInput):
