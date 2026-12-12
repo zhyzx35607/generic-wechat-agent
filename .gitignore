@@ -24,3 +24,10 @@ runtime/G4W-vector-index/
 node_modules/
 .tmp/
 .tmp-browser-verification/
+.tmp-console-state/
+.tmp-followup-smoke-state/
+.conversation-tags-browser-smoke/
+.conversation-tags-smoke-*/
+.autonomous-service-menu-state/
+**/browser-profile/
+**/playwright-profile/
