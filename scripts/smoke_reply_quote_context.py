@@ -224,9 +224,7 @@ def main():
         return
     if args.work_dir is not None:
         parser.error("直接运行时不接受参数")
-    temp_dir = os.environ.get("TMPDIR")
-    if not temp_dir:
-        raise RuntimeError("必须设置 TMPDIR 作为烟测临时目录")
+    temp_dir = os.environ.get("TMPDIR") or tempfile.gettempdir()
     with tempfile.TemporaryDirectory(prefix="g4w-reply-quote-context-", dir=temp_dir) as work_dir:
         print(replay(Path(work_dir)))
 
