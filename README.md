@@ -55,6 +55,8 @@ python scripts/smoke_context_reset.py
 
 该流程通过真实服务分发合成 iLink 消息，使用固定离线回复并检查回复到达本地协议接收端；不会调用模型、连接真实微信账号或删除聊天记录与长期记忆。
 
+2026-12-14 的一次脱敏端到端运行记录见 [`docs/context-reset-smoke.md`](docs/context-reset-smoke.md)。
+
 ## 群聊引用消息回复
 
 群聊回复中，当前消息正文与引用内容分开处理。引用正文从收到的 `ref_msg.message_item` 中读取（文本取 `text_item.text`，语音转写取 `voice_item.text`）；原消息 ID 优先取 `ref_msg.svr_id`，缺省时取 `ref_msg.message_item.msg_id`。`ref_msg.title` 只作为摘要保留，不当作原文。该载荷不提供引用发送者 ID，因此发送者保持未知，不会根据摘要推断。无法读取引用正文时会明确说明，不会猜测或编造，并提示用户重述问题或复制文字。
