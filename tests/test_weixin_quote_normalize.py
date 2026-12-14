@@ -33,6 +33,24 @@ def test_normalize_extracts_readable_quote_separately_from_authored_text(tmp_pat
     assert normalized["quotedMessage"] == {"text": "Quoted words", "senderId": "", "messageId": "", "title": ""}
 
 
+def test_normalize_preserves_explicit_group_and_mention_metadata(tmp_path):
+    channel = make_channel(tmp_path)
+
+    normalized = channel.normalize(
+        {
+            "from_user_id": "reply-sender",
+            "message_id": "group-trigger-metadata",
+            "group_id": " room-1 ",
+            "bot_mentioned": True,
+            "item_list": [{"type": 1, "text_item": {"text": "Hello"}}],
+        },
+        "account-1",
+    )
+
+    assert normalized["groupId"] == "room-1"
+    assert normalized["botMentioned"] is True
+
+
 def test_normalize_finds_quote_after_authored_text_in_another_item(tmp_path):
     channel = make_channel(tmp_path)
 

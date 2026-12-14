@@ -26,6 +26,7 @@ from ..memory.migration import archive_obsolete_state, migrate_portable_wechat_l
 from ..memory.sop_catalog import SopCatalog
 from ..wechat.weixin_delivery import build_effective_reply_text, format_deferred_reply_batch
 from ..wechat.weixin import WeixinChannel
+from ..wechat.group_trigger_config import GroupTriggerStore
 from ..agents.workers import WorkerManager
 from ..features.xiaoyi import XiaoyiService
 from generic_wechat_agent.resource_pickup.store import ResourcePickupStore
@@ -43,6 +44,7 @@ class G4WService:
         self.recovered_interventions = self.events.recover_intervening()
         self.outbox = OutboxStore(config.state_dir / "outbox.json")
         self.resource_pickup = ResourcePickupStore(config.state_dir)
+        self.group_triggers = GroupTriggerStore(config.state_dir)
         self.delivery_lock = threading.RLock()
         self._file_delivery_slots = threading.BoundedSemaphore(2)
         self._outbox_thread_lock = threading.RLock()
@@ -390,6 +392,11 @@ class G4WService:
                 round_id=f"stop:{message['messageId']}", turn=1, round_final=True, source="command",
             )
             return
+        if not command and not _message_has_attachments(message):
+            group_id = _message_group_id(message)
+            entry = self.group_triggers.all().get(group_id) if group_id else None
+            if entry is not None and not group_trigger_allows(message, entry):
+                return
         session = self.controller.sessions.get(sender_id)
         parent_round_id = ""
         if session is not None:
@@ -899,3 +906,43 @@ def format_inbound_message(message: dict) -> str:
             lines.append(f"- {item.get('sourceFileName') or item.get('kind', 'file')}: {item.get('reason', 'unknown error')}")
         parts.append("\n".join(lines))
     return "\n\n".join(parts) or "[收到一条无法解析的微信消息]"
+
+
+def _message_group_id(message: dict) -> str:
+    for key in ("groupId", "group_id"):
+        value = message.get(key)
+        if value is not None and not isinstance(value, bool):
+            group_id = str(value).strip()
+            if group_id:
+                return group_id
+    return ""
+
+
+def _message_has_attachments(message: dict) -> bool:
+    return any(
+        bool(message.get(key))
+        for key in ("attachments", "savedAttachments", "attachmentFailures")
+    )
+
+
+def group_trigger_allows(message: dict, entry: dict) -> bool:
+    if not entry.get("enabled", True):
+        return False
+    mode = str(entry.get("trigger_mode") or "mention").strip().casefold()
+    if mode == "disabled":
+        return False
+    if mode == "always":
+        return True
+    text = str(message.get("text") or "").casefold()
+    if mode == "keyword":
+        return any(
+            str(word or "").strip().casefold() in text
+            for word in entry.get("wake_words", [])
+            if str(word or "").strip()
+        )
+    if mode == "mention":
+        if message.get("botMentioned") is True:
+            return True
+        alias = str(entry.get("bot_alias") or "").strip().casefold()
+        return bool(alias and alias in text)
+    return False

@@ -28,6 +28,9 @@ COMMAND_GROUPS = [
         ("👤", "/gender <female|male|neutral>", "设置或查看用户性别"),
         ("👤", "/botname <botName>", "设置或查看机器人名字"),
     ]),
+    ("👥", "群聊配置", [
+        ("🔔", "/群唤醒 status|mention|keyword <词1,词2>|always|off", "查看或设置当前群的唤醒方式（请由群管理员使用）"),
+    ]),
     ("⚡️", "能力", [
         ("🤖", "/model", "查看当前模型"),
         ("🤖", "/model <id>", "切换到指定模型"),
@@ -293,6 +296,55 @@ class CommandRouter:
         binding_key = self.service.conversations.binding_key(binding["accountId"], sender_id)
         if name == "help":
             return help_text()
+        if name == "群唤醒":
+            group_id = str(binding.get("groupId") or "").strip()
+            if not group_id:
+                return "⚠️ 此命令仅群聊可用；当前消息未携带群 ID。"
+
+            parts = args.split(maxsplit=1)
+            action = parts[0].casefold() if parts else "status"
+            value = parts[1] if len(parts) > 1 else ""
+            settings = self.service.group_triggers.get(group_id)
+            admin_notice = "\n⚠️ 当前协议未提供管理员身份校验，请仅由群管理员执行此命令。"
+
+            if action == "status":
+                if value:
+                    return "用法：/群唤醒 status | mention | keyword <词1,词2> | always | off"
+            elif action == "mention" and not value:
+                settings = self.service.group_triggers.update(
+                    group_id, {"enabled": True, "trigger_mode": "mention"}
+                )
+            elif action == "always" and not value:
+                settings = self.service.group_triggers.update(
+                    group_id, {"enabled": True, "trigger_mode": "always"}
+                )
+            elif action == "off" and not value:
+                settings = self.service.group_triggers.update(
+                    group_id, {"enabled": True, "trigger_mode": "disabled"}
+                )
+            elif action == "keyword" and value:
+                wake_words = [word.strip() for word in re.split(r"[,，]", value) if word.strip()]
+                if not wake_words:
+                    return "用法：/群唤醒 keyword <词1,词2>；请至少提供一个关键词。"
+                settings = self.service.group_triggers.update(
+                    group_id,
+                    {"enabled": True, "trigger_mode": "keyword", "wake_words": wake_words},
+                )
+            else:
+                return "用法：/群唤醒 status | mention | keyword <词1,词2> | always | off"
+
+            mode = settings.get("trigger_mode", "mention")
+            if not settings.get("enabled", True) or mode == "disabled":
+                description = "关闭（群内普通消息不会唤醒）"
+            elif mode == "always":
+                description = "始终响应群内消息"
+            elif mode == "keyword":
+                words = "、".join(settings.get("wake_words", [])) or "（未设置）"
+                description = f"关键词：{words}"
+            else:
+                alias = str(settings.get("bot_alias") or "").strip()
+                description = "提及机器人时响应" + (f"，或匹配别名「{alias}」" if alias else "")
+            return f"✅ 当前群唤醒方式：{description}{admin_notice}"
         if name == "switch":
             return "Conductor版每个微信用户固定使用唯一主会话，不再切换到其他用户会话。"
         if name == "turn":
