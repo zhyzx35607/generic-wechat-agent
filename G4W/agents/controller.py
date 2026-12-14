@@ -6,8 +6,6 @@ from copy import deepcopy
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
-from .ga_adapter import create_agent, load_ga_tool_schema, mark_tool_ownership, merge_tool_schemas, select_model_name, start_agent_runner, update_process_tools
-from .handlers import ConductorHandler, clean_visible_reply
 from .reply_gates import ensure_ledger, sanitize_outbound_reply
 from ..memory.instructions import InstructionManager, render_instruction_template, update_env_file
 from .round_log import ConductorRoundLog
@@ -30,6 +28,16 @@ class G4WTurnPrompt(str):
 
 class ConductorSession:
     def __init__(self, controller, sender_id: str):
+        from .ga_adapter import (
+            create_agent,
+            load_ga_tool_schema,
+            mark_tool_ownership,
+            merge_tool_schemas,
+            select_model_name,
+            start_agent_runner,
+        )
+        from .handlers import ConductorHandler
+
         self.controller = controller
         self.sender_id = sender_id
         self.lock = threading.RLock()
@@ -334,6 +342,8 @@ class ConductorSession:
         return path
 
     def refresh_tool_schema(self, model_name: str) -> None:
+        from .ga_adapter import load_ga_tool_schema, mark_tool_ownership, merge_tool_schemas, update_process_tools
+
         package = Path(__file__).resolve().parent
         G4W_tools = json.loads((package / "conductor_tools.json").read_text(encoding="utf-8"))
         update_process_tools(merge_tool_schemas(
@@ -398,6 +408,8 @@ class ConductorSession:
             return True
 
     def run(self, prompt: str, event_context: str = "", pending_review_workers=None, round_id: str = "", user_message: bool = False, received_at: str = "", delivery_kind: str = "plain_reply", binding: dict | None = None) -> str:
+        from .handlers import clean_visible_reply
+
         with self.lock:
             self._return_pending_interventions("new Round started before prior intervention resolved")
             clean_sync = self.controller.conversations.sync_clean_history(
@@ -1226,6 +1238,8 @@ class G4WController:
         raise PermissionError(f"direct capability is not implemented: {capability_id}")
 
     def set_model(self, sender_id: str, model_query) -> dict:
+        from .ga_adapter import select_model_name
+
         binding = self._binding_for_sender(sender_id)
         session = self.sessions.get(sender_id)
         if not session:
