@@ -5,8 +5,6 @@ import re
 import time
 from pathlib import Path
 
-from .handlers import WorkerHandler
-from .ga_adapter import create_agent, load_ga_tool_schema, mark_tool_ownership, merge_tool_schemas, original_ga_system_prompt, select_model_name, start_agent_runner
 from ..memory.sop_catalog import SopCatalog
 
 
@@ -132,6 +130,9 @@ def render_report(job: dict, result: dict, progress: dict, model_events: list[di
 
 
 def run_job(job_file: Path) -> dict:
+    from .handlers import WorkerHandler
+    from .ga_adapter import create_agent, load_ga_tool_schema, mark_tool_ownership, merge_tool_schemas, original_ga_system_prompt, select_model_name, start_agent_runner
+
     job = json.loads(job_file.read_text(encoding="utf-8"))
     package = Path(__file__).resolve().parent
     contract = (package.parent / "templates" / "agents" / "worker-contract.md").read_text(encoding="utf-8")

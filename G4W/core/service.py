@@ -28,6 +28,7 @@ from ..wechat.weixin_delivery import build_effective_reply_text, format_deferred
 from ..wechat.weixin import WeixinChannel
 from ..wechat.group_trigger_config import GroupTriggerStore
 from ..agents.workers import WorkerManager
+from ..agents.visible_reply import clean_visible_reply
 from ..features.xiaoyi import XiaoyiService
 from generic_wechat_agent.resource_pickup.store import ResourcePickupStore
 
@@ -692,7 +693,6 @@ class G4WService:
                     delivery_id=message["id"],
                 )
             else:
-                from ..agents.handlers import clean_visible_reply
                 outgoing = str(message.get("text") or "")
                 if str(message.get("source") or "").startswith("conductor"):
                     outgoing = clean_visible_reply(outgoing)
@@ -783,7 +783,6 @@ class G4WService:
         return cancelled
 
     def _queue_intermediate(self, sender_id: str, text: str, round_id: str, turn: int, delivery_kind: str = "plain_reply"):
-        from ..agents.handlers import clean_visible_reply
         body = clean_visible_reply(text)
         if not body:
             return

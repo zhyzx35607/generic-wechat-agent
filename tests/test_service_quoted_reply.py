@@ -1,6 +1,4 @@
 import threading
-import sys
-from types import ModuleType
 
 import pytest
 
@@ -65,21 +63,8 @@ def make_service(tmp_path):
 
 
 @pytest.fixture
-def service_runtime(tmp_path, monkeypatch):
-    previously_loaded = set(sys.modules)
-    for module_name, symbol_name in (("agent_loop", "StepOutcome"), ("ga", "GenericAgentHandler")):
-        module = ModuleType(module_name)
-        setattr(module, symbol_name, type(symbol_name, (), {}))
-        monkeypatch.setitem(sys.modules, module_name, module)
-    monkeypatch.setattr(
-        "G4W.agents.workers.WorkerManager._migrate_flat_worker_runs",
-        lambda _manager: None,
-    )
-    try:
-        yield make_service(tmp_path)
-    finally:
-        if "G4W.agents.handlers" not in previously_loaded:
-            sys.modules.pop("G4W.agents.handlers", None)
+def service_runtime(tmp_path):
+    return make_service(tmp_path)
 
 
 def inbound(message_id, text, quoted_message, context_token=None):

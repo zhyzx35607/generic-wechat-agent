@@ -2,7 +2,7 @@ name: G4W CI
 
 on:
   push:
-    branches: [main]
+    branches: [main, ai/auto-20261214-wechat-current-pytest-recovery]
   pull_request:
     branches: [main]
 
@@ -24,3 +24,14 @@ jobs:
       - run: python tools/check_public_tree.py
       - run: pytest -v
       - run: python -m benchmarks.long_horizon_eval --check
+      - run: python scripts/smoke_wechat_reply_recovery.py --output-dir "$RUNNER_TEMP/wechat-reply-recovery"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: wechat-reply-recovery
+          path: |
+            ${{ runner.temp }}/wechat-reply-recovery/report.json
+            ${{ runner.temp }}/wechat-reply-recovery/web.txt
+            ${{ runner.temp }}/wechat-reply-recovery/service.txt
+            ${{ runner.temp }}/wechat-reply-recovery/stop.txt
+          if-no-files-found: error

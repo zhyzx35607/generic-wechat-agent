@@ -50,7 +50,7 @@ python -m pip install -e '.[dev]' 2>&1 | tee "$G4W_CHECK_ROOT/logs/install.log"
 后续命令沿用同一终端、虚拟环境和环境变量。先运行完整测试，不以单个测试文件或跳过断言代替：
 
 ```bash
-python -m pytest -v 2>&1 | tee "$G4W_CHECK_ROOT/logs/pytest.log"
+pytest -v 2>&1 | tee "$G4W_CHECK_ROOT/logs/pytest.log"
 ```
 
 `qrcode` 是 `pyproject.toml` 已声明的运行依赖，不是可忽略的可选项。若出现 `ModuleNotFoundError: No module named 'qrcode'`，先确认 `python -m pip --version` 指向上述虚拟环境，再用同一解释器重新运行 `python -m pip install -e '.[dev]'`，修复安装后重跑完整测试；不要屏蔽导入错误、跳过测试或放宽断言。安装和测试输出分别保存在 `$G4W_CHECK_ROOT/logs/install.log` 与 `$G4W_CHECK_ROOT/logs/pytest.log`；`pipefail` 保留管道中原命令的失败状态。
@@ -75,7 +75,7 @@ python -m G4W web --host 127.0.0.1 --port 8765
 python scripts/smoke_wechat_reply_recovery.py 2>&1 | tee "$G4W_CHECK_ROOT/logs/wechat-reply-recovery.log"
 ```
 
-烟测覆盖私聊 `/help` 回复和群聊基础触发，只以本地微信传输测试夹具替代外部平台，使用真实应用处理链路，不替换为假的智能体或运行时。它不调用模型，也不连接真实微信平台，因此不代表真实微信账号收发或模型回答效果的验收。旧入口 `scripts/smoke_message_recovery.py` 不作为本轮恢复验收依据。
+烟测实际启动 `python -m G4W web/start/stop` 子进程，检查 `/health`，回放私聊 `/help`、重复消息去重、群聊关闭触发、普通消息过滤及关闭后的命令回复；逐条关联事件、发件箱、投递审计和实际 HTTP 发送记录。只以本地微信传输夹具替代外部平台，不替换智能体或运行时。它不调用模型，也不连接真实微信平台，因此不代表真实微信账号收发或模型回答效果的验收。旧入口 `scripts/smoke_message_recovery.py` 不作为本轮恢复验收依据。
 
 脚本默认将产物写入 `$TMPDIR` 下的专属目录；也可显式指定输出目录，并保留失败日志：
 
@@ -84,6 +84,8 @@ python scripts/smoke_wechat_reply_recovery.py \
   --output-dir "$G4W_CHECK_ROOT/wechat-reply-recovery" \
   2>&1 | tee "$G4W_CHECK_ROOT/logs/wechat-reply-recovery.log"
 ```
+
+输出目录必须在仓库外且尚不存在；仓库存在 `.env` 时脚本拒绝运行，请使用不含真实配置的干净副本。`report.json` 保存命令、真实退出码、合成收发正文和五项断言，`web.txt`、`service.txt`、`stop.txt` 保存应用原始日志。POSIX 下 `start` 收到 `stop` 发出的 SIGTERM 时退出码可为 `-15`，并不伪记为 `0`。CI 运行同一入口，只上传报告和日志，不上传账号或状态目录。本轮失败完整堆栈与实际执行结果见 `docs/wechat-reply-recovery-round2.md`。
 
 ## 群聊引用消息回复
 
@@ -307,13 +309,16 @@ python3 -m pytest -q tests/test_conversation_pins_store.py
 
 ## 开发检查
 
-完成上述隔离安装后，可运行完整测试 `python -m pytest -v`。当前持续集成配置使用 Python 3.12，检查命令按 `.github/workflows/ci.yml` 原样列出如下；这些命令是检查清单，不代表任何一次远端运行的当前状态：
+完成上述隔离安装后，可运行完整测试 `pytest -v`。当前持续集成配置使用 Python 3.12，检查命令按 `.github/workflows/ci.yml` 原样列出如下；本地请将 `RUNNER_TEMP` 设置为仓库外的临时目录，回放输出子目录必须尚不存在。这些命令是检查清单，不代表任何一次远端运行的当前状态：
 
 ```bash
+python -m pip install --upgrade pip
+pip install -e '.[dev]'
 ruff check .
 python tools/check_public_tree.py
 pytest -v
 python -m benchmarks.long_horizon_eval --check
+python scripts/smoke_wechat_reply_recovery.py --output-dir "$RUNNER_TEMP/wechat-reply-recovery"
 ```
 
 项目数据保存在配置的状态目录中，仓库不包含微信账号凭据。项目采用 MIT 许可证，详见 [LICENSE](LICENSE)。
