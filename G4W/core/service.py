@@ -545,6 +545,7 @@ class G4WService:
                 for event in command_events:
                     command_payload = event.get("payload") or {}
                     command_text = str(command_payload.get("text") or "")
+                    parsed_command = parse_command(command_text)
                     command_binding = {
                         **binding,
                         "groupId": str(command_payload.get("groupId") or "").strip(),
@@ -560,6 +561,10 @@ class G4WService:
                             first["bindingKey"], binding["senderId"], binding.get("contextToken", ""), command_reply,
                             dedupe_key=f"command-reply:{event['id']}", round_id=event["id"], turn=1,
                             round_final=True, source="command", deferred_prefix=prefix,
+                            message_subtype=(
+                                "context-reset-confirmation"
+                                if parsed_command == ("重置上下文", "") else ""
+                            ),
                         )
                     elif prefix:
                         self.outbox.prepare(

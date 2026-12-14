@@ -35,6 +35,7 @@ COMMAND_GROUPS = [
         ("🤖", "/model", "查看当前模型"),
         ("🤖", "/model <id>", "切换到指定模型"),
         ("❓", "/help", "显示当前微信可用指令"),
+        ("🧹", "重置上下文（或 /重置上下文）", "重置当前会话的模型上下文，不删除聊天记录或长期记忆"),
         ("🗜️", "/l4compress", "手动触发 L4 长程记忆深压"),
         ("📚", "/kb list|remove 编号|rebuild", "管理独立知识库文档"),
         ("🧲", "/vector status|on|off|meta|rebuild", "向量外挂总闸；meta 指纹；rebuild 后台从 L4 重建索引"),
@@ -44,6 +45,8 @@ COMMAND_GROUPS = [
 
 def parse_command(text: str):
     normalized = str(text or "").strip()
+    if normalized == "重置上下文":
+        return "重置上下文", ""
     if not normalized.startswith("/"):
         return None
     head, _, tail = normalized[1:].partition(" ")
@@ -296,6 +299,11 @@ class CommandRouter:
         binding_key = self.service.conversations.binding_key(binding["accountId"], sender_id)
         if name == "help":
             return help_text()
+        if name == "重置上下文":
+            if args:
+                return "用法：重置上下文（或 /重置上下文）"
+            self.service.conversations.reset_context(sender_id)
+            return "✅ 已重置当前微信会话的模型上下文；聊天记录和长期记忆未删除。"
         if name == "群唤醒":
             group_id = str(binding.get("groupId") or "").strip()
             if not group_id:

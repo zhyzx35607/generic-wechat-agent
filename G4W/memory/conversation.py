@@ -322,7 +322,7 @@ class ConversationStore:
                 parsed = datetime.now(timezone.utc)
         return parsed.astimezone(SHANGHAI).timetuple()
 
-    def _blocks(self, sender_id: str) -> list[tuple[str, str, str, str, str]]:
+    def _transcript_blocks(self, sender_id: str) -> list[tuple[str, str, str, str, str]]:
         # Route through read_transcript so F1 flag is respected; default legacy
         # is bit-identical to the previous direct transcript.md read.
         try:
@@ -354,6 +354,57 @@ class ConversationStore:
             blocks.append((match.group(2), body, match.group(1), reply_path, subtype))
         return blocks
 
+    def context_reset_path(self, sender_id: str) -> Path:
+        return self.conversation_dir(sender_id) / "conductor" / "history" / "context-reset.json"
+
+    def reset_context(self, sender_id: str) -> dict:
+        """Persist a per-sender boundary without changing archived transcripts."""
+        with self.transcript_lock:
+            blocks = self._transcript_blocks(sender_id)
+            boundary = blocks[-1] if blocks else None
+            stamp = boundary[2] if boundary else datetime.now(SHANGHAI).strftime("%Y-%m-%d %H:%M:%S")
+            state = {
+                "version": 1,
+                "boundaryKey": self._context_block_key(boundary) if boundary else "",
+                "boundaryOccurrence": (
+                    sum(1 for block in blocks if self._context_block_key(block) == self._context_block_key(boundary))
+                    if boundary else 0
+                ),
+                "boundaryTimestamp": stamp,
+                "updatedAt": time.time(),
+            }
+            JsonStore(self.context_reset_path(sender_id), {"version": 1}).write(state)
+            return state
+
+    @staticmethod
+    def _context_block_key(block: tuple[str, str, str, str, str]) -> str:
+        role, body, stamp, reply_path, subtype = block
+        identity = (role, stamp, body, reply_path, subtype)
+        return hashlib.sha256(json.dumps(identity, ensure_ascii=False, separators=(",", ":")).encode("utf-8")).hexdigest()[:20]
+
+    def _blocks(self, sender_id: str) -> list[tuple[str, str, str, str, str]]:
+        blocks = self._transcript_blocks(sender_id)
+        state = JsonStore(self.context_reset_path(sender_id), {"version": 1}).read()
+        boundary_key = str(state.get("boundaryKey") or "")
+        if not boundary_key:
+            return blocks
+        occurrence = int(state.get("boundaryOccurrence", 0) or 0)
+        if occurrence > 0:
+            matching_indices = [
+                index for index, block in enumerate(blocks)
+                if self._context_block_key(block) == boundary_key
+            ]
+            boundary_index = matching_indices[occurrence - 1] if len(matching_indices) >= occurrence else None
+        else:
+            boundary_index = next(
+                (index for index in range(len(blocks) - 1, -1, -1) if self._context_block_key(blocks[index]) == boundary_key),
+                None,
+            )
+        if boundary_index is not None:
+            return blocks[boundary_index + 1:]
+        cutoff = str(state.get("boundaryTimestamp") or "")
+        return [block for block in blocks if cutoff and block[2] > cutoff] if cutoff else []
+
     def _visible_blocks(self, sender_id: str, include_unanswered_progress: bool = True) -> list[tuple[str, str, str, str, str]]:
         """Return the actual visible conversation projection.
 
@@ -366,6 +417,8 @@ class ConversationStore:
         pending_progress = None
         for block in self._blocks(sender_id):
             role, body, stamp, reply_path, subtype = block
+            if role == "Assistant" and subtype == "context-reset-confirmation":
+                continue
             if role == "Assistant" and subtype == "worker-progress":
                 pending_progress = block
                 continue
@@ -494,8 +547,7 @@ class ConversationStore:
             blocks = blocks[:-1]
         for role, body, stamp, reply_path, subtype in blocks:
             content = self._clean_message_content(sender_id, role, body, stamp, reply_path, subtype)
-            identity = (role, stamp, body, reply_path, subtype)
-            key = hashlib.sha256(json.dumps(identity, ensure_ascii=False, separators=(",", ":")).encode("utf-8")).hexdigest()[:20]
+            key = self._context_block_key((role, body, stamp, reply_path, subtype))
             result.append({
                 "key": key,
                 "userRound": role == "User",
