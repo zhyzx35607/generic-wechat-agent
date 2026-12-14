@@ -455,6 +455,11 @@ class G4WService:
         )
         accepted = bool(intervention.get("accepted"))
         active_round_id = str(intervention.get("roundId") or parent_round_id or "") if accepted else ""
+        excluded_round_id = active_round_id or (
+            parent_round_id
+            if event_type == "wechat.user_message" and quote_unreadable
+            else ""
+        )
 
         # Preserve the live Round's pending bubbles and files. Older unrelated
         # replies still become the original-style deferred prefix.
@@ -469,7 +474,7 @@ class G4WService:
                     )
                 stale_messages = self.outbox.defer_pending_for_sender(
                     sender_id,
-                    exclude_round_id=active_round_id,
+                    exclude_round_id=excluded_round_id,
                 )
                 for stale in stale_messages:
                     stale_text = build_effective_reply_text(stale.get("deferredPrefix", ""), stale.get("text", ""))

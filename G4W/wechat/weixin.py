@@ -277,16 +277,21 @@ class WeixinChannel:
             reference = item.get("ref_msg")
             if not isinstance(reference, dict):
                 continue
-            if quoted_message is None:
-                quoted_message = {"text": "", "senderId": ""}
             referenced_item = reference.get("message_item") or {}
-            if not isinstance(referenced_item, dict) or quoted_message["text"]:
-                continue
+            if not isinstance(referenced_item, dict):
+                referenced_item = {}
+            server_id = str(reference.get("svr_id") or "").strip()
+            item_id = str(referenced_item.get("msg_id") or "").strip()
             quoted_text = str((referenced_item.get("text_item") or {}).get("text") or "").strip()
             if not quoted_text:
                 quoted_text = str((referenced_item.get("voice_item") or {}).get("text") or "").strip()
-            if quoted_text:
-                quoted_message["text"] = quoted_text
+            quoted_message = {
+                "text": quoted_text,
+                "senderId": "",
+                "messageId": server_id or item_id,
+                "title": str(reference.get("title") or "").strip(),
+            }
+            break
         attachments = extract_attachments(items)
         if not text and not attachments and quoted_message is None:
             return None
