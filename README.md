@@ -1,6 +1,6 @@
 # G4W 微信智能助手
 
-G4W 是一套可自行部署的微信智能助手，包含微信公众号消息回调、微信机器人通道和本地管理控制台。数据默认保存在本地工作区；不配置模型时也可运行基础功能。
+G4W 是可本地部署的微信业务助手，提供微信公众号回调、微信机器人通道和 Web 管理控制台。项目也包含会话管理、自动回复、预约与运营工具；持久化数据写入应用状态目录，不随仓库分发微信账号凭据。
 
 ## 功能
 
@@ -22,30 +22,68 @@ G4W 是一套可自行部署的微信智能助手，包含微信公众号消息�
 - **未发送回复草稿**：按当前操作员和会话自动保存文字回复，切换会话或刷新后可继续编辑；可筛选有草稿的会话并主动清除。
 - **长期协作**：管理本地知识库和记忆、定时提醒，并按需启用模型能力。
 
-## 安装与快速启动
+## 从零安装与启动
 
-需要 Python 3.11 或更新版本。以下命令会把虚拟环境放在临时目录：
+需要 Python 3.11 或更新版本。以下命令使用 Bash；请先将 `TMPDIR` 设置为仓库外已存在、可写的临时目录，再从当前项目根目录执行。源码副本、可编辑安装的元数据、虚拟环境、缓存、应用状态和验证产物均保存在该目录下，不写入原仓库：
 
 ```bash
-python3 -m venv "${TMPDIR:-/tmp}/venv/g4w"
-source "${TMPDIR:-/tmp}/venv/g4w/bin/activate"
-python -m pip install -e '.[dev]'
-python3 -m G4W web --host 127.0.0.1 --port 8765
+set -euo pipefail
+: "${TMPDIR:?请先设置仓库外可写的临时目录 TMPDIR}"
+export G4W_CHECK_ROOT="$(mktemp -d "$TMPDIR/g4w-recovery.XXXXXX")"
+cp -R . "$G4W_CHECK_ROOT/source"
+cd "$G4W_CHECK_ROOT/source"
+
+export XDG_CACHE_HOME="$G4W_CHECK_ROOT/cache"
+export PIP_CACHE_DIR="$XDG_CACHE_HOME/pip"
+export PYTHONPYCACHEPREFIX="$XDG_CACHE_HOME/pycache"
+export RUFF_CACHE_DIR="$XDG_CACHE_HOME/ruff"
+export PYTEST_ADDOPTS="-o cache_dir=\"$XDG_CACHE_HOME/pytest\" --basetemp=\"$G4W_CHECK_ROOT/pytest\""
+export G4W_WORKSPACE_ROOT="$G4W_CHECK_ROOT/workspace"
+export G4W_STATE_DIR="$G4W_CHECK_ROOT/state"
+mkdir -p "$G4W_CHECK_ROOT/logs" "$G4W_WORKSPACE_ROOT" "$G4W_STATE_DIR"
+
+python3 -m venv "$G4W_CHECK_ROOT/venv"
+source "$G4W_CHECK_ROOT/venv/bin/activate"
+python -m pip install -e '.[dev]' 2>&1 | tee "$G4W_CHECK_ROOT/logs/install.log"
 ```
 
-打开 <http://127.0.0.1:8765> 使用管理控制台。应用默认以离线模式运行。配置模型后，可用 `python -m G4W web --use-model` 启用模型；也可运行 `python -m G4W cli` 进入终端对话。运行 `python -m G4W --help` 查看命令，`python -m G4W doctor` 检查配置。
+后续命令沿用同一终端、虚拟环境和环境变量。先运行完整测试，不以单个测试文件或跳过断言代替：
 
-使用微信机器人通道前，运行 `python -m G4W login` 扫码登录，再运行 `python -m G4W start` 启动服务。
+```bash
+python -m pytest -v 2>&1 | tee "$G4W_CHECK_ROOT/logs/pytest.log"
+```
+
+`qrcode` 是 `pyproject.toml` 已声明的运行依赖，不是可忽略的可选项。若出现 `ModuleNotFoundError: No module named 'qrcode'`，先确认 `python -m pip --version` 指向上述虚拟环境，再用同一解释器重新运行 `python -m pip install -e '.[dev]'`，修复安装后重跑完整测试；不要屏蔽导入错误、跳过测试或放宽断言。安装和测试输出分别保存在 `$G4W_CHECK_ROOT/logs/install.log` 与 `$G4W_CHECK_ROOT/logs/pytest.log`；`pipefail` 保留管道中原命令的失败状态。
+
+启动本机管理控制台：
+
+```bash
+python -m G4W web --host 127.0.0.1 --port 8765
+```
+
+然后打开 <http://127.0.0.1:8765>。首次启动不需要微信账号或模型凭据；没有外部服务配置时，控制台仍可用于本地功能。运行 `python -m G4W --help` 查看命令，运行 `python -m G4W doctor` 检查配置。`G4W_WORKSPACE_ROOT` 和 `G4W_STATE_DIR` 可分别指定工作区和持久化状态目录。
+
+需要接入微信或使用外部能力时，再根据相应指南配置凭据。可复制 `.env.example` 为项目根目录下的 `.env`，按需填写配置项。不要提交实际凭据。默认仅监听本机；若要监听非本机地址，必须先设置 `G4W_WEB_TOKEN` 保护控制台。
+
+使用微信机器人通道前，完成所需配置后运行 `python -m G4W login` 扫码登录，再运行 `python -m G4W start` 启动服务。公众号回调接入要求和凭据见[接入微信公众号](#接入微信公众号)。
 
 ## 普通消息收发恢复验证
 
-可在本地运行真实应用进程，向 iLink 适配器投递脱敏的合成普通消息，并检查消息经过事件分发与会话处理后，回复请求确实到达本地协议接收端：
+安装开发依赖并完成完整测试后，本轮恢复验收使用以下本地烟测入口：
 
 ```bash
-python scripts/smoke_message_recovery.py
+python scripts/smoke_wechat_reply_recovery.py 2>&1 | tee "$G4W_CHECK_ROOT/logs/wechat-reply-recovery.log"
 ```
 
-该流程使用固定离线回复边界，不调用模型；它验证本地消息接收、分发和发送链路，不会连接或登录真实微信账号，也不代表微信客户端实机验收。真实使用仍需先完成上文的微信机器人扫码登录与服务启动。
+烟测覆盖私聊 `/help` 回复和群聊基础触发，只以本地微信传输测试夹具替代外部平台，使用真实应用处理链路，不替换为假的智能体或运行时。它不调用模型，也不连接真实微信平台，因此不代表真实微信账号收发或模型回答效果的验收。旧入口 `scripts/smoke_message_recovery.py` 不作为本轮恢复验收依据。
+
+脚本默认将产物写入 `$TMPDIR` 下的专属目录；也可显式指定输出目录，并保留失败日志：
+
+```bash
+python scripts/smoke_wechat_reply_recovery.py \
+  --output-dir "$G4W_CHECK_ROOT/wechat-reply-recovery" \
+  2>&1 | tee "$G4W_CHECK_ROOT/logs/wechat-reply-recovery.log"
+```
 
 ## 群聊引用消息回复
 
@@ -74,7 +112,7 @@ bash scripts/smoke_quoted_reply.sh
 /群唤醒 off
 ```
 
-设置保存在应用状态目录的 `group-trigger-config.json` 中，重启后保留。`off` 对应内部的 `disabled` 模式。可用本地协议回放端到端烟测验证命令、消息分发和持久化：`python scripts/smoke_group_trigger_controls.py --work-dir /tmp/g4w-group-trigger-smoke`。
+设置保存在应用状态目录的 `group-trigger-config.json` 中，重启后保留。`off` 对应内部的 `disabled` 模式。可用本地协议回放端到端烟测验证命令、消息分发和持久化：`python scripts/smoke_group_trigger_controls.py --work-dir "$G4W_CHECK_ROOT/group-trigger-smoke"`。
 
 入站消息不包含发送者是否为群管理员的信息，因此无法据此验证管理员身份。运营方应通过群管理规范限制谁可以操作群触发配置；不要将命令视为具备管理员鉴权。
 
@@ -269,7 +307,7 @@ python3 -m pytest -q tests/test_conversation_pins_store.py
 
 ## 开发检查
 
-持续集成配置位于 `.github/workflows/ci.yml`。可运行同一组检查：
+完成上述隔离安装后，可运行完整测试 `python -m pytest -v`。当前持续集成配置使用 Python 3.12，检查命令按 `.github/workflows/ci.yml` 原样列出如下；这些命令是检查清单，不代表任何一次远端运行的当前状态：
 
 ```bash
 ruff check .
