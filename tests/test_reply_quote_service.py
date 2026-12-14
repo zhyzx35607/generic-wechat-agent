@@ -79,6 +79,24 @@ def _inbound(message_id, text, quoted_message=None, context_token=None):
         ),
         (
             {
+                "text": "普通消息",
+                "mentionedUserIds": ["other-id", "bot-id"],
+                "botUserId": "bot-id",
+            },
+            {"trigger_mode": "mention"},
+            True,
+        ),
+        (
+            {
+                "text": "普通消息",
+                "mentionedUserIds": ["bot-id", "other-id"],
+                "botUserId": "bot-id",
+            },
+            {"trigger_mode": "mention"},
+            True,
+        ),
+        (
+            {
                 "text": "小助手你好",
                 "mentionedUserIds": ["other-id"],
                 "botUserId": "bot-id",
@@ -150,12 +168,31 @@ def test_group_trigger_uses_structured_mentions_and_quote_author(message, entry,
     assert group_trigger_allows(message, entry) is allowed
 
 
-def test_filtered_group_keeps_bookkeeping_without_touching_delivery(service_runtime, monkeypatch):
+@pytest.mark.parametrize(
+    ("trigger_config", "message_text", "message_context"),
+    [
+        (
+            {"trigger_mode": "keyword", "wake_words": ["help"]},
+            "今天工作代码调试",
+            {},
+        ),
+        (
+            {"trigger_mode": "mention"},
+            "今天工作代码调试",
+            {
+                "mentionedUserIds": ["other-id"],
+                "botUserId": "bot-id",
+                "botMentioned": True,
+                "quotedMessage": {"senderId": "bot-id", "text": "@小助手"},
+            },
+        ),
+    ],
+)
+def test_filtered_group_keeps_bookkeeping_without_touching_delivery(
+    service_runtime, monkeypatch, trigger_config, message_text, message_context
+):
     service, sessions = service_runtime
-    service.group_triggers.upsert(
-        "quiet-room",
-        {"trigger_mode": "keyword", "wake_words": ["help"]},
-    )
+    service.group_triggers.upsert("quiet-room", trigger_config)
     service.conversations.bind("account-1", "sender-1", "token-live")
     binding_key = service.conversations.binding_key("account-1", "sender-1")
     session = service.controller.session("sender-1")
@@ -189,8 +226,9 @@ def test_filtered_group_keeps_bookkeeping_without_touching_delivery(service_runt
     )
 
     service._enqueue_inbound(
-        _inbound("quiet-message", "今天工作代码调试", context_token="token-ignored")
+        _inbound("quiet-message", message_text, context_token="token-ignored")
         | {"groupId": "quiet-room"}
+        | message_context
     )
 
     messages = service.outbox.store.read()["messages"]
@@ -204,7 +242,7 @@ def test_filtered_group_keeps_bookkeeping_without_touching_delivery(service_runt
     assert service.events.find_by_dedupe_key(
         "wechat.user_message:account-1:quiet-message"
     ) is None
-    assert service.wechat_maintenance.store.read()["senders"]["sender-1"]["lastUserText"] == "今天工作代码调试"
+    assert service.wechat_maintenance.store.read()["senders"]["sender-1"]["lastUserText"] == message_text
 
 
 def test_event_payload_preserves_quote_metadata_and_empty_user_text(service_runtime):
@@ -242,7 +280,11 @@ def test_event_payload_preserves_quote_metadata_and_empty_user_text(service_runt
     assert "messageScenario" not in ordinary["payload"]
 
 
-def test_duplicate_ordinary_message_does_not_repeat_side_effects(service_runtime, monkeypatch):
+@pytest.mark.parametrize(
+    "quoted_message",
+    [None, {"messageId": "quoted-1", "senderId": "quoted-user", "text": "引用内容"}],
+)
+def test_duplicate_message_does_not_repeat_side_effects(service_runtime, monkeypatch, quoted_message):
     service, _ = service_runtime
     binding_key = service.conversations.binding_key("account-1", "sender-1")
     service.conversations.bind("account-1", "sender-1", "token-before")
@@ -263,7 +305,9 @@ def test_duplicate_ordinary_message_does_not_repeat_side_effects(service_runtime
         return original_cancel(sender_id)
 
     monkeypatch.setattr(service.outbox, "cancel_superseded_for_sender", cancel_once)
-    message = _inbound("duplicate-message", "普通消息", context_token="token-after")
+    message = _inbound(
+        "duplicate-message", "普通消息", quoted_message, context_token="token-after"
+    )
 
     service._enqueue_inbound(message)
     service._enqueue_inbound(message | {"contextToken": "token-retry"})
