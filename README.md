@@ -75,7 +75,7 @@ python -m G4W web --host 127.0.0.1 --port 8765
 python scripts/smoke_wechat_reply_recovery.py 2>&1 | tee "$G4W_CHECK_ROOT/logs/wechat-reply-recovery.log"
 ```
 
-烟测实际启动 `python -m G4W web/start/stop` 子进程，检查 `/health`，回放私聊 `/help`、重复消息去重、群聊关闭触发、普通消息过滤及关闭后的命令回复；逐条关联事件、发件箱、投递审计和实际 HTTP 发送记录。只以本地微信传输夹具替代外部平台，不替换智能体或运行时。它不调用模型，也不连接真实微信平台，因此不代表真实微信账号收发或模型回答效果的验收。旧入口 `scripts/smoke_message_recovery.py` 不作为本轮恢复验收依据。
+烟测实际启动 `python -m G4W web/start/stop` 子进程，检查 `/health`，回放私聊 `/help`、重复消息去重、不可读取的引用消息、群聊关闭触发、普通消息过滤及关闭后的命令回复；逐条关联事件、发件箱、投递审计和实际 HTTP 发送记录。只以本地微信传输夹具替代外部平台，不替换智能体或运行时。它不调用模型，也不连接真实微信平台，因此不代表真实微信账号收发或模型回答效果的验收。旧入口 `scripts/smoke_message_recovery.py` 不作为本轮恢复验收依据。
 
 脚本默认将产物写入 `$TMPDIR` 下的专属目录；也可显式指定输出目录，并保留失败日志：
 
@@ -85,7 +85,7 @@ python scripts/smoke_wechat_reply_recovery.py \
   2>&1 | tee "$G4W_CHECK_ROOT/logs/wechat-reply-recovery.log"
 ```
 
-输出目录必须在仓库外且尚不存在；仓库存在 `.env` 时脚本拒绝运行，请使用不含真实配置的干净副本。`report.json` 保存命令、真实退出码、合成收发正文和五项断言，`web.txt`、`service.txt`、`stop.txt` 保存应用原始日志。POSIX 下 `start` 收到 `stop` 发出的 SIGTERM 时退出码可为 `-15`，并不伪记为 `0`。CI 运行同一入口，只上传报告和日志，不上传账号或状态目录。本轮失败完整堆栈与实际执行结果见 `docs/wechat-reply-recovery-round2.md`。
+输出目录必须在仓库外且尚不存在；仓库存在 `.env` 时脚本拒绝运行，请使用不含真实配置的干净副本。`report.json` 保存命令、真实退出码、合成收发正文和逐条发送断言，`web.txt`、`service.txt`、`stop.txt` 保存应用原始日志。POSIX 下 `start` 收到 `stop` 发出的 SIGTERM 时退出码可为 `-15`，并不伪记为 `0`。CI 运行同一入口，只上传报告和日志，不上传账号或状态目录。本轮原始失败堆栈与改动依据见 `docs/wechat-reply-recovery-round3.md`。
 
 ## 群聊引用消息回复
 

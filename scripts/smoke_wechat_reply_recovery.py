@@ -1,4 +1,4 @@
-"""以真实 CLI 子进程和本地 iLink HTTP 夹具回放脱敏命令事件。"""
+"""以真实 CLI 子进程和本地 iLink HTTP 夹具回放脱敏微信事件。"""
 
 import argparse
 from datetime import datetime, timezone
@@ -202,11 +202,19 @@ def successful_delivery(root, fixture, incoming):
     if len(outbox) != 1 or outbox[0].get("status") != "sent" or len(audit) != 1:
         return None
     delivery = audit[0]
-    require(event["type"] == "wechat.command", "must traverse real CommandRouter")
+    reference = incoming["item_list"][0].get("ref_msg")
+    if reference:
+        require(event["type"] == "wechat.user_message", "quote must traverse user message handling")
+        quote = event["payload"]["quotedMessage"]
+        require(quote["messageId"] == reference["svr_id"] and not quote["text"], "unreadable quote mismatch")
+        expected_source = "quote_unavailable"
+    else:
+        require(event["type"] == "wechat.command", "must traverse real CommandRouter")
+        expected_source = "command"
     require(event["bindingKey"] == f"{ACCOUNT_ID}:{incoming['from_user_id']}", "event binding mismatch")
     require(event["payload"]["groupId"] == incoming.get("group_id", ""), "event group mismatch")
     require(delivery["deliveryId"] == outbox[0]["id"], "outbox/audit delivery ID mismatch")
-    require(outbox[0]["source"] == delivery["source"] == "command", "unexpected reply source")
+    require(outbox[0]["source"] == delivery["source"] == expected_source, "unexpected reply source")
     chunks = delivery["deliveredChunks"]
     require(chunks and delivery["deliveredCount"] == len(chunks), "delivery bubble count mismatch")
     client_ids = [chunk["clientId"] for chunk in chunks]
@@ -221,7 +229,7 @@ def successful_delivery(root, fixture, incoming):
     require("\n".join(chunk["text"] for chunk in chunks) == delivery["deliveredText"], "reply assembly mismatch")
     original_lines = [line.rstrip().rstrip("。") for line in delivery["originalText"].splitlines()]
     require(delivery["deliveredText"].split() == "\n".join(original_lines).split(), "reply content was lost")
-    return {"message_id": message_id, "event_id": event["id"], "event_status": event["status"],
+    return {"message_id": message_id, "event_id": event["id"], "event_type": event["type"], "event_status": event["status"],
             "binding_key": event["bindingKey"], "group_id": event["payload"]["groupId"],
             "outbox_id": outbox[0]["id"], "outbox_status": outbox[0]["status"],
             "audit_delivery_id": delivery["deliveryId"], "audit_round_id": delivery["roundId"],
@@ -279,9 +287,12 @@ def replay(repo, root, report):
         report["health"] = {"command": f"GET {health_url}", **wait_for(health, web, "real web /health")}
         service = launch(["start"], "service.txt")
         wait_for(fixture.ready.is_set, service, "real service getupdates")
+        quoted = incoming_message("recovery-private-quote", "能解释一下这条消息吗？")
+        quoted["item_list"][0]["ref_msg"] = {"svr_id": "recovery-missing-original"}
         cases = [
             ("private_help", incoming_message("recovery-private-help", "/help"), "可用指令"),
             ("duplicate_ignored", incoming_message("recovery-private-help", "/help"), None),
+            ("private_unreadable_quote", quoted, "我看不到你引用的那条消息，请把原文复制过来"),
             ("group_off", incoming_message("recovery-group-off", "/群唤醒 off", True), "关闭"),
             ("group_ordinary_ignored", incoming_message("recovery-group-ordinary", "这是一条不应唤醒的合成普通消息", True), None),
             ("group_status_after_off", incoming_message("recovery-group-status", "/群唤醒 status", True), "关闭"),
@@ -296,7 +307,7 @@ def replay(repo, root, report):
             result = {"name": name, "cursor": cursor, "message_id": message_id, "acknowledged": True}
             if expected:
                 delivery = wait_for(lambda: successful_delivery(root, fixture, message), service, name)
-                require(expected in delivery["delivered_text"], f"incorrect command reply: {name}")
+                require(expected in delivery["delivered_text"], f"incorrect reply: {name}")
                 result["delivery"] = delivery
             else:
                 after = {key: len(value) for key, value in state_snapshot(root).items()}
@@ -309,7 +320,7 @@ def replay(repo, root, report):
         require(group_config["groups"][GROUP_ID]["trigger_mode"] == "disabled", "group off was not persisted")
         report["group_config"] = group_config
         report["counts"] = {key: len(value) for key, value in state_snapshot(root).items()}
-        require(report["counts"] == {"events": 3, "outbox": 3, "audit": 3}, "unexpected final state counts")
+        require(report["counts"] == {"events": 4, "outbox": 4, "audit": 4}, "unexpected final state counts")
         expected_ids = [client_id for case in report["cases"] if "delivery" in case for client_id in case["delivery"]["client_ids"]]
         require([message["client_id"] for message in fixture.snapshot()["outgoing"]] == expected_ids,
                 "unexpected or missing HTTP sends")
