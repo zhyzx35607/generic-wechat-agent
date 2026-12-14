@@ -63,6 +63,7 @@ class WeixinChannel:
         self.attachments = AttachmentStore(config.state_dir, config.weixin_cdn_base_url)
         self.account = None
         self.delivery_states: dict[str, dict] = {}
+        self._pending_updates: dict[str, dict] = {}
 
     def _post_json(self, endpoint: str, payload: dict, timeout: int = 15) -> dict:
         account = self.resolve_account()
@@ -133,8 +134,12 @@ class WeixinChannel:
 
     def get_updates(self) -> list[dict]:
         account = self.resolve_account()
+        account_id = account["accountId"]
+        pending = self._pending_updates.get(account_id)
+        if pending is not None:
+            return list(pending["messages"])
         runtime = self.runtime.read()
-        sync = runtime.get("sync", {}).get(account["accountId"], "")
+        sync = runtime.get("sync", {}).get(account_id, "")
         result = _post(
             account["baseUrl"],
             "ilink/bot/getupdates",
@@ -144,14 +149,13 @@ class WeixinChannel:
             timeout_is_empty=True,
         )
         new_sync = str(result.get("get_updates_buf") or "").strip()
-        if new_sync:
-            def save(state): state.setdefault("sync", {})[account["accountId"]] = new_sync
-            self.runtime.update(save)
         output = []
+        seen_ids: set[str] = set()
+        context_tokens: dict[str, str] = {}
         for raw in result.get("msgs") or []:
             if int(raw.get("message_type", 0)) == 2:
                 continue
-            normalized = self.normalize(raw, account["accountId"])
+            normalized = self.normalize(raw, account_id, persist=False, seen_ids=seen_ids)
             if normalized:
                 persisted = self.attachments.persist_all(
                     normalized.get("attachments") or [],
@@ -164,7 +168,38 @@ class WeixinChannel:
                     self._queue_attachment_retry(normalized)
                     normalized["attachmentPending"] = True
                 output.append(normalized)
-        return output
+                if normalized.get("contextToken"):
+                    context_tokens[normalized["senderId"]] = normalized["contextToken"]
+        self._pending_updates[account_id] = {
+            "sync": new_sync,
+            "seenIds": list(seen_ids),
+            "contextTokens": context_tokens,
+            "messages": output,
+        }
+        return list(output)
+
+    def acknowledge_updates(self) -> None:
+        account_id = self.resolve_account()["accountId"]
+        pending = self._pending_updates.get(account_id)
+        if pending is None:
+            return
+
+        def commit(state):
+            if pending["sync"]:
+                state.setdefault("sync", {})[account_id] = pending["sync"]
+            seen = state.setdefault("seen", [])
+            for message_id in pending["seenIds"]:
+                if message_id not in seen:
+                    seen.append(message_id)
+            state["seen"] = seen[-1000:]
+            state.setdefault("contextTokens", {}).update(pending["contextTokens"])
+
+        self.runtime.update(commit)
+        self._pending_updates.pop(account_id, None)
+
+    def discard_updates(self) -> None:
+        account_id = self.resolve_account()["accountId"]
+        self._pending_updates.pop(account_id, None)
 
     def _queue_attachment_retry(self, message: dict) -> None:
         failed_names = {
@@ -257,7 +292,14 @@ class WeixinChannel:
                 completed.append(message)
         return completed
 
-    def normalize(self, raw: dict, account_id: str) -> dict | None:
+    def normalize(
+        self,
+        raw: dict,
+        account_id: str,
+        *,
+        persist: bool = True,
+        seen_ids: set[str] | None = None,
+    ) -> dict | None:
         sender_id = str(raw.get("from_user_id") or "").strip()
         if not sender_id:
             return None
@@ -297,16 +339,19 @@ class WeixinChannel:
             return None
         message_id = str(raw.get("message_id") or raw.get("client_id") or f"{sender_id}:{raw.get('create_time_ms', 0)}")
         runtime = self.runtime.read()
-        if message_id in runtime.get("seen", []):
+        if message_id in runtime.get("seen", []) or (seen_ids is not None and message_id in seen_ids):
             return None
         context_token = str(raw.get("context_token") or "").strip()
-        def remember(state):
-            seen = state.setdefault("seen", [])
-            seen.append(message_id)
-            state["seen"] = seen[-1000:]
-            if context_token:
-                state.setdefault("contextTokens", {})[sender_id] = context_token
-        self.runtime.update(remember)
+        if persist:
+            def remember(state):
+                seen = state.setdefault("seen", [])
+                seen.append(message_id)
+                state["seen"] = seen[-1000:]
+                if context_token:
+                    state.setdefault("contextTokens", {})[sender_id] = context_token
+            self.runtime.update(remember)
+        if seen_ids is not None:
+            seen_ids.add(message_id)
         created_ms = int(raw.get("create_time_ms", 0) or 0)
         received_at = datetime.fromtimestamp(created_ms / 1000, timezone.utc).isoformat() if created_ms > 0 else datetime.now(timezone.utc).isoformat()
         return {"accountId": account_id, "senderId": sender_id, "contextToken": context_token, "messageId": message_id, "text": text, "quotedMessage": quoted_message, "attachments": attachments, "receivedAt": received_at}

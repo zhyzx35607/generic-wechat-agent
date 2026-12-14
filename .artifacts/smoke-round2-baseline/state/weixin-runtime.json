@@ -1,0 +1,11 @@
+{
+  "sync": {
+    "smoke-account": "offline-cursor"
+  },
+  "contextTokens": {
+    "smoke-user": "context-recovery"
+  },
+  "seen": [
+    "recovery-ordinary-message"
+  ]
+}

@@ -1,0 +1,10 @@
+{
+  "bindings": {
+    "smoke-account:smoke-user": {
+      "bindingKey": "smoke-account:smoke-user",
+      "enabled": false,
+      "updatedAt": 1797228294.053914,
+      "lastConversationRoundEndedAt": 1797228294.053914
+    }
+  }
+}

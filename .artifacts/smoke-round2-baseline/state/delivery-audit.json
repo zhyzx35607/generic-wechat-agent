@@ -1,0 +1,30 @@
+{
+  "version": 1,
+  "deliveries": [
+    {
+      "deliveryId": "0f706cfbdc344166b9c7f198aebf1fa1",
+      "roundId": "7a129370171f419a9764d35c5a3e15cc",
+      "senderId": "smoke-user",
+      "turn": 1,
+      "source": "conductor",
+      "deferredKind": "plain_reply",
+      "originalText": "这是通过真实消息分发链路生成的离线验证回复",
+      "createdAt": 1797228294.4956417,
+      "deliveredText": "这是通过真实消息分发链路生成的离线验证回复",
+      "deliveredChunks": [
+        {
+          "bubble": 1,
+          "text": "这是通过真实消息分发链路生成的离线验证回复",
+          "clientId": "pycb-85037894-c915-5fba-871f-6c70c01caba1",
+          "sentAt": 1797228294.1453323
+        }
+      ],
+      "deferredText": "",
+      "heldText": "",
+      "deliveredCount": 1,
+      "preserveMarkdown": false,
+      "roundFinal": true,
+      "preserveBlock": false
+    }
+  ]
+}
