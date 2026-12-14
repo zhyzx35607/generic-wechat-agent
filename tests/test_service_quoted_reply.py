@@ -5,7 +5,7 @@ from types import ModuleType
 import pytest
 
 from G4W.core.config import Config
-from G4W.core.service import G4WService, QUOTE_UNAVAILABLE_REPLY
+from G4W.core.service import G4WService, QUOTE_UNAVAILABLE_REPLY, group_trigger_allows
 from G4W.wechat.weixin import WeixinChannel
 
 
@@ -184,6 +184,122 @@ def test_unreadable_quote_does_not_defer_a_busy_round_reply(service_runtime):
     assert channel.sent[0]["round_id"] == "round-active"
     assert channel.sent[1]["source"] == "quote_unavailable"
     assert sessions == [session]
+
+
+@pytest.mark.parametrize(
+    ("message", "entry", "allowed"),
+    [
+        ({"text": "普通消息"}, {"trigger_mode": "always"}, True),
+        ({"text": "please HELP"}, {"trigger_mode": "keyword", "wake_words": ["help"]}, True),
+        ({"text": "普通消息"}, {"trigger_mode": "keyword", "wake_words": ["help"]}, False),
+        ({"text": "普通消息", "quotedMessage": {"text": "引用内容"}}, {"trigger_mode": "reply"}, True),
+        ({"text": "普通消息", "quotedMessage": None}, {"trigger_mode": "reply"}, False),
+        ({"text": "普通消息", "quotedMessage": {"text": "引用内容"}}, {"trigger_mode": "mention"}, False),
+        ({"text": "普通消息", "quotedMessage": {"text": "help"}}, {"trigger_mode": "keyword", "wake_words": ["help"]}, False),
+        ({"text": "小助手你好"}, {"trigger_mode": "mention", "bot_alias": "小助手"}, True),
+        ({"text": "普通消息", "botMentioned": True}, {"trigger_mode": "mention"}, True),
+        ({"text": "普通消息"}, {"trigger_mode": "mention"}, False),
+        ({"text": "小助手你好"}, {"trigger_mode": "disabled", "bot_alias": "小助手"}, False),
+        ({"text": "HELP"}, {"enabled": False, "trigger_mode": "always"}, False),
+    ],
+)
+def test_group_trigger_modes(message, entry, allowed):
+    assert group_trigger_allows(message, entry) is allowed
+
+
+def test_group_trigger_only_filters_configured_groups_and_keeps_bookkeeping(service_runtime):
+    service, _, _ = service_runtime
+    service.group_triggers.upsert(
+        "configured-room",
+        {"trigger_mode": "keyword", "wake_words": ["help"]},
+    )
+
+    ignored = inbound("ignored-group-message", "今天工作代码调试", None) | {
+        "groupId": "configured-room",
+    }
+    service._enqueue_inbound(ignored)
+
+    binding_key = service.conversations.binding_key("account-1", "sender-1")
+    assert service.conversations.get_binding(binding_key) is not None
+    assert service.wechat_maintenance.store.read()["senders"]["sender-1"]["lastUserText"] == "今天工作代码调试"
+    assert service.events.find_by_dedupe_key(
+        "wechat.user_message:account-1:ignored-group-message"
+    ) is None
+
+    matching = inbound("matching-group-message", "I need HELP", None) | {
+        "groupId": "configured-room",
+    }
+    service._enqueue_inbound(matching)
+    assert service.events.find_by_dedupe_key(
+        "wechat.user_message:account-1:matching-group-message"
+    ) is not None
+
+    unconfigured = inbound("unconfigured-group-message", "ordinary text", None) | {
+        "groupId": "other-room",
+    }
+    service._enqueue_inbound(unconfigured)
+    private = inbound("private-message", "ordinary text", None)
+    service._enqueue_inbound(private)
+    assert service.events.find_by_dedupe_key(
+        "wechat.user_message:account-1:unconfigured-group-message"
+    ) is not None
+    assert service.events.find_by_dedupe_key(
+        "wechat.user_message:account-1:private-message"
+    ) is not None
+
+
+def test_group_trigger_commands_use_event_group_without_persisting_it(service_runtime):
+    service, _, _ = service_runtime
+    service._enqueue_inbound(inbound("group-a-command", "/群唤醒 keyword 猫", None) | {
+        "groupId": "room-a",
+    })
+    service._enqueue_inbound(inbound("group-b-command", "/群唤醒 always", None) | {
+        "groupId": "room-b",
+    })
+
+    binding_key = service.conversations.binding_key("account-1", "sender-1")
+    binding = service.conversations.get_binding(binding_key)
+    assert "groupId" not in binding
+    assert [event["payload"]["groupId"] for event in service.events.pending()] == ["room-a", "room-b"]
+
+    service.process_events(limit=2)
+
+    assert service.group_triggers.get("room-a")["trigger_mode"] == "keyword"
+    assert service.group_triggers.get("room-a")["wake_words"] == ["猫"]
+    assert service.group_triggers.get("room-b")["trigger_mode"] == "always"
+    assert "groupId" not in service.conversations.get_binding(binding_key)
+
+
+def test_commands_attachments_and_resource_pickup_bypass_group_trigger_gate(service_runtime):
+    service, _, _ = service_runtime
+    service.group_triggers.upsert("quiet-room", {"trigger_mode": "disabled"})
+
+    service.resource_pickup.create_link("入门手册", "", "manual-key", "https://example.com/manual")
+    service._enqueue_inbound(inbound("resource-pickup", "manual-key", None) | {
+        "groupId": "quiet-room",
+    })
+    assert service.events.find_by_dedupe_key("wechat.user_message:account-1:resource-pickup") is None
+    assert any(item["source"] == "resource_pickup" for item in service.outbox.store.read()["messages"])
+
+    service._enqueue_inbound(inbound("stop-command", "/stop", None) | {
+        "groupId": "quiet-room",
+    })
+    assert any(item["source"] == "command" for item in service.outbox.store.read()["messages"])
+
+    service._enqueue_inbound(inbound("help-command", "/help", None) | {
+        "groupId": "quiet-room",
+    })
+    assert service.events.find_by_dedupe_key(
+        "wechat.user_message:account-1:help-command"
+    ) is not None
+
+    service._enqueue_inbound(inbound("attachment-message", "see attached", None) | {
+        "groupId": "quiet-room",
+        "savedAttachments": [{"kind": "image", "fileName": "image.png"}],
+    })
+    assert service.events.find_by_dedupe_key(
+        "wechat.user_message:account-1:attachment-message"
+    ) is not None
 
 
 def test_poll_retries_message_when_event_dispatch_fails(service_runtime, monkeypatch):

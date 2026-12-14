@@ -354,7 +354,14 @@ class WeixinChannel:
             seen_ids.add(message_id)
         created_ms = int(raw.get("create_time_ms", 0) or 0)
         received_at = datetime.fromtimestamp(created_ms / 1000, timezone.utc).isoformat() if created_ms > 0 else datetime.now(timezone.utc).isoformat()
-        return {"accountId": account_id, "senderId": sender_id, "contextToken": context_token, "messageId": message_id, "text": text, "quotedMessage": quoted_message, "attachments": attachments, "receivedAt": received_at}
+        normalized = {"accountId": account_id, "senderId": sender_id, "contextToken": context_token, "messageId": message_id, "text": text, "quotedMessage": quoted_message, "attachments": attachments, "receivedAt": received_at}
+        group_id = raw.get("group_id", raw.get("groupId"))
+        if group_id is not None and not isinstance(group_id, bool) and str(group_id).strip():
+            normalized["groupId"] = str(group_id).strip()
+        bot_mentioned = raw.get("bot_mentioned", raw.get("botMentioned"))
+        if isinstance(bot_mentioned, bool):
+            normalized["botMentioned"] = bot_mentioned
+        return normalized
 
     def send_text(self, sender_id: str, text: str, context_token: str = "", delivery_id: str = "", round_id: str = "", round_final: bool = True, source: str = "conductor", turn: int = 1, deferred_kind: str = "plain_reply", preserve_block: bool = False) -> dict:
         account = self.resolve_account()
