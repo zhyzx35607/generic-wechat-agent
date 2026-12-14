@@ -1,0 +1,11 @@
+{
+  "bindings": {
+    "smoke-account:smoke-user": {
+      "accountId": "smoke-account",
+      "senderId": "smoke-user",
+      "contextToken": "context-recovery",
+      "lastInboundAt": 1797228293.9594946,
+      "updatedAt": 1797228293.9594946
+    }
+  }
+}

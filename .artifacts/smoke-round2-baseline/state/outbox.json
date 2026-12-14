@@ -1,0 +1,52 @@
+{
+  "messages": [
+    {
+      "id": "0f706cfbdc344166b9c7f198aebf1fa1",
+      "bindingKey": "smoke-account:smoke-user",
+      "senderId": "smoke-user",
+      "contextToken": "context-recovery",
+      "text": "这是通过真实消息分发链路生成的离线验证回复",
+      "kind": "text",
+      "dedupeKey": "event-reply:7a129370171f419a9764d35c5a3e15cc",
+      "status": "sent",
+      "attempts": 0,
+      "createdAt": 1797228294.0543466,
+      "queuedAt": 1797228294.0543466,
+      "nextAttemptAt": 0,
+      "roundId": "7a129370171f419a9764d35c5a3e15cc",
+      "turn": 1,
+      "roundFinal": true,
+      "source": "conductor",
+      "deferredKind": "plain_reply",
+      "deferredPrefix": "",
+      "cancelOnUserActivity": false,
+      "expiresAt": 0,
+      "messageSubtype": "",
+      "firstAttemptAt": 1797228294.1388376,
+      "attemptStartedAt": 1797228294.1388376,
+      "updatedAt": 1797228294.1388376,
+      "sentAt": 1797228294.4974384,
+      "error": "",
+      "queueDelayMs": 84.491,
+      "attemptDurationMs": 358.601,
+      "totalDeliveryMs": 443.092,
+      "delivery": {
+        "deliveredText": "这是通过真实消息分发链路生成的离线验证回复",
+        "deliveredChunks": [
+          {
+            "bubble": 1,
+            "text": "这是通过真实消息分发链路生成的离线验证回复",
+            "clientId": "pycb-85037894-c915-5fba-871f-6c70c01caba1",
+            "sentAt": 1797228294.1453323
+          }
+        ],
+        "deferredText": "",
+        "heldText": "",
+        "deliveredCount": 1,
+        "preserveMarkdown": false,
+        "roundFinal": true,
+        "preserveBlock": false
+      }
+    }
+  ]
+}

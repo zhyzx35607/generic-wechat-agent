@@ -273,10 +273,20 @@ class G4WService:
     def _poll_updates_loop(self):
         while True:
             try:
-                for message in self.channel.get_updates():
+                messages = self.channel.get_updates()
+                for message in messages:
                     if not message.get("attachmentPending"):
                         self._enqueue_inbound(message)
+                acknowledge = getattr(self.channel, "acknowledge_updates", None)
+                if callable(acknowledge):
+                    acknowledge()
             except Exception as error:
+                discard = getattr(self.channel, "discard_updates", None)
+                if callable(discard):
+                    try:
+                        discard()
+                    except Exception as discard_error:
+                        print(f"[G4W] discard pending updates error: {discard_error}")
                 print(f"[G4W] get_updates error: {error}")
                 time.sleep(2)
 

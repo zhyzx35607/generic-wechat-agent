@@ -1,0 +1,16 @@
+{
+  "ok": true,
+  "stateDir": "/data/factory-workspaces/auto-20261215-wechat-pytest-runtime-recovery/.artifacts/smoke-round2-baseline/state",
+  "archive": "/data/factory-workspaces/auto-20261215-wechat-pytest-runtime-recovery/.artifacts/smoke-round2-baseline/_legacy-G4W-artifacts/portable-state-cleanup-20261214-060453",
+  "moved": [
+    {
+      "source": "/data/factory-workspaces/auto-20261215-wechat-pytest-runtime-recovery/.artifacts/smoke-round2-baseline/state/legacy-import",
+      "destination": "/data/factory-workspaces/auto-20261215-wechat-pytest-runtime-recovery/.artifacts/smoke-round2-baseline/_legacy-G4W-artifacts/portable-state-cleanup-20261214-060453/legacy-import"
+    },
+    {
+      "source": "/data/factory-workspaces/auto-20261215-wechat-pytest-runtime-recovery/.artifacts/smoke-round2-baseline/state/workers",
+      "destination": "/data/factory-workspaces/auto-20261215-wechat-pytest-runtime-recovery/.artifacts/smoke-round2-baseline/_legacy-G4W-artifacts/portable-state-cleanup-20261214-060453/workers"
+    }
+  ],
+  "completedAt": 1797228293.8297412
+}

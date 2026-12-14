@@ -1,0 +1,12 @@
+{
+  "version": 1,
+  "stateDir": ".artifacts/smoke-round2-baseline/state",
+  "workspaceRoot": ".artifacts/smoke-round2-baseline/workspace",
+  "sharedMemoryRoot": "/data/factory-workspaces/auto-20261215-wechat-pytest-runtime-recovery/.artifacts/smoke-round2-baseline/sop",
+  "senderId": "smoke-user",
+  "bindingKey": "smoke-account:smoke-user",
+  "contextToken": "context-recovery",
+  "roundId": "7a129370171f419a9764d35c5a3e15cc",
+  "turn": 1,
+  "updatedAt": 1797228294.0515494
+}

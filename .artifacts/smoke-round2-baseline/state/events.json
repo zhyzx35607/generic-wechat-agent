@@ -1,0 +1,28 @@
+{
+  "events": [
+    {
+      "id": "7a129370171f419a9764d35c5a3e15cc",
+      "type": "wechat.user_message",
+      "bindingKey": "smoke-account:smoke-user",
+      "payload": {
+        "text": "请介绍一下你的功能",
+        "userText": "请介绍一下你的功能",
+        "quotedMessage": null,
+        "messageId": "recovery-ordinary-message",
+        "receivedAt": "2026-12-14T01:00:00+00:00",
+        "attachments": [],
+        "attachmentFailures": [],
+        "arrivedWhileBusy": false,
+        "parentRoundId": "",
+        "transcriptRecorded": true,
+        "deferredReplies": []
+      },
+      "status": "done",
+      "createdAt": 1797228293.9645488,
+      "attempts": 1,
+      "dedupeKey": "wechat.user_message:smoke-account:recovery-ordinary-message",
+      "error": "",
+      "updatedAt": 1797228294.055091
+    }
+  ]
+}

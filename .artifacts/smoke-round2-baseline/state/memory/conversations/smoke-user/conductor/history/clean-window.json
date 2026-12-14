@@ -1,0 +1,11 @@
+{
+  "version": 4,
+  "groups": [],
+  "compactions": 0,
+  "minimumUserRounds": 20,
+  "maximumUserRounds": 40,
+  "userRounds": 0,
+  "messageCount": 0,
+  "lastGroupKey": "",
+  "updatedAt": 1797228294.050677
+}

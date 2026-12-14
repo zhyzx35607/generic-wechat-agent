@@ -1,0 +1,5 @@
+{
+  "accountId": "smoke-account",
+  "token": "offline-smoke-token",
+  "baseUrl": "http://127.0.0.1:35157"
+}

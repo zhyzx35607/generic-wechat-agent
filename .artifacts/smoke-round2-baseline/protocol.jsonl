@@ -1,0 +1,10 @@
+{"path": "/ilink/bot/getupdates", "body": {"get_updates_buf": "", "base_info": {"channel_version": "python-G4W-0.1"}}}
+{"path": "/ilink/bot/getupdates", "body": {"get_updates_buf": "offline-cursor", "base_info": {"channel_version": "python-G4W-0.1"}}}
+{"path": "/ilink/bot/getconfig", "body": {"ilink_user_id": "smoke-user", "context_token": "context-recovery", "base_info": {"channel_version": "python-G4W-0.2"}}}
+{"path": "/ilink/bot/sendtyping", "body": {"ilink_user_id": "smoke-user", "typing_ticket": "offline-ticket", "status": 1, "base_info": {"channel_version": "python-G4W-0.2"}}}
+{"path": "/ilink/bot/getconfig", "body": {"ilink_user_id": "smoke-user", "context_token": "context-recovery", "base_info": {"channel_version": "python-G4W-0.2"}}}
+{"path": "/ilink/bot/sendtyping", "body": {"ilink_user_id": "smoke-user", "typing_ticket": "offline-ticket", "status": 0, "base_info": {"channel_version": "python-G4W-0.2"}}}
+{"path": "/ilink/bot/getupdates", "body": {"get_updates_buf": "offline-cursor", "base_info": {"channel_version": "python-G4W-0.1"}}}
+{"path": "/ilink/bot/sendmessage", "body": {"msg": {"from_user_id": "", "to_user_id": "smoke-user", "client_id": "pycb-85037894-c915-5fba-871f-6c70c01caba1", "message_type": 2, "message_state": 2, "item_list": [{"type": 1, "text_item": {"text": "这是通过真实消息分发链路生成的离线验证回复"}}], "context_token": "context-recovery"}, "base_info": {"channel_version": "python-G4W-0.1"}}}
+{"path": "/ilink/bot/getupdates", "body": {"get_updates_buf": "offline-cursor", "base_info": {"channel_version": "python-G4W-0.1"}}}
+{"path": "/ilink/bot/getupdates", "body": {"get_updates_buf": "offline-cursor", "base_info": {"channel_version": "python-G4W-0.1"}}}
