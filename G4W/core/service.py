@@ -438,6 +438,7 @@ class G4WService:
             {
                 "text": message_text,
                 "userText": raw_user_text,
+                "groupId": _message_group_id(message),
                 "quotedMessage": quoted_message,
                 "messageId": message["messageId"],
                 "receivedAt": message.get("receivedAt", ""),
@@ -544,11 +545,15 @@ class G4WService:
                 for event in command_events:
                     command_payload = event.get("payload") or {}
                     command_text = str(command_payload.get("text") or "")
+                    command_binding = {
+                        **binding,
+                        "groupId": str(command_payload.get("groupId") or "").strip(),
+                    }
                     self.conversations.append(
                         binding["senderId"], "User", command_text,
                         timestamp=command_payload.get("receivedAt", ""), message_id=str(event["id"]),
                     )
-                    command_reply = self.commands.execute(binding, command_text)
+                    command_reply = self.commands.execute(command_binding, command_text)
                     prefix = format_deferred_reply_batch(command_payload.get("deferredReplies") or []) if command_payload.get("deferredReplies") else ""
                     if command_reply:
                         self.outbox.prepare(
@@ -933,6 +938,8 @@ def group_trigger_allows(message: dict, entry: dict) -> bool:
         return False
     if mode == "always":
         return True
+    if mode == "reply":
+        return isinstance(message.get("quotedMessage"), dict)
     text = str(message.get("text") or "").casefold()
     if mode == "keyword":
         return any(

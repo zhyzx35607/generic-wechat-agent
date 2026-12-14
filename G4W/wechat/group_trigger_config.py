@@ -16,7 +16,7 @@ DEFAULT_ENTRY: dict[str, Any] = {
     "bot_alias": "",
 }
 DEFAULT_CONFIG: dict[str, Any] = {"version": 1, "groups": {}}
-TRIGGER_MODES = {"mention", "keyword", "always", "disabled"}
+TRIGGER_MODES = {"mention", "reply", "keyword", "always", "disabled"}
 
 _FIELD_ALIASES = {
     "enabled": ("enabled",),
@@ -147,10 +147,21 @@ class GroupTriggerStore:
         if not isinstance(patch, dict):
             raise ValueError("Group trigger configuration patch must be an object.")
 
+        normalized_patch = {
+            name: copy.deepcopy(value)
+            for name, value in patch.items()
+            if not any(name in aliases for aliases in _FIELD_ALIASES.values())
+        }
+        for name, aliases in _FIELD_ALIASES.items():
+            for alias in aliases:
+                if alias in patch:
+                    normalized_patch[name] = copy.deepcopy(patch[alias])
+                    break
+
         def apply(config: dict[str, Any]) -> dict[str, Any]:
             current = config["groups"].get(key, normalize_entry(DEFAULT_ENTRY))
             merged = copy.deepcopy(current)
-            merged.update(copy.deepcopy(patch))
+            merged.update(copy.deepcopy(normalized_patch))
             entry = normalize_entry(merged)
             config["groups"][key] = entry
             return copy.deepcopy(entry)

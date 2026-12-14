@@ -104,11 +104,18 @@ def test_group_trigger_store_crud_persists_across_instances_and_returns_copies(t
     assert updated["wake_words"] == ["你好"]
     assert store.is_enabled("room-a") is False
 
+    canonical_wins = store.update(
+        "room-a",
+        {"trigger_mode": "mention", "triggerMode": "always", "wake_words": ["canonical"], "wakeWords": ["alias"]},
+    )
+    assert canonical_wins["trigger_mode"] == "mention"
+    assert canonical_wins["wake_words"] == ["canonical"]
+
     fresh = GroupTriggerStore(tmp_path)
     assert fresh.get_for_group("room-a") == {
         "enabled": False,
-        "trigger_mode": "keyword",
-        "wake_words": ["你好"],
+        "trigger_mode": "mention",
+        "wake_words": ["canonical"],
         "bot_alias": "assistant",
         "custom": {"priority": 2},
     }
@@ -116,8 +123,8 @@ def test_group_trigger_store_crud_persists_across_instances_and_returns_copies(t
         {
             "group_id": "room-a",
             "enabled": False,
-            "trigger_mode": "keyword",
-            "wake_words": ["你好"],
+            "trigger_mode": "mention",
+            "wake_words": ["canonical"],
             "bot_alias": "assistant",
             "custom": {"priority": 2},
         }

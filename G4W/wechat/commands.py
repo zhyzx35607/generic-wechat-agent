@@ -29,7 +29,7 @@ COMMAND_GROUPS = [
         ("👤", "/botname <botName>", "设置或查看机器人名字"),
     ]),
     ("👥", "群聊配置", [
-        ("🔔", "/群唤醒 status|mention|keyword <词1,词2>|always|off", "查看或设置当前群的唤醒方式（请由群管理员使用）"),
+        ("🔔", "/群唤醒 status|mention|reply|keyword <词1,词2>|always|off", "查看或设置当前群的唤醒方式（请由群管理员使用）"),
     ]),
     ("⚡️", "能力", [
         ("🤖", "/model", "查看当前模型"),
@@ -309,10 +309,14 @@ class CommandRouter:
 
             if action == "status":
                 if value:
-                    return "用法：/群唤醒 status | mention | keyword <词1,词2> | always | off"
+                    return "用法：/群唤醒 status | mention | reply | keyword <词1,词2> | always | off"
             elif action == "mention" and not value:
                 settings = self.service.group_triggers.update(
                     group_id, {"enabled": True, "trigger_mode": "mention"}
+                )
+            elif action == "reply" and not value:
+                settings = self.service.group_triggers.update(
+                    group_id, {"enabled": True, "trigger_mode": "reply"}
                 )
             elif action == "always" and not value:
                 settings = self.service.group_triggers.update(
@@ -331,7 +335,7 @@ class CommandRouter:
                     {"enabled": True, "trigger_mode": "keyword", "wake_words": wake_words},
                 )
             else:
-                return "用法：/群唤醒 status | mention | keyword <词1,词2> | always | off"
+                return "用法：/群唤醒 status | mention | reply | keyword <词1,词2> | always | off"
 
             mode = settings.get("trigger_mode", "mention")
             if not settings.get("enabled", True) or mode == "disabled":
@@ -341,6 +345,8 @@ class CommandRouter:
             elif mode == "keyword":
                 words = "、".join(settings.get("wake_words", [])) or "（未设置）"
                 description = f"关键词：{words}"
+            elif mode == "reply":
+                description = "回复带引用消息时响应"
             else:
                 alias = str(settings.get("bot_alias") or "").strip()
                 description = "提及机器人时响应" + (f"，或匹配别名「{alias}」" if alias else "")

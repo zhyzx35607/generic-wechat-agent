@@ -192,6 +192,10 @@ def test_unreadable_quote_does_not_defer_a_busy_round_reply(service_runtime):
         ({"text": "普通消息"}, {"trigger_mode": "always"}, True),
         ({"text": "please HELP"}, {"trigger_mode": "keyword", "wake_words": ["help"]}, True),
         ({"text": "普通消息"}, {"trigger_mode": "keyword", "wake_words": ["help"]}, False),
+        ({"text": "普通消息", "quotedMessage": {"text": "引用内容"}}, {"trigger_mode": "reply"}, True),
+        ({"text": "普通消息", "quotedMessage": None}, {"trigger_mode": "reply"}, False),
+        ({"text": "普通消息", "quotedMessage": {"text": "引用内容"}}, {"trigger_mode": "mention"}, False),
+        ({"text": "普通消息", "quotedMessage": {"text": "help"}}, {"trigger_mode": "keyword", "wake_words": ["help"]}, False),
         ({"text": "小助手你好"}, {"trigger_mode": "mention", "bot_alias": "小助手"}, True),
         ({"text": "普通消息", "botMentioned": True}, {"trigger_mode": "mention"}, True),
         ({"text": "普通消息"}, {"trigger_mode": "mention"}, False),
@@ -242,6 +246,28 @@ def test_group_trigger_only_filters_configured_groups_and_keeps_bookkeeping(serv
     assert service.events.find_by_dedupe_key(
         "wechat.user_message:account-1:private-message"
     ) is not None
+
+
+def test_group_trigger_commands_use_event_group_without_persisting_it(service_runtime):
+    service, _, _ = service_runtime
+    service._enqueue_inbound(inbound("group-a-command", "/群唤醒 keyword 猫", None) | {
+        "groupId": "room-a",
+    })
+    service._enqueue_inbound(inbound("group-b-command", "/群唤醒 always", None) | {
+        "groupId": "room-b",
+    })
+
+    binding_key = service.conversations.binding_key("account-1", "sender-1")
+    binding = service.conversations.get_binding(binding_key)
+    assert "groupId" not in binding
+    assert [event["payload"]["groupId"] for event in service.events.pending()] == ["room-a", "room-b"]
+
+    service.process_events(limit=2)
+
+    assert service.group_triggers.get("room-a")["trigger_mode"] == "keyword"
+    assert service.group_triggers.get("room-a")["wake_words"] == ["猫"]
+    assert service.group_triggers.get("room-b")["trigger_mode"] == "always"
+    assert "groupId" not in service.conversations.get_binding(binding_key)
 
 
 def test_commands_attachments_and_resource_pickup_bypass_group_trigger_gate(service_runtime):

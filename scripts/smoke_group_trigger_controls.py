@@ -134,6 +134,8 @@ class ILinkFixture:
         self.incoming = queue.Queue()
         self.sent = []
         self.consumed = set()
+        self.consumed_at = {}
+        self.poll_count = 0
         self.errors = []
         self.lock = threading.Lock()
         fixture = self
@@ -150,11 +152,15 @@ class ILinkFixture:
                     with fixture.lock:
                         append_json(root / "protocol.jsonl", {"path": self.path, "body": body})
                     if self.path == "/ilink/bot/getupdates":
+                        with fixture.lock:
+                            fixture.poll_count += 1
+                            poll_number = fixture.poll_count
                         try:
                             message = fixture.incoming.get(timeout=0.15)
                             messages = [message]
                             with fixture.lock:
                                 fixture.consumed.add(message["message_id"])
+                                fixture.consumed_at[message["message_id"]] = poll_number
                         except queue.Empty:
                             messages = []
                         result = {"ret": 0, "msgs": messages, "get_updates_buf": "offline-group-cursor"}
@@ -174,10 +180,15 @@ class ILinkFixture:
                     self.send_header("Content-Length", str(len(payload)))
                     self.end_headers()
                     self.wfile.write(payload)
+                except (BrokenPipeError, ConnectionResetError):
+                    return
                 except Exception as error:
                     with fixture.lock:
                         fixture.errors.append(str(error))
-                    self.send_error(500)
+                    try:
+                        self.send_error(500)
+                    except OSError:
+                        pass
 
         self.server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
         self.thread = threading.Thread(target=self.server.serve_forever, daemon=True)
@@ -192,7 +203,18 @@ class ILinkFixture:
         self.thread.join(timeout=5)
 
 
-def raw_message(message_id, text, *, bot_mentioned=False):
+def raw_message(message_id, text, *, bot_mentioned=False, quoted_text=None):
+    text_item = {"type": 1, "text_item": {"text": text}}
+    if quoted_text is not None:
+        text_item["ref_msg"] = {
+            "svr_id": f"quoted-{message_id}",
+            "message_item": {
+                "type": 1,
+                "msg_id": f"quoted-item-{message_id}",
+                "text_item": {"text": quoted_text},
+            },
+            "title": "离线引用摘要",
+        }
     return {
         "from_user_id": SENDER_ID,
         "message_id": message_id,
@@ -201,7 +223,7 @@ def raw_message(message_id, text, *, bot_mentioned=False):
         "create_time_ms": 1797210000000,
         "group_id": GROUP_ID,
         "bot_mentioned": bot_mentioned,
-        "item_list": [{"type": 1, "text_item": {"text": text}}],
+        "item_list": [text_item],
     }
 
 
@@ -253,8 +275,13 @@ def message_event(root, message_id):
     )
 
 
-def send_and_wait(fixture, process, root, message_id, text, *, bot_mentioned=False, sent_count, source, contains=""):
-    fixture.incoming.put(raw_message(message_id, text, bot_mentioned=bot_mentioned))
+def send_and_wait(
+    fixture, process, root, message_id, text, *, bot_mentioned=False,
+    quoted_text=None, sent_count, source, contains="",
+):
+    fixture.incoming.put(raw_message(
+        message_id, text, bot_mentioned=bot_mentioned, quoted_text=quoted_text,
+    ))
 
     def completed():
         event = message_event(root, message_id)
@@ -264,6 +291,14 @@ def send_and_wait(fixture, process, root, message_id, text, *, bot_mentioned=Fal
 
     event, sent = wait_for(completed, process, f"{message_id} delivered")
     assert event.get("type") == ("wechat.command" if text.lstrip().startswith("/") else "wechat.user_message")
+    assert event["payload"]["groupId"] == GROUP_ID
+    if quoted_text is not None:
+        assert event["payload"]["quotedMessage"] == {
+            "text": quoted_text,
+            "senderId": "",
+            "messageId": f"quoted-{message_id}",
+            "title": "离线引用摘要",
+        }
     outbound = next(item for item in sent if item.get("contextToken") == f"context-{message_id}")
     assert outbound["senderId"] == SENDER_ID
     assert outbound["source"] == source
@@ -277,10 +312,20 @@ def send_and_wait(fixture, process, root, message_id, text, *, bot_mentioned=Fal
     return event, outbound
 
 
-def expect_filtered(fixture, process, root, message_id, text, expected_sent_count):
-    fixture.incoming.put(raw_message(message_id, text))
-    wait_for(lambda: message_id in fixture.consumed, process, f"{message_id} polled")
-    time.sleep(0.35)
+def expect_filtered(
+    fixture, process, root, message_id, text, expected_sent_count, *,
+    bot_mentioned=False, quoted_text=None,
+):
+    fixture.incoming.put(raw_message(
+        message_id, text, bot_mentioned=bot_mentioned, quoted_text=quoted_text,
+    ))
+    wait_for(lambda: message_id in fixture.consumed_at, process, f"{message_id} polled")
+    consumed_poll = fixture.consumed_at[message_id]
+    wait_for(
+        lambda: fixture.poll_count > consumed_poll,
+        process,
+        f"{message_id} dispatch completed before next poll",
+    )
     assert message_event(root, message_id) is None, f"filtered group message created event: {message_id}"
     assert len(fixture.sent) == expected_sent_count, f"filtered group message sent a reply: {message_id}"
 
@@ -309,65 +354,86 @@ def replay(root):
         logs.append(log)
         wait_for(lambda: (root / "ready").exists(), process, "first service startup")
 
-        _, _ = send_and_wait(
-            fixture, process, root, "set-keyword", "/群唤醒 keyword 猫,狗",
-            sent_count=1, source="command", contains="关键词：猫、狗",
-        )
-        assert_group_config(root, "keyword", ["猫", "狗"])
-        outcomes.append({"messageId": "set-keyword", "mode": "keyword", "result": "configured"})
-
-        expect_filtered(fixture, process, root, "keyword-miss", "今天天气不错", 1)
-        event, _ = send_and_wait(
-            fixture, process, root, "keyword-hit", "我喜欢猫咪",
-            sent_count=2, source="conductor", contains=BOUNDARY_REPLY,
-        )
-        assert event["payload"]["userText"] == "我喜欢猫咪"
-        outcomes.append({"messageId": "keyword-hit", "eventId": event["id"], "result": "triggered"})
-
         send_and_wait(
             fixture, process, root, "set-mention", "/群唤醒 mention",
-            sent_count=3, source="command", contains="提及机器人时响应",
+            sent_count=1, source="command", contains="提及机器人时响应",
         )
         assert_group_config(root, "mention")
-        expect_filtered(fixture, process, root, "mention-miss", "普通群消息", 3)
+        expect_filtered(
+            fixture, process, root, "mention-miss", "普通群消息", 1,
+            quoted_text="被引用内容",
+        )
         event, _ = send_and_wait(
             fixture, process, root, "mention-hit", "请帮忙看看", bot_mentioned=True,
-            sent_count=4, source="conductor", contains=BOUNDARY_REPLY,
+            sent_count=2, source="conductor", contains=BOUNDARY_REPLY,
         )
         assert event["payload"]["userText"] == "请帮忙看看"
-        outcomes.append({"messageId": "mention-hit", "eventId": event["id"], "result": "triggered"})
+        outcomes.append({"messageId": "mention-hit", "mode": "mention", "eventId": event["id"], "result": "triggered"})
 
-        send_and_wait(
-            fixture, process, root, "set-always", "/群唤醒 always",
-            sent_count=5, source="command", contains="始终响应群内消息",
-        )
-        assert_group_config(root, "always")
-        event, _ = send_and_wait(
-            fixture, process, root, "always-hit", "不含唤醒词也会回复",
-            sent_count=6, source="conductor", contains=BOUNDARY_REPLY,
-        )
-        assert event["payload"]["userText"] == "不含唤醒词也会回复"
-        outcomes.append({"messageId": "always-hit", "eventId": event["id"], "result": "triggered"})
-
-        send_and_wait(
-            fixture, process, root, "query-status", "/群唤醒 status",
-            sent_count=7, source="command", contains="始终响应群内消息",
-        )
         stop_service(process, log, root)
-
         process, log, log_path = start_service(root, base_url, 2)
         processes.append(process)
         logs.append(log)
-        wait_for(lambda: (root / "ready").exists(), process, "restarted service startup")
-        assert_group_config(root, "always")
-        event, _ = send_and_wait(
-            fixture, process, root, "after-restart", "重启后仍然响应",
-            sent_count=8, source="conductor", contains=BOUNDARY_REPLY,
+        wait_for(lambda: (root / "ready").exists(), process, "mention-mode service restart")
+        assert_group_config(root, "mention")
+        expect_filtered(
+            fixture, process, root, "mention-miss-after-restart", "普通群消息", 2,
+            quoted_text="被引用内容",
         )
-        assert event["payload"]["userText"] == "重启后仍然响应"
+        event, _ = send_and_wait(
+            fixture, process, root, "mention-hit-after-restart", "重启后提及仍响应",
+            bot_mentioned=True, sent_count=3, source="conductor", contains=BOUNDARY_REPLY,
+        )
+        assert event["payload"]["userText"] == "重启后提及仍响应"
+        outcomes.append({"messageId": "mention-hit-after-restart", "mode": "mention", "eventId": event["id"], "result": "triggered"})
+        send_and_wait(
+            fixture, process, root, "set-reply", "/群唤醒 reply",
+            sent_count=4, source="command", contains="回复带引用消息时响应",
+        )
+        assert_group_config(root, "reply")
+        stop_service(process, log, root)
+
+        process, log, log_path = start_service(root, base_url, 3)
+        processes.append(process)
+        logs.append(log)
+        wait_for(lambda: (root / "ready").exists(), process, "reply-mode service restart")
+        assert_group_config(root, "reply")
+        expect_filtered(
+            fixture, process, root, "reply-miss-after-restart", "普通群消息",
+            4, bot_mentioned=True,
+        )
+        event, _ = send_and_wait(
+            fixture, process, root, "reply-hit-after-restart", "回复内容",
+            quoted_text="被引用的原消息", sent_count=5, source="conductor",
+            contains=BOUNDARY_REPLY,
+        )
+        assert event["payload"]["userText"] == "回复内容"
+        outcomes.append({"messageId": "reply-hit-after-restart", "mode": "reply", "eventId": event["id"], "result": "triggered"})
+        send_and_wait(
+            fixture, process, root, "set-keyword", "/群唤醒 keyword 猫,狗",
+            sent_count=6, source="command", contains="关键词：猫、狗",
+        )
+        assert_group_config(root, "keyword", ["猫", "狗"])
+        stop_service(process, log, root)
+
+        process, log, log_path = start_service(root, base_url, 4)
+        processes.append(process)
+        logs.append(log)
+        wait_for(lambda: (root / "ready").exists(), process, "keyword-mode service restart")
+        assert_group_config(root, "keyword", ["猫", "狗"])
+        expect_filtered(
+            fixture, process, root, "keyword-miss-after-restart", "普通群消息", 6,
+            bot_mentioned=True, quoted_text="猫",
+        )
+        event, _ = send_and_wait(
+            fixture, process, root, "keyword-hit-after-restart", "重启后仍然匹配猫咪",
+            sent_count=7, source="conductor", contains=BOUNDARY_REPLY,
+        )
+        assert event["payload"]["userText"] == "重启后仍然匹配猫咪"
+        outcomes.append({"messageId": "keyword-hit-after-restart", "mode": "keyword", "eventId": event["id"], "result": "triggered"})
         send_and_wait(
             fixture, process, root, "query-after-restart", "/群唤醒 status",
-            sent_count=9, source="command", contains="始终响应群内消息",
+            sent_count=8, source="command", contains="关键词：猫、狗",
         )
         stop_service(process, log, root)
         assert not fixture.errors, fixture.errors
@@ -378,7 +444,7 @@ def replay(root):
             "sessionInputs": len(read_json_lines(root / "session-inputs.jsonl")),
             "outboundMessages": len(fixture.sent),
             "modelCalls": 0,
-            "persistedConfig": assert_group_config(root, "always"),
+            "persistedConfig": assert_group_config(root, "keyword", ["猫", "狗"]),
             "boundary": "真实 G4WService.run/WeixinChannel normalize 与本地 iLink HTTP 回放；Conductor 使用离线 put_task 记录器，未测试模型理解效果",
         }
         (root / "result.json").write_text(json.dumps(result, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
