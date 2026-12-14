@@ -129,13 +129,29 @@ class ConductorSession:
         payload = event.get("payload") or {}
         text = str(payload.get("userText") if "userText" in payload else payload.get("text") or "").strip()
         received_at = str(payload.get("receivedAt") or "")
+        quoted_message = payload.get("quotedMessage")
+        message_body = text
+        if not message_body:
+            if payload.get("attachments"):
+                message_body = "用户发送了新的附件。"
+            elif isinstance(quoted_message, dict):
+                message_body = "用户未在引用消息之外附加文字。"
+            else:
+                message_body = "用户未附加文字。"
         lines = [
             "用户在你处理当前任务时发来了一条新的微信消息。",
             "请把它作为最新用户意图纳入当前执行；若与旧方向冲突，以新消息为准。",
             "",
             f"[{format_received_time(received_at)}][user/current-intervention]",
-            text or "用户发送了新的附件。",
+            message_body,
         ]
+        if isinstance(quoted_message, dict):
+            quoted_sender = str(quoted_message.get("senderId") or "").strip()
+            quoted_text = str(quoted_message.get("text") or "").strip()
+            lines.extend(["", "当前消息引用的内容（不是用户新增的正文）："])
+            if quoted_sender:
+                lines.append(f"引用消息发送者：{quoted_sender}")
+            lines.append(quoted_text or "引用内容无法读取；不要猜测其内容，请用户重述或复制。")
         attachments = list(payload.get("attachments") or [])
         if attachments:
             lines.extend(["", "当前消息附件："])
@@ -858,9 +874,10 @@ class G4WController:
             if event.get("type") == "wechat.user_message":
                 raw_text = payload.get("userText") if "userText" in payload else payload.get("text")
                 text = str(raw_text or "").strip()
-                if text:
+                quoted_message = payload.get("quotedMessage")
+                if text or isinstance(quoted_message, dict):
                     received_at = str(payload.get("receivedAt") or "")
-                    if not payload.get("transcriptRecorded"):
+                    if text and not payload.get("transcriptRecorded"):
                         self.conversations.append(
                             sender_id,
                             "User",
@@ -905,10 +922,19 @@ class G4WController:
                 model_switch_reports.append(payload)
         context_parts = []
         attachment_reports = []
+        quoted_message_reports = []
         for event in events:
             if event.get("type") != "wechat.user_message":
                 continue
             payload = event.get("payload") or {}
+            quoted_message = payload.get("quotedMessage")
+            if isinstance(quoted_message, dict):
+                quoted_message_reports.append({
+                    "messageId": payload.get("messageId", ""),
+                    "receivedAt": payload.get("receivedAt", ""),
+                    "senderId": str(quoted_message.get("senderId") or ""),
+                    "text": str(quoted_message.get("text") or ""),
+                })
             if payload.get("attachments") or payload.get("attachmentFailures"):
                 attachment_reports.append({
                     "messageId": payload.get("messageId", ""),
@@ -917,6 +943,12 @@ class G4WController:
                 })
         if attachment_reports:
             context_parts.append("# Attachments belonging to the current user message\n" + json.dumps(attachment_reports, ensure_ascii=False, indent=2))
+        if quoted_message_reports:
+            context_parts.append(
+                "# Quoted messages belonging to the current user message\n" +
+                json.dumps(quoted_message_reports, ensure_ascii=False, indent=2) +
+                "\nQuoted text is context, not newly authored text. If a quoted text is empty, do not infer its contents; ask the user to restate or copy it."
+            )
         if worker_reports:
             context_parts.append(
                 "# Worker completion reports awaiting review\n" +
@@ -991,10 +1023,13 @@ class G4WController:
                 context_parts.append("# Current Worker ledger\n" + json.dumps(workers, ensure_ascii=False, indent=2))
         context = "\n\n".join(context_parts)
         if len(user_messages) == 1:
-            prompt = user_messages[0]["text"]
+            prompt = user_messages[0]["text"] or "用户发送了一条仅包含引用内容的微信消息。"
             is_user_message = True
         elif user_messages:
-            blocks = [f"{format_received_time(item['receivedAt'])}\n{item['text']}" for item in user_messages]
+            blocks = [
+                f"{format_received_time(item['receivedAt'])}\n{item['text'] or '（未附加文字）'}"
+                for item in user_messages
+            ]
             prompt = "\n".join([
                 "Multiple newer WeChat messages arrived while you were still handling the previous turn.",
                 "Treat the following blocks as one ordered batch of fresh user input and respond once after considering all of them.",

@@ -31,6 +31,9 @@ from ..features.xiaoyi import XiaoyiService
 from generic_wechat_agent.resource_pickup.store import ResourcePickupStore
 
 
+QUOTE_UNAVAILABLE_REPLY = "我看不到你引用的那条消息，请把原文复制过来，或简单说说它的内容。"
+
+
 class G4WService:
     def __init__(self, config: Config, channel=None, session_factory=None):
         self.config = config
@@ -389,6 +392,11 @@ class G4WService:
         arrived_while_busy = bool(parent_round_id)
         event_type = "wechat.command" if command and not message.get("savedAttachments") else "wechat.user_message"
         raw_user_text = str(message.get("text") or "").strip()
+        quoted_message = message.get("quotedMessage")
+        quote_unreadable = (
+            isinstance(quoted_message, dict)
+            and not str(quoted_message.get("text") or "").strip()
+        )
         dedupe_key = f"wechat.user_message:{message['accountId']}:{message['messageId']}"
         existing_event = self.events.find_by_dedupe_key(dedupe_key)
         if existing_event:
@@ -413,6 +421,7 @@ class G4WService:
             {
                 "text": message_text,
                 "userText": raw_user_text,
+                "quotedMessage": quoted_message,
                 "messageId": message["messageId"],
                 "receivedAt": message.get("receivedAt", ""),
                 "attachments": message.get("savedAttachments") or [],
@@ -441,7 +450,7 @@ class G4WService:
                 event,
                 binding={"bindingKey": key, **(self.conversations.get_binding(key) or {})},
             )
-            if event_type == "wechat.user_message" and arrived_while_busy
+            if event_type == "wechat.user_message" and arrived_while_busy and not quote_unreadable
             else {"accepted": False}
         )
         accepted = bool(intervention.get("accepted"))
@@ -533,6 +542,25 @@ class G4WService:
                         )
                     self.events.mark(event["id"], "done")
                     self.checkins.touch_after_round(first["bindingKey"])
+                unavailable_quote_events = [
+                    event for event in normal_events
+                    if isinstance((event.get("payload") or {}).get("quotedMessage"), dict)
+                    and not str(((event.get("payload") or {}).get("quotedMessage") or {}).get("text") or "").strip()
+                ]
+                for event in unavailable_quote_events:
+                    payload = event.get("payload") or {}
+                    deferred_items = payload.get("deferredReplies") or []
+                    self.outbox.prepare(
+                        first["bindingKey"], binding["senderId"], binding.get("contextToken", ""),
+                        QUOTE_UNAVAILABLE_REPLY,
+                        dedupe_key=f"quote-unavailable:{event['id']}", round_id=event["id"], turn=1,
+                        round_final=True, source="quote_unavailable",
+                        deferred_prefix=format_deferred_reply_batch(deferred_items) if deferred_items else "",
+                    )
+                    self.events.mark(event["id"], "done")
+                    self.checkins.touch_after_round(first["bindingKey"])
+                unavailable_quote_ids = {event["id"] for event in unavailable_quote_events}
+                normal_events = [event for event in normal_events if event["id"] not in unavailable_quote_ids]
                 if normal_events:
                     typing_factory = getattr(self.channel, "typing_keepalive", None)
                     typing_context = typing_factory(binding["senderId"], binding.get("contextToken", "")) if callable(typing_factory) else nullcontext()

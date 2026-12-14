@@ -272,8 +272,23 @@ class WeixinChannel:
                 text = str((item.get("voice_item") or {}).get("text") or "").strip()
                 if text:
                     break
+        quoted_message = None
+        for item in items:
+            reference = item.get("ref_msg")
+            if not isinstance(reference, dict):
+                continue
+            if quoted_message is None:
+                quoted_message = {"text": "", "senderId": ""}
+            referenced_item = reference.get("message_item") or {}
+            if not isinstance(referenced_item, dict) or quoted_message["text"]:
+                continue
+            quoted_text = str((referenced_item.get("text_item") or {}).get("text") or "").strip()
+            if not quoted_text:
+                quoted_text = str((referenced_item.get("voice_item") or {}).get("text") or "").strip()
+            if quoted_text:
+                quoted_message["text"] = quoted_text
         attachments = extract_attachments(items)
-        if not text and not attachments:
+        if not text and not attachments and quoted_message is None:
             return None
         message_id = str(raw.get("message_id") or raw.get("client_id") or f"{sender_id}:{raw.get('create_time_ms', 0)}")
         runtime = self.runtime.read()
@@ -289,7 +304,7 @@ class WeixinChannel:
         self.runtime.update(remember)
         created_ms = int(raw.get("create_time_ms", 0) or 0)
         received_at = datetime.fromtimestamp(created_ms / 1000, timezone.utc).isoformat() if created_ms > 0 else datetime.now(timezone.utc).isoformat()
-        return {"accountId": account_id, "senderId": sender_id, "contextToken": context_token, "messageId": message_id, "text": text, "attachments": attachments, "receivedAt": received_at}
+        return {"accountId": account_id, "senderId": sender_id, "contextToken": context_token, "messageId": message_id, "text": text, "quotedMessage": quoted_message, "attachments": attachments, "receivedAt": received_at}
 
     def send_text(self, sender_id: str, text: str, context_token: str = "", delivery_id: str = "", round_id: str = "", round_final: bool = True, source: str = "conductor", turn: int = 1, deferred_kind: str = "plain_reply", preserve_block: bool = False) -> dict:
         account = self.resolve_account()
