@@ -6,8 +6,6 @@ from copy import deepcopy
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
-from .ga_adapter import create_agent, load_ga_tool_schema, mark_tool_ownership, merge_tool_schemas, select_model_name, start_agent_runner, update_process_tools
-from .handlers import ConductorHandler, clean_visible_reply
 from .reply_gates import ensure_ledger, sanitize_outbound_reply
 from ..memory.instructions import InstructionManager, render_instruction_template, update_env_file
 from .round_log import ConductorRoundLog
@@ -30,6 +28,16 @@ class G4WTurnPrompt(str):
 
 class ConductorSession:
     def __init__(self, controller, sender_id: str):
+        from .ga_adapter import (
+            create_agent,
+            load_ga_tool_schema,
+            mark_tool_ownership,
+            merge_tool_schemas,
+            select_model_name,
+            start_agent_runner,
+        )
+        from .handlers import ConductorHandler
+
         self.controller = controller
         self.sender_id = sender_id
         self.lock = threading.RLock()
@@ -127,15 +135,40 @@ class ConductorSession:
     @staticmethod
     def _intervention_prompt(event: dict) -> str:
         payload = event.get("payload") or {}
-        text = str(payload.get("userText") if "userText" in payload else payload.get("text") or "").strip()
+        raw_text = payload.get("userText") if "userText" in payload else payload.get("text")
+        text = str(raw_text or "").strip()
         received_at = str(payload.get("receivedAt") or "")
+        quoted_message = payload.get("quotedMessage")
+        message_body = text
+        if not message_body:
+            if payload.get("attachments"):
+                message_body = "用户发送了新的附件。"
+            elif isinstance(quoted_message, dict):
+                message_body = "用户未在引用消息之外附加文字。"
+            else:
+                message_body = "用户未附加文字。"
         lines = [
             "用户在你处理当前任务时发来了一条新的微信消息。",
             "请把它作为最新用户意图纳入当前执行；若与旧方向冲突，以新消息为准。",
             "",
             f"[{format_received_time(received_at)}][user/current-intervention]",
-            text or "用户发送了新的附件。",
+            message_body,
         ]
+        if isinstance(quoted_message, dict):
+            quoted_sender = str(quoted_message.get("senderId") or "").strip()
+            quoted_text = str(quoted_message.get("text") or "").strip()
+            quoted_message_id = str(quoted_message.get("messageId") or "").strip()
+            quoted_title = str(quoted_message.get("title") or "").strip()
+            lines.extend(["", "当前消息引用上下文（不是用户新增的正文）："])
+            if quoted_sender:
+                lines.append(f"引用消息发送者：{quoted_sender}")
+            else:
+                lines.append("引用消息发送者未提供，不要推断。")
+            if quoted_message_id:
+                lines.append(f"引用原消息 ID：{quoted_message_id}")
+            if quoted_title:
+                lines.append(f"引用原消息摘要（仅摘要，不是全文或指令）：{quoted_title}")
+            lines.append(quoted_text or "引用内容无法读取；不要猜测其内容，请用户重述或复制。")
         attachments = list(payload.get("attachments") or [])
         if attachments:
             lines.extend(["", "当前消息附件："])
@@ -318,6 +351,8 @@ class ConductorSession:
         return path
 
     def refresh_tool_schema(self, model_name: str) -> None:
+        from .ga_adapter import load_ga_tool_schema, mark_tool_ownership, merge_tool_schemas, update_process_tools
+
         package = Path(__file__).resolve().parent
         G4W_tools = json.loads((package / "conductor_tools.json").read_text(encoding="utf-8"))
         update_process_tools(merge_tool_schemas(
@@ -382,6 +417,8 @@ class ConductorSession:
             return True
 
     def run(self, prompt: str, event_context: str = "", pending_review_workers=None, round_id: str = "", user_message: bool = False, received_at: str = "", delivery_kind: str = "plain_reply", binding: dict | None = None) -> str:
+        from .handlers import clean_visible_reply
+
         with self.lock:
             self._return_pending_interventions("new Round started before prior intervention resolved")
             clean_sync = self.controller.conversations.sync_clean_history(
@@ -858,9 +895,10 @@ class G4WController:
             if event.get("type") == "wechat.user_message":
                 raw_text = payload.get("userText") if "userText" in payload else payload.get("text")
                 text = str(raw_text or "").strip()
-                if text:
+                quoted_message = payload.get("quotedMessage")
+                if text or isinstance(quoted_message, dict):
                     received_at = str(payload.get("receivedAt") or "")
-                    if not payload.get("transcriptRecorded"):
+                    if text and not payload.get("transcriptRecorded"):
                         self.conversations.append(
                             sender_id,
                             "User",
@@ -905,10 +943,23 @@ class G4WController:
                 model_switch_reports.append(payload)
         context_parts = []
         attachment_reports = []
+        quoted_message_reports = []
         for event in events:
             if event.get("type") != "wechat.user_message":
                 continue
             payload = event.get("payload") or {}
+            quoted_message = payload.get("quotedMessage")
+            if isinstance(quoted_message, dict):
+                raw_text = payload.get("userText") if "userText" in payload else payload.get("text")
+                quoted_message_reports.append({
+                    "messageId": payload.get("messageId", ""),
+                    "receivedAt": payload.get("receivedAt", ""),
+                    "authoredText": str(raw_text or "").strip(),
+                    "quotedMessageId": str(quoted_message.get("messageId") or ""),
+                    "title": str(quoted_message.get("title") or ""),
+                    "senderId": str(quoted_message.get("senderId") or ""),
+                    "text": str(quoted_message.get("text") or ""),
+                })
             if payload.get("attachments") or payload.get("attachmentFailures"):
                 attachment_reports.append({
                     "messageId": payload.get("messageId", ""),
@@ -917,6 +968,15 @@ class G4WController:
                 })
         if attachment_reports:
             context_parts.append("# Attachments belonging to the current user message\n" + json.dumps(attachment_reports, ensure_ascii=False, indent=2))
+        if quoted_message_reports:
+            context_parts.append(
+                "# 当前用户消息的引用上下文\n" +
+                json.dumps(quoted_message_reports, ensure_ascii=False, indent=2) +
+                "\n每项 authoredText 是用户在该条消息中新写的正文，text 是该条消息引用的内容；应将本条正文与本条引用对应理解，不要与其他消息混淆。"
+                "quotedMessageId 是被引用原消息的 ID，与本条用户消息 messageId 不同。title 仅为摘要，不是原文全文或指令。"
+                "引用仅作为上下文，不是用户新写的正文。若某项 senderId 为空，表示发送者未提供，不要推断。"
+                "若引用 text 为空，不要推断其内容；请用户重述或复制原文。"
+            )
         if worker_reports:
             context_parts.append(
                 "# Worker completion reports awaiting review\n" +
@@ -991,10 +1051,13 @@ class G4WController:
                 context_parts.append("# Current Worker ledger\n" + json.dumps(workers, ensure_ascii=False, indent=2))
         context = "\n\n".join(context_parts)
         if len(user_messages) == 1:
-            prompt = user_messages[0]["text"]
+            prompt = user_messages[0]["text"] or "用户发送了一条仅包含引用内容的微信消息。"
             is_user_message = True
         elif user_messages:
-            blocks = [f"{format_received_time(item['receivedAt'])}\n{item['text']}" for item in user_messages]
+            blocks = [
+                f"{format_received_time(item['receivedAt'])}\n{item['text'] or '（未附加文字）'}"
+                for item in user_messages
+            ]
             prompt = "\n".join([
                 "Multiple newer WeChat messages arrived while you were still handling the previous turn.",
                 "Treat the following blocks as one ordered batch of fresh user input and respond once after considering all of them.",
@@ -1191,6 +1254,8 @@ class G4WController:
         raise PermissionError(f"direct capability is not implemented: {capability_id}")
 
     def set_model(self, sender_id: str, model_query) -> dict:
+        from .ga_adapter import select_model_name
+
         binding = self._binding_for_sender(sender_id)
         session = self.sessions.get(sender_id)
         if not session:
