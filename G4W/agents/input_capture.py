@@ -100,6 +100,8 @@ class InputCaptureStore:
             "contextSources": {
                 "isUserMessage": bool(context.get("isUserMessage")),
                 "pureUserMessage": context.get("pureUserMessage", ""),
+                "userMessageContexts": copy.deepcopy(context.get("userMessageContexts") or []),
+                "interventions": copy.deepcopy(context.get("interventions") or []),
                 "note": "submittedRequest is the normalized model input. Diagnostic duplicate renderings are intentionally omitted.",
             },
         }

@@ -32,6 +32,42 @@ def _is_timeout(error: Exception) -> bool:
     return False
 
 
+def _mentioned_user_ids(raw: dict, items: list[dict]) -> list[str]:
+    sources = [raw]
+    for item in items:
+        if not isinstance(item, dict):
+            continue
+        sources.append(item)
+        for key in ("text_item", "voice_item"):
+            payload = item.get(key)
+            if isinstance(payload, dict):
+                sources.append(payload)
+    mentioned = []
+    seen = set()
+    for source in sources:
+        for key in ("mentioned_user_ids", "mentionedUserIds"):
+            values = source.get(key)
+            if not isinstance(values, list):
+                continue
+            for value in values:
+                if not isinstance(value, str):
+                    continue
+                user_id = value.strip()
+                if user_id and user_id not in seen:
+                    mentioned.append(user_id)
+                    seen.add(user_id)
+    return mentioned
+
+
+def _quoted_sender_id(reference: dict, referenced_item: dict) -> str:
+    for source in (referenced_item, reference):
+        for key in ("from_user_id", "sender_id", "senderId", "fromUserId"):
+            value = source.get(key)
+            if isinstance(value, str) and value.strip():
+                return value.strip()
+    return ""
+
+
 def _post(base_url: str, endpoint: str, token: str, payload: dict, timeout: int = 15, timeout_is_empty: bool = False) -> dict:
     url = urllib.parse.urljoin(base_url.rstrip("/") + "/", endpoint)
     body = json.dumps(payload, ensure_ascii=False).encode("utf-8")
@@ -212,16 +248,20 @@ class WeixinChannel:
         ]
         if not pending:
             pending = list(message.get("attachments") or [])
+        retry_message = {
+            key: message.get(key) for key in (
+                "accountId", "senderId", "contextToken", "messageId", "text", "receivedAt"
+            )
+        }
+        for key in ("groupId", "quotedMessage", "mentionedUserIds", "botMentioned", "botUserId"):
+            if key in message:
+                retry_message[key] = message[key]
         job = {
             "id": f"attachment:{message.get('accountId')}:{message.get('messageId')}",
             "status": "pending",
             "attempts": 0,
             "nextAttemptAt": time.time() + 2,
-            "message": {
-                key: message.get(key) for key in (
-                    "accountId", "senderId", "contextToken", "messageId", "text", "receivedAt"
-                )
-            },
+            "message": retry_message,
             "pendingAttachments": pending,
             "savedAttachments": list(message.get("savedAttachments") or []),
             "lastFailures": list(message.get("attachmentFailures") or []),
@@ -324,12 +364,14 @@ class WeixinChannel:
                 referenced_item = {}
             server_id = str(reference.get("svr_id") or "").strip()
             item_id = str(referenced_item.get("msg_id") or "").strip()
+            if not item_id:
+                item_id = str(referenced_item.get("message_id") or "").strip()
             quoted_text = str((referenced_item.get("text_item") or {}).get("text") or "").strip()
             if not quoted_text:
                 quoted_text = str((referenced_item.get("voice_item") or {}).get("text") or "").strip()
             quoted_message = {
                 "text": quoted_text,
-                "senderId": "",
+                "senderId": _quoted_sender_id(reference, referenced_item),
                 "messageId": server_id or item_id,
                 "title": str(reference.get("title") or "").strip(),
             }
@@ -354,7 +396,7 @@ class WeixinChannel:
             seen_ids.add(message_id)
         created_ms = int(raw.get("create_time_ms", 0) or 0)
         received_at = datetime.fromtimestamp(created_ms / 1000, timezone.utc).isoformat() if created_ms > 0 else datetime.now(timezone.utc).isoformat()
-        normalized = {"accountId": account_id, "senderId": sender_id, "contextToken": context_token, "messageId": message_id, "text": text, "quotedMessage": quoted_message, "attachments": attachments, "receivedAt": received_at}
+        normalized = {"accountId": account_id, "senderId": sender_id, "contextToken": context_token, "messageId": message_id, "text": text, "quotedMessage": quoted_message, "mentionedUserIds": _mentioned_user_ids(raw, items), "attachments": attachments, "receivedAt": received_at}
         group_id = raw.get("group_id", raw.get("groupId"))
         if group_id is not None and not isinstance(group_id, bool) and str(group_id).strip():
             normalized["groupId"] = str(group_id).strip()
