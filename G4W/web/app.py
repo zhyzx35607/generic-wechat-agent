@@ -32,7 +32,10 @@ from generic_wechat_agent.coupon_redemption import CouponRedemptionStore
 from generic_wechat_agent.conversation_labels import ConversationLabelStore
 from generic_wechat_agent.conversation_drafts.store import ConversationDraftStore
 from generic_wechat_agent.conversation_search import search_messages
-from generic_wechat_agent.conversation_todos import extract_conversation_todos
+from generic_wechat_agent.conversation_todos import (
+    draft_conversation_followup,
+    extract_conversation_todos,
+)
 from generic_wechat_agent.quick_replies import QuickReplyStore
 from generic_wechat_agent.faq_handoff.catalog import FAQCatalog
 from generic_wechat_agent.faq_handoff.handoff import HandoffStore
@@ -243,6 +246,10 @@ class ServiceInboxFollowUpInput(BaseModel):
 class ServiceInboxReplyInput(BaseModel):
     text: str = Field(min_length=1, max_length=4000)
     operator: str = Field(default="控制台客服", min_length=1, max_length=120)
+
+
+class ServiceInboxTodoFollowUpDraftInput(BaseModel):
+    source_message_ids: list[str] = Field(min_length=1, max_length=100)
 
 
 class ScheduledMessageInput(BaseModel):
@@ -1427,6 +1434,51 @@ def create_app(
         if not messages:
             return {"notice": "没有可用于整理的消息。", "items": []}
         return extract_conversation_todos(messages)
+
+    @app.post(
+        "/api/service-inbox/{conversation_id}/todos/followup-draft",
+        dependencies=web_access,
+    )
+    async def draft_service_inbox_conversation_followup(
+        conversation_id: str,
+        payload: ServiceInboxTodoFollowUpDraftInput,
+    ):
+        conversation = service_inbox.get_conversation(conversation_id)
+        if conversation is None:
+            raise KeyError(f"未找到咨询：{conversation_id}")
+
+        source_message_ids = payload.source_message_ids
+        if any(not message_id.strip() for message_id in source_message_ids):
+            raise HTTPException(status_code=422, detail="来源消息 ID 不能为空。")
+        if len(set(source_message_ids)) != len(source_message_ids):
+            raise HTTPException(status_code=422, detail="来源消息 ID 不能重复。")
+
+        extracted = extract_conversation_todos(conversation.get("messages") or [])
+        items_by_source_id: dict[str, dict[str, str]] = {}
+        ambiguous_source_ids: set[str] = set()
+        for item in extracted["items"]:
+            source_message_id = item["source_message_id"]
+            if not source_message_id.strip():
+                continue
+            if source_message_id in items_by_source_id:
+                ambiguous_source_ids.add(source_message_id)
+            else:
+                items_by_source_id[source_message_id] = item
+
+        if any(
+            message_id not in items_by_source_id or message_id in ambiguous_source_ids
+            for message_id in source_message_ids
+        ):
+            raise HTTPException(
+                status_code=422,
+                detail="所选来源消息不属于当前会话的有效待办。",
+            )
+
+        selected_items = [items_by_source_id[message_id] for message_id in source_message_ids]
+        return {
+            "draft": draft_conversation_followup(selected_items),
+            "items": selected_items,
+        }
 
     @app.post("/api/service-inbox/{conversation_id}/pin", dependencies=web_access)
     async def pin_service_inbox_conversation(conversation_id: str):

@@ -1851,6 +1851,8 @@
   let serviceInboxScheduledEditor = null;
   const serviceInboxTodoResults = new Map();
   let serviceInboxTodoRequestId = 0;
+  const serviceInboxTodoFollowupDrafts = new Map();
+  let serviceInboxTodoFollowupDraftRequestId = 0;
   let serviceInboxSelectionGeneration = 0;
   let serviceReplySnippetCategories = [];
   let serviceReplySnippets = [];
@@ -1907,11 +1909,23 @@
   const serviceInboxTodoKey = (operator, conversationId) => JSON.stringify([operator, conversationId]);
   const renderServiceInboxTodoResults = (container, result, identity) => {
     container.replaceChildren();
+    const items = Array.isArray(result?.items) ? result.items : [];
+    const followupDraftKey = serviceInboxDraftKey(identity.operator, identity.conversationId);
+    const followupDraftState = serviceInboxTodoFollowupDrafts.get(followupDraftKey) || {
+      selectedSourceMessageIds: [], draft: "", loading: false, error: "", requestId: 0,
+    };
+    const availableSourceMessageIds = new Set(items
+      .map((item) => String(item?.source_message_id || "").trim())
+      .filter(Boolean));
+    followupDraftState.selectedSourceMessageIds = followupDraftState.selectedSourceMessageIds
+      .filter((sourceMessageId) => availableSourceMessageIds.has(sourceMessageId));
+    serviceInboxTodoFollowupDrafts.set(followupDraftKey, followupDraftState);
     const notice = document.createElement("p");
     notice.className = "service-inbox-todos-notice";
     notice.textContent = String(result?.notice || "待办提取完成。");
     container.append(notice);
-    for (const item of Array.isArray(result?.items) ? result.items : []) {
+    const selectionInputs = [];
+    for (const item of items) {
       const card = document.createElement("article");
       card.className = "service-inbox-todo-card";
       const task = document.createElement("p");
@@ -1940,6 +1954,20 @@
         container.append(card);
         continue;
       }
+
+      const selectLabel = document.createElement("label");
+      selectLabel.className = "service-inbox-todo-select";
+      const selectInput = document.createElement("input");
+      selectInput.type = "checkbox";
+      selectInput.checked = followupDraftState.selectedSourceMessageIds.includes(sourceMessageId);
+      selectInput.disabled = followupDraftState.loading;
+      selectInput.dataset.sourceMessageId = sourceMessageId;
+      selectInput.setAttribute("aria-label", "选择待办用于跟进草稿：" + String(item?.task || ""));
+      const selectText = document.createElement("span");
+      selectText.textContent = "加入跟进草稿";
+      selectLabel.append(selectInput, selectText);
+      card.append(selectLabel);
+      selectionInputs.push(selectInput);
 
       card.dataset.conversationId = identity.conversationId;
       card.dataset.operator = identity.operator;
@@ -2078,6 +2106,121 @@
       card.append(contextToggle, contextPanel);
       container.append(card);
     }
+    const followupDraftSection = document.createElement("section");
+    followupDraftSection.className = "service-inbox-todo-followup-draft";
+    const followupDraftHeading = document.createElement("strong");
+    followupDraftHeading.textContent = "跟进草稿";
+    const followupDraftStatus = document.createElement("p");
+    followupDraftStatus.className = "service-inbox-todo-followup-status";
+    followupDraftStatus.setAttribute("role", "status");
+    const followupDraftTextarea = document.createElement("textarea");
+    followupDraftTextarea.className = "service-inbox-todo-followup-text";
+    followupDraftTextarea.rows = 4;
+    followupDraftTextarea.setAttribute("aria-label", "跟进草稿，可编辑");
+    followupDraftTextarea.placeholder = "选择一项或多项待办后生成跟进草稿。";
+    followupDraftTextarea.value = followupDraftState.draft;
+    followupDraftTextarea.disabled = followupDraftState.loading;
+    const followupDraftActions = document.createElement("div");
+    followupDraftActions.className = "service-inbox-todo-followup-actions";
+    const generateFollowupDraft = document.createElement("button");
+    generateFollowupDraft.type = "button";
+    generateFollowupDraft.className = "primary";
+    const copyFollowupDraft = document.createElement("button");
+    copyFollowupDraft.type = "button";
+    copyFollowupDraft.className = "secondary";
+    copyFollowupDraft.textContent = "复制草稿";
+    const updateFollowupDraftControls = () => {
+      generateFollowupDraft.disabled = followupDraftState.loading
+        || followupDraftState.selectedSourceMessageIds.length === 0;
+      generateFollowupDraft.textContent = followupDraftState.loading ? "正在生成…" : "生成跟进草稿";
+      copyFollowupDraft.disabled = followupDraftState.loading || !followupDraftTextarea.value.trim();
+      followupDraftTextarea.disabled = followupDraftState.loading;
+      followupDraftStatus.textContent = followupDraftState.loading
+        ? "正在生成跟进草稿…"
+        : followupDraftState.error || (followupDraftState.draft ? "草稿已生成，可编辑后复制。" : "");
+      followupDraftStatus.classList.toggle("error", Boolean(followupDraftState.error));
+      for (const input of selectionInputs) input.disabled = followupDraftState.loading;
+    };
+    updateFollowupDraftControls();
+    for (const input of selectionInputs) {
+      input.addEventListener("change", () => {
+        const selectedSourceMessageIds = new Set(followupDraftState.selectedSourceMessageIds);
+        if (input.checked) selectedSourceMessageIds.add(input.dataset.sourceMessageId);
+        else selectedSourceMessageIds.delete(input.dataset.sourceMessageId);
+        followupDraftState.selectedSourceMessageIds = Array.from(selectedSourceMessageIds);
+        for (const matchingInput of selectionInputs) {
+          if (matchingInput.dataset.sourceMessageId === input.dataset.sourceMessageId) {
+            matchingInput.checked = input.checked;
+          }
+        }
+        updateFollowupDraftControls();
+      });
+    }
+    followupDraftTextarea.addEventListener("input", () => {
+      followupDraftState.draft = followupDraftTextarea.value;
+      followupDraftState.error = "";
+      updateFollowupDraftControls();
+    });
+    copyFollowupDraft.addEventListener("click", async () => {
+      if (!followupDraftTextarea.value.trim()) return;
+      try {
+        await navigator.clipboard.writeText(followupDraftTextarea.value);
+        toast("跟进草稿已复制");
+      } catch (error) {
+        showError(error);
+      }
+    });
+    generateFollowupDraft.addEventListener("click", async () => {
+      const sourceMessageIds = [...followupDraftState.selectedSourceMessageIds];
+      if (followupDraftState.loading || !sourceMessageIds.length) return;
+      const requestId = ++serviceInboxTodoFollowupDraftRequestId;
+      followupDraftState.requestId = requestId;
+      followupDraftState.loading = true;
+      followupDraftState.error = "";
+      updateFollowupDraftControls();
+      const refreshCurrentResults = () => {
+        const currentTodos = document.querySelector(".service-inbox-todos");
+        if (currentTodos?.dataset.conversationId !== identity.conversationId
+            || currentTodos.dataset.operator !== identity.operator) return;
+        const currentTodoState = serviceInboxTodoResults.get(
+          serviceInboxTodoKey(identity.operator, identity.conversationId),
+        );
+        const currentResults = currentTodos.querySelector(".service-inbox-todos-results");
+        if (!currentResults || !currentTodoState?.data) return;
+        renderServiceInboxTodoResults(currentResults, currentTodoState.data, {
+          conversationId: identity.conversationId,
+          operator: identity.operator,
+          selectionGeneration: serviceInboxSelectionGeneration,
+        });
+      };
+      try {
+        const response = await api(
+          "/api/service-inbox/" + encodeURIComponent(identity.conversationId) + "/todos/followup-draft",
+          {method: "POST", body: JSON.stringify({source_message_ids: sourceMessageIds})},
+        );
+        if (followupDraftState.requestId !== requestId) return;
+        followupDraftState.draft = String(response?.draft || "");
+        followupDraftState.error = followupDraftState.draft ? "" : "未能生成跟进草稿。";
+      } catch (error) {
+        if (followupDraftState.requestId !== requestId) return;
+        followupDraftState.error = error.message || "跟进草稿生成失败。";
+      } finally {
+        if (followupDraftState.requestId === requestId) {
+          followupDraftState.loading = false;
+          if (identity.conversationId === serviceInboxSelectedId
+              && identity.operator === serviceInboxOperator
+              && identity.selectionGeneration === serviceInboxSelectionGeneration) {
+            followupDraftTextarea.value = followupDraftState.draft;
+            updateFollowupDraftControls();
+          } else {
+            refreshCurrentResults();
+          }
+        }
+      }
+    });
+    followupDraftActions.append(generateFollowupDraft, copyFollowupDraft);
+    followupDraftSection.append(followupDraftHeading, followupDraftStatus, followupDraftTextarea, followupDraftActions);
+    container.append(followupDraftSection);
   };
   const serviceInboxDraftUrl = (conversationId, operator) => (
     "/api/service-inbox/" + encodeURIComponent(conversationId) + "/draft?" + new URLSearchParams({operator})

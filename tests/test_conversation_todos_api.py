@@ -87,6 +87,95 @@ def test_todo_endpoint_only_extracts_messages_from_the_requested_conversation(tm
     assert unrelated_quote not in str(payload)
 
 
+def test_followup_draft_uses_server_extracted_items_and_does_not_send(tmp_path):
+    app = _create_app(tmp_path)
+    inbox = app.state.service_inbox
+    first_quote = "麻烦明天帮我查一下订单状态，由小林负责跟进。"
+    second_quote = "请帮我查询物流信息。"
+    conversation = inbox.request_handoff(
+        "openid-followup-draft", first_quote, "followup-first",
+        "2026-12-15T00:00:00Z", "gh-test",
+    )
+    inbox.append_customer_message(
+        "openid-followup-draft", second_quote, "followup-second",
+        "2026-12-15T00:01:00Z", "gh-test",
+    )
+    original_state = inbox._store.read()
+
+    with TestClient(app) as client:
+        response = client.post(
+            f"/api/service-inbox/{conversation['id']}/todos/followup-draft",
+            json={"source_message_ids": ["followup-second", "followup-first"]},
+            headers=AUTH_HEADERS,
+        )
+
+    assert response.status_code == 200
+    payload = response.json()
+    assert [item["source_message_id"] for item in payload["items"]] == [
+        "followup-second", "followup-first",
+    ]
+    assert [item["source_text"] for item in payload["items"]] == [second_quote, first_quote]
+    assert second_quote in payload["draft"]
+    assert first_quote in payload["draft"]
+    assert "负责人：小林" in payload["draft"]
+    assert "时间要求：明天" in payload["draft"]
+    assert "已完成" not in payload["draft"]
+    assert inbox._store.read() == original_state
+
+
+def test_followup_draft_requires_authentication_and_an_existing_conversation(tmp_path):
+    app = _create_app(tmp_path)
+    conversation = app.state.service_inbox.request_handoff(
+        "openid-followup-draft-auth", "请帮我查询物流信息。", "followup-auth-message",
+        "2026-12-15T00:00:00Z", "gh-test",
+    )
+    url = f"/api/service-inbox/{conversation['id']}/todos/followup-draft"
+
+    with TestClient(app) as client:
+        unauthorized = client.post(url, json={"source_message_ids": ["followup-auth-message"]})
+        missing_conversation = client.post(
+            "/api/service-inbox/missing/todos/followup-draft",
+            json={"source_message_ids": ["followup-auth-message"]}, headers=AUTH_HEADERS,
+        )
+
+    assert unauthorized.status_code == 401
+    assert missing_conversation.status_code == 404
+
+
+def test_followup_draft_rejects_empty_duplicate_and_nonmatching_source_ids(tmp_path):
+    app = _create_app(tmp_path)
+    inbox = app.state.service_inbox
+    conversation = inbox.request_handoff(
+        "openid-followup-draft-invalid", "请帮我查询物流信息。", "followup-valid-message",
+        "2026-12-15T00:00:00Z", "gh-test",
+    )
+    inbox.request_handoff(
+        "openid-followup-draft-other", "请帮我查询物流信息。", "followup-other-message",
+        "2026-12-15T00:00:00Z", "gh-test",
+    )
+    url = f"/api/service-inbox/{conversation['id']}/todos/followup-draft"
+    invalid_selections = [
+        [],
+        [""],
+        ["   "],
+        ["followup-valid-message", "followup-valid-message"],
+        ["missing-message"],
+        ["followup-other-message"],
+    ]
+
+    with TestClient(app) as client:
+        responses = [
+            client.post(
+                url,
+                json={"source_message_ids": selection},
+                headers=AUTH_HEADERS,
+            )
+            for selection in invalid_selections
+        ]
+
+    assert [response.status_code for response in responses] == [422] * len(invalid_selections)
+
+
 def test_message_context_endpoint_returns_exact_bounded_source_context_and_is_read_only(tmp_path):
     app = _create_app(tmp_path)
     inbox = app.state.service_inbox

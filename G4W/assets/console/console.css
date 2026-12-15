@@ -487,6 +487,16 @@ button.service-inbox-label-chip:hover { background: color-mix(in srgb, var(--lab
 .service-inbox-todo-context-message p { margin: 5px 0 0; color: var(--ink); font-size: 9px; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; }
 .service-inbox-todo-context-pagination { display: flex; flex-wrap: wrap; gap: 6px; }
 .service-inbox-todo-context-pagination button { min-height: 27px; padding: 0 8px; font-size: 8px; }
+.service-inbox-todo-select { display: flex; align-items: center; gap: 6px; width: fit-content; margin-top: 7px; color: var(--muted); font-size: 9px; cursor: pointer; }
+.service-inbox-todo-select input { margin: 0; accent-color: var(--accent); }
+.service-inbox-todo-followup-draft { display: grid; gap: 7px; margin-top: 3px; padding: 10px; border: 1px solid var(--line); border-radius: 8px; background: #fff; }
+.service-inbox-todo-followup-draft > strong { font-size: 10px; }
+.service-inbox-todo-followup-status { margin: 0; color: var(--muted); font-size: 9px; line-height: 1.5; overflow-wrap: anywhere; }
+.service-inbox-todo-followup-status.error { color: #b13f37; }
+.service-inbox-todo-followup-text { width: 100%; min-width: 0; border: 1px solid var(--line); border-radius: 7px; padding: 8px 9px; color: var(--ink); background: #fff; font-size: 10px; line-height: 1.5; resize: vertical; }
+.service-inbox-todo-followup-text:focus { outline: 0; border-color: var(--accent); box-shadow: 0 0 0 3px #635bff17; }
+.service-inbox-todo-followup-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+.service-inbox-todo-followup-actions button { min-height: 30px; padding: 0 10px; font-size: 9px; }
 .service-inbox-conversation-labels {
   display: grid;
   gap: 8px;

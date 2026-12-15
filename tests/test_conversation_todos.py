@@ -1,4 +1,9 @@
-from generic_wechat_agent.conversation_todos import extract_conversation_todos
+import pytest
+
+from generic_wechat_agent.conversation_todos import (
+    draft_conversation_followup,
+    extract_conversation_todos,
+)
 
 
 def test_extracts_explicit_customer_request_and_operator_commitment_with_evidence():
@@ -68,3 +73,36 @@ def test_deadline_keeps_before_or_after_requirement():
 
 def test_empty_messages_return_simplified_chinese_notice():
     assert extract_conversation_todos([]) == {"notice": "未发现明确待办。", "items": []}
+
+
+def test_followup_draft_preserves_source_text_and_only_includes_explicit_fields():
+    items = [
+        {
+            "source_text": "麻烦明天帮我查一下订单状态，由小林负责跟进。",
+            "assignee": "小林",
+            "time_requirement": "明天",
+        },
+        {
+            "source_text": "请帮我查询物流信息。",
+            "assignee": "",
+            "time_requirement": "",
+        },
+    ]
+
+    draft = draft_conversation_followup(items)
+
+    assert items[0]["source_text"] in draft
+    assert items[1]["source_text"] in draft
+    assert draft.count("负责人：") == 1
+    assert "负责人：小林" in draft
+    assert draft.count("时间要求：") == 1
+    assert "时间要求：明天" in draft
+    assert "进展如何" in draft
+    assert "已完成" not in draft
+
+
+def test_followup_draft_rejects_empty_or_invalid_items():
+    with pytest.raises(ValueError, match="至少选择"):
+        draft_conversation_followup([])
+    with pytest.raises(ValueError, match="原始消息"):
+        draft_conversation_followup([{"source_text": "  "}])

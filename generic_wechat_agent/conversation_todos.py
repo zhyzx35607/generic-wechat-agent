@@ -95,4 +95,34 @@ def extract_conversation_todos(messages: Iterable[Mapping[str, Any]]) -> dict[st
     return {"notice": "已整理出明确待办，请核对对应消息证据。", "items": items}
 
 
-__all__ = ["extract_conversation_todos"]
+def draft_conversation_followup(items: Iterable[Mapping[str, Any]]) -> str:
+    """Draft a follow-up that retains each selected item and its explicit fields."""
+    lines = ["您好，想跟进以下事项："]
+    item_count = 0
+
+    for item in items:
+        if not isinstance(item, Mapping):
+            raise ValueError("待办内容格式无效。")
+        source_text = item.get("source_text")
+        if not isinstance(source_text, str) or not source_text.strip():
+            raise ValueError("待办缺少原始消息内容。")
+
+        item_count += 1
+        lines.append(f"{item_count}. {source_text}")
+
+        assignee = item.get("assignee")
+        if isinstance(assignee, str) and assignee.strip():
+            lines.append(f"   负责人：{assignee.strip()}")
+
+        time_requirement = item.get("time_requirement")
+        if isinstance(time_requirement, str) and time_requirement.strip():
+            lines.append(f"   时间要求：{time_requirement.strip()}")
+
+    if item_count == 0:
+        raise ValueError("请至少选择一条待办。")
+
+    lines.append("请问目前进展如何？")
+    return "\n".join(lines)
+
+
+__all__ = ["draft_conversation_followup", "extract_conversation_todos"]
