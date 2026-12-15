@@ -1372,6 +1372,24 @@ def create_app(
         processed = await asyncio.to_thread(broadcast_scheduler.dispatch_due)
         return {"processed": processed}
 
+    @app.get("/api/service-inbox/{conversation_id}/export.md", dependencies=web_access)
+    async def export_service_inbox_conversation(
+        conversation_id: str,
+        start: str | None = Query(default=None, max_length=64),
+        end: str | None = Query(default=None, max_length=64),
+    ):
+        try:
+            markdown = service_inbox.export_markdown(conversation_id, start, end)
+        except ValueError as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
+        safe_conversation_id = re.sub(r"[^A-Za-z0-9._-]", "_", conversation_id)[:80] or "conversation"
+        filename = f"service-conversation-{safe_conversation_id}.md"
+        return Response(
+            content=markdown,
+            media_type="text/markdown",
+            headers={"Content-Disposition": f'attachment; filename="{filename}"'},
+        )
+
     @app.get("/api/service-inbox/{conversation_id}", dependencies=web_access)
     async def get_service_inbox_conversation(conversation_id: str):
         conversation = service_inbox.get_conversation(conversation_id)

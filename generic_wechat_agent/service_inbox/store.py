@@ -2,8 +2,9 @@ from __future__ import annotations
 
 import threading
 import uuid
-from datetime import datetime, timezone
+from datetime import date, datetime, time, timedelta, timezone
 from pathlib import Path
+from zoneinfo import ZoneInfo
 
 from G4W.core.storage import JsonStore
 from generic_wechat_agent.conversation_pins import sort_key, with_status_defaults
@@ -12,6 +13,54 @@ from generic_wechat_agent.conversation_pins import sort_key, with_status_default
 _STATUSES = {"pending", "active", "closed"}
 _OPEN_STATUSES = {"pending", "active"}
 _FOLLOW_UP_STATUSES = {"todo", "in_progress", "done"}
+_SHANGHAI = ZoneInfo("Asia/Shanghai")
+
+
+def _export_boundary(value, *, end: bool = False) -> tuple[datetime, bool] | None:
+    """Return a UTC boundary and whether it is exclusive for date-only end values."""
+    if value is None or (isinstance(value, str) and not value.strip()):
+        return None
+
+    is_date_only = False
+    if isinstance(value, datetime):
+        parsed = value
+    elif isinstance(value, date):
+        parsed = datetime.combine(value, time.min, _SHANGHAI)
+        is_date_only = True
+    else:
+        normalized = str(value).strip()
+        try:
+            parsed_date = date.fromisoformat(normalized)
+        except ValueError:
+            parsed_date = None
+        if parsed_date is not None and parsed_date.isoformat() == normalized:
+            parsed = datetime.combine(parsed_date, time.min, _SHANGHAI)
+            is_date_only = True
+        else:
+            try:
+                parsed = datetime.fromisoformat(normalized.replace("Z", "+00:00"))
+            except ValueError as error:
+                raise ValueError("时间范围必须使用 YYYY-MM-DD 或 ISO 日期时间格式。") from error
+
+    if parsed.tzinfo is None or parsed.utcoffset() is None:
+        parsed = parsed.replace(tzinfo=_SHANGHAI)
+    exclusive = end and is_date_only
+    if exclusive:
+        parsed += timedelta(days=1)
+    return parsed.astimezone(timezone.utc), exclusive
+
+
+def _message_timestamp(value: str) -> datetime:
+    normalized = value.strip()
+    legacy_zone_suffix = " Asia/Shanghai"
+    if normalized.endswith(legacy_zone_suffix):
+        parsed = datetime.fromisoformat(normalized[:-len(legacy_zone_suffix)].strip())
+        return parsed.replace(tzinfo=_SHANGHAI).astimezone(timezone.utc)
+
+    parsed = datetime.fromisoformat(normalized.replace("Z", "+00:00"))
+    if parsed.tzinfo is None or parsed.utcoffset() is None:
+        parsed = parsed.replace(tzinfo=timezone.utc)
+    return parsed.astimezone(timezone.utc)
 
 
 def _timestamp(value: str | float | int | None = None) -> str:
@@ -151,6 +200,83 @@ class ServiceInboxStore:
             None,
         )
         return self._with_follow_up_defaults(item) if item is not None else None
+
+    def export_markdown(
+        self,
+        conversation_id: str,
+        start_time: str | date | datetime | None = None,
+        end_time: str | date | datetime | None = None,
+    ) -> str:
+        """Export one service conversation with optional inclusive time bounds.
+
+        Date-only boundaries and naive date-times use Asia/Shanghai. A date-only
+        end includes the entire local calendar day. Message timestamps without
+        an offset are interpreted as UTC to match the store's timestamp format.
+        """
+        conversation = self.get_conversation(conversation_id)
+        if conversation is None:
+            target = str(conversation_id or "").strip()
+            raise KeyError(f"未找到咨询：{target}")
+
+        start = _export_boundary(start_time)
+        end = _export_boundary(end_time, end=True)
+        if start is not None and end is not None and (
+            start[0] > end[0] or (start[0] == end[0] and end[1])
+        ):
+            raise ValueError("开始时间不能晚于结束时间。")
+
+        selected_messages = []
+        for position, message in enumerate(conversation.get("messages", [])):
+            if not isinstance(message, dict):
+                continue
+            text = message.get("text")
+            created_at = message.get("created_at")
+            if not isinstance(text, str) or not isinstance(created_at, str):
+                continue
+            try:
+                message_time = _message_timestamp(created_at)
+            except ValueError:
+                continue
+            if start is not None and message_time < start[0]:
+                continue
+            if end is not None:
+                if end[1] and message_time >= end[0]:
+                    continue
+                if not end[1] and message_time > end[0]:
+                    continue
+            role = str(message.get("role", "")).strip().lower()
+            if role == "customer":
+                sender = "客户"
+            elif role == "operator":
+                operator = str(message.get("operator", "")).strip()
+                sender = f"客服（{operator}）" if operator else "客服"
+            else:
+                sender = "其他"
+            selected_messages.append((message_time, position, sender, text))
+
+        selected_messages.sort(key=lambda item: (item[0], item[1]))
+        if not selected_messages:
+            return "所选会话在指定时间范围内没有消息。"
+
+        def format_boundary(boundary, *, end_boundary: bool = False) -> str:
+            if boundary is None:
+                return "不限"
+            value, is_exclusive = boundary
+            if end_boundary and is_exclusive:
+                value -= timedelta(microseconds=1)
+            return value.astimezone(_SHANGHAI).strftime("%Y-%m-%d %H:%M:%S")
+
+        lines = [
+            "# 客服会话记录",
+            "",
+            f"- 会话 ID：`{conversation.get('id', '')}`",
+            f"- 微信用户：`{conversation.get('follower_id', '')}`",
+            f"- 时间范围：{format_boundary(start)} 至 {format_boundary(end, end_boundary=True)}（Asia/Shanghai）",
+        ]
+        for message_time, _position, sender, text in selected_messages:
+            local_time = message_time.astimezone(_SHANGHAI).strftime("%Y-%m-%d %H:%M:%S")
+            lines.extend(["", f"## {local_time} · {sender}", "", text])
+        return "\n".join(lines).rstrip() + "\n"
 
     def get_open_conversation(self, follower_id: str, platform: str | None = None) -> dict | None:
         follower = str(follower_id or "").strip()
