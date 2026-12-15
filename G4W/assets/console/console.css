@@ -422,6 +422,32 @@ button.service-inbox-label-chip:hover { background: color-mix(in srgb, var(--lab
 .service-inbox-thread-heading small { margin-top: 4px; color: var(--muted); font-size: 10px; }
 .service-inbox-actions { display: flex; gap: 7px; }
 .service-inbox-actions button { height: 33px; padding: 0 12px; font-size: 10px; }
+.service-inbox-export-form {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr)) auto;
+  align-items: end;
+  gap: 8px;
+  margin-top: 12px;
+  padding: 10px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: #fcfcff;
+}
+.service-inbox-export-form label { display: grid; gap: 5px; color: var(--muted); font-size: 9px; }
+.service-inbox-export-form input {
+  width: 100%;
+  min-width: 0;
+  min-height: 32px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  padding: 5px 8px;
+  color: var(--ink);
+  background: #fff;
+  font: inherit;
+  font-size: 10px;
+}
+.service-inbox-export-form input:focus { outline: 0; border-color: var(--accent); box-shadow: 0 0 0 3px #635bff17; }
+.service-inbox-export-form button { min-height: 32px; padding: 0 11px; font-size: 9px; }
 .service-inbox-conversation-labels {
   display: grid;
   gap: 8px;
@@ -652,6 +678,8 @@ button.service-inbox-label-chip:hover { background: color-mix(in srgb, var(--lab
   .service-inbox-label-tools { grid-template-columns: auto minmax(0, 1fr); }
   .service-inbox-label-tools button { grid-column: 1 / -1; justify-self: end; }
   .service-inbox-label-filter-help { grid-column: 1 / -1; }
+  .service-inbox-export-form { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .service-inbox-export-form button { grid-column: 1 / -1; }
   .service-followup-filters { gap: 2px; }
   .service-followup-filter { font-size: 8px; }
   .service-inbox-followup-fields { grid-template-columns: 1fr; }

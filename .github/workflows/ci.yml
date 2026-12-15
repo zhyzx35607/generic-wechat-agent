@@ -23,5 +23,6 @@ jobs:
       - run: ruff check .
       - run: python tools/check_public_tree.py
       - run: python scripts/smoke_reply_quote_context.py
+      - run: python scripts/smoke_conversation_markdown_export.py
       - run: pytest -v
       - run: python -m benchmarks.long_horizon_eval --check

@@ -2397,6 +2397,10 @@
       assignee: $("service-inbox-followup-assignee")?.value,
       note: $("service-inbox-followup-note")?.value,
     } : null;
+    const previousExportForm = detail.querySelector(".service-inbox-export-form");
+    const keepExportDates = previousExportForm?.dataset.conversationId === conversation.id;
+    const previousExportStart = keepExportDates ? previousExportForm.querySelector("[name='start']")?.value || "" : "";
+    const previousExportEnd = keepExportDates ? previousExportForm.querySelector("[name='end']")?.value || "" : "";
     const followUpSelectionStart = previousFollowUpControl?.selectionStart;
     const followUpSelectionEnd = previousFollowUpControl?.selectionEnd;
     detail.replaceChildren();
@@ -2428,6 +2432,60 @@
     }
     heading.append(identity, actions);
     detail.append(heading);
+
+    const exportForm = document.createElement("form");
+    exportForm.className = "service-inbox-export-form";
+    exportForm.dataset.conversationId = conversation.id;
+    const exportStartLabel = document.createElement("label");
+    exportStartLabel.textContent = "起始日期";
+    const exportStart = document.createElement("input");
+    exportStart.type = "date";
+    exportStart.name = "start";
+    exportStart.value = previousExportStart;
+    exportStartLabel.append(exportStart);
+    const exportEndLabel = document.createElement("label");
+    exportEndLabel.textContent = "结束日期";
+    const exportEnd = document.createElement("input");
+    exportEnd.type = "date";
+    exportEnd.name = "end";
+    exportEnd.value = previousExportEnd;
+    exportEndLabel.append(exportEnd);
+    const exportButton = document.createElement("button");
+    exportButton.type = "submit";
+    exportButton.className = "secondary";
+    exportButton.textContent = "导出 Markdown";
+    exportForm.addEventListener("submit", async (event) => {
+      event.preventDefault();
+      exportButton.disabled = true;
+      try {
+        const params = new URLSearchParams();
+        if (exportStart.value) params.set("start", exportStart.value);
+        if (exportEnd.value) params.set("end", exportEnd.value);
+        const query = params.size ? "?" + params.toString() : "";
+        const response = await fetch(
+          "/api/service-inbox/" + encodeURIComponent(conversation.id) + "/export.md" + query,
+          {headers: authHeaders()},
+        );
+        if (!response.ok) {
+          const error = await response.json().catch(() => ({}));
+          throw new Error(typeof error.detail === "string" ? error.detail : "Markdown 导出失败。");
+        }
+        const file = new Blob([await response.blob()], {type: "text/markdown;charset=utf-8"});
+        const url = URL.createObjectURL(file);
+        const link = document.createElement("a");
+        const safeConversationId = String(conversation.id).replace(/[^A-Za-z0-9._-]/g, "_").slice(0, 80) || "conversation";
+        link.href = url;
+        link.download = "service-conversation-" + safeConversationId + ".md";
+        link.click();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+      } catch (error) {
+        showError(error);
+      } finally {
+        exportButton.disabled = false;
+      }
+    });
+    exportForm.append(exportStartLabel, exportEndLabel, exportButton);
+    detail.append(exportForm);
 
     const labelSection = document.createElement("section");
     labelSection.className = "service-inbox-conversation-labels";
