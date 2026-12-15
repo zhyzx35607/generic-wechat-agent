@@ -448,6 +448,27 @@ button.service-inbox-label-chip:hover { background: color-mix(in srgb, var(--lab
 }
 .service-inbox-export-form input:focus { outline: 0; border-color: var(--accent); box-shadow: 0 0 0 3px #635bff17; }
 .service-inbox-export-form button { min-height: 32px; padding: 0 11px; font-size: 9px; }
+.service-inbox-todos {
+  display: grid;
+  gap: 8px;
+  margin-top: 12px;
+  padding: 10px 11px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: #fcfcff;
+}
+.service-inbox-todos-heading { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.service-inbox-todos-heading strong { font-size: 10px; }
+.service-inbox-todos-heading button { min-height: 30px; padding: 0 10px; font-size: 9px; }
+.service-inbox-todos-status,
+.service-inbox-todos-notice { margin: 0; color: var(--muted); font-size: 9px; line-height: 1.5; overflow-wrap: anywhere; }
+.service-inbox-todos-status:empty { display: none; }
+.service-inbox-todos-status.error { color: #b13f37; }
+.service-inbox-todos-results { display: grid; gap: 7px; }
+.service-inbox-todo-card { padding: 9px; border: 1px solid var(--line); border-radius: 8px; background: #fff; }
+.service-inbox-todo-task { margin: 0; font-size: 10px; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; }
+.service-inbox-todo-details { margin: 6px 0 0; color: var(--muted); font-size: 9px; line-height: 1.5; overflow-wrap: anywhere; }
+.service-inbox-todo-evidence { margin: 7px 0 0; padding: 7px 8px; border-left: 2px solid var(--accent); background: #f6f6fb; color: var(--ink); font-size: 9px; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; }
 .service-inbox-conversation-labels {
   display: grid;
   gap: 8px;

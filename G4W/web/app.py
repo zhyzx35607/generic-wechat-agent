@@ -32,6 +32,7 @@ from generic_wechat_agent.coupon_redemption import CouponRedemptionStore
 from generic_wechat_agent.conversation_labels import ConversationLabelStore
 from generic_wechat_agent.conversation_drafts.store import ConversationDraftStore
 from generic_wechat_agent.conversation_search import search_messages
+from generic_wechat_agent.conversation_todos import extract_conversation_todos
 from generic_wechat_agent.quick_replies import QuickReplyStore
 from generic_wechat_agent.faq_handoff.catalog import FAQCatalog
 from generic_wechat_agent.faq_handoff.handoff import HandoffStore
@@ -1399,6 +1400,16 @@ def create_app(
             "conversation": service_inbox_view(conversation),
             "capability": service_inbox_capability(),
         }
+
+    @app.post("/api/service-inbox/{conversation_id}/todos", dependencies=web_access)
+    async def extract_service_inbox_conversation_todos(conversation_id: str):
+        conversation = service_inbox.get_conversation(conversation_id)
+        if conversation is None:
+            raise KeyError(f"未找到咨询：{conversation_id}")
+        messages = conversation.get("messages") or []
+        if not messages:
+            return {"notice": "没有可用于整理的消息。", "items": []}
+        return extract_conversation_todos(messages)
 
     @app.post("/api/service-inbox/{conversation_id}/pin", dependencies=web_access)
     async def pin_service_inbox_conversation(conversation_id: str):
