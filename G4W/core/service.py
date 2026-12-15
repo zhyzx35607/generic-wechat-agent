@@ -294,10 +294,47 @@ class G4WService:
 
     def _enqueue_inbound(self, message: dict):
         message_text = format_inbound_message(message)
+        dedupe_key = f"wechat.user_message:{message['accountId']}:{message['messageId']}"
+        existing_event = self.events.find_by_dedupe_key(dedupe_key)
+        if existing_event:
+            return existing_event
+        message_id = str(message.get("messageId") or "")
+        request_id = f"{message.get('accountId', '')}:{message_id}" if message_id else ""
+        if request_id:
+            reply_keys = {f"stop-reply:{request_id}", f"resource-pickup:{request_id}:reply"}
+            if any(
+                item.get("dedupeKey") in reply_keys
+                for item in self.outbox.store.read().get("messages", [])
+            ):
+                return
+        command = parse_command(message_text)
+        pickup = None
+        if not message.get("savedAttachments") and not message.get("attachmentFailures"):
+            pickup = self.resource_pickup.handle_message(
+                str(message.get("text") or ""), request_id=request_id,
+            )
+        group_filtered = False
+        if not command and not _message_has_attachments(message) and pickup is None:
+            group_id = _message_group_id(message)
+            entry = self.group_triggers.all().get(group_id) if group_id else None
+            group_filtered = entry is not None and not group_trigger_allows(message, entry)
         self.conversations.bind(message["accountId"], message["senderId"], message.get("contextToken", ""))
         key = self.conversations.binding_key(message["accountId"], message["senderId"])
         sender_id = message["senderId"]
-        command = parse_command(message_text)
+        if not self.checkins.status(key):
+            if self.config.checkin_enabled:
+                self.checkins.configure(
+                    key, message["senderId"],
+                    self.config.checkin_minimum_minutes,
+                    self.config.checkin_maximum_minutes,
+                )
+            else:
+                self.checkins.disable(key)
+        self.wechat_maintenance.mark_user_message(
+            sender_id, str(message.get("text") or ""), message.get("receivedAt", "")
+        )
+        if group_filtered:
+            return
         # Proactive content is always superseded by real user activity. Normal
         # replies from a live Round are handled after the intervention claim so
         # they can retain their original order.
@@ -315,64 +352,46 @@ class G4WService:
         # queued during the preceding idle period but has not started yet.
         for binding_key in self.conversations.binding_keys_for_sender(sender_id):
             self.events.cancel_pending(binding_key, "system.checkin", "superseded by new user activity")
-        if not self.checkins.status(key):
-            if self.config.checkin_enabled:
-                self.checkins.configure(
-                    key, message["senderId"],
-                    self.config.checkin_minimum_minutes,
-                    self.config.checkin_maximum_minutes,
-                )
-            else:
-                self.checkins.disable(key)
-        self.wechat_maintenance.mark_user_message(
-            sender_id, str(message.get("text") or ""), message.get("receivedAt", "")
-        )
-        if not message.get("savedAttachments") and not message.get("attachmentFailures"):
-            message_id = str(message.get("messageId") or "")
-            request_id = f"{message.get('accountId', '')}:{message_id}" if message_id else ""
-            pickup = self.resource_pickup.handle_message(
-                str(message.get("text") or ""), request_id=request_id,
-            )
-            if pickup:
-                self.controller.cancel_active(sender_id)
-                with self.delivery_lock:
-                    stale_messages = self.outbox.defer_pending_for_sender(sender_id)
-                    for stale in stale_messages:
-                        stale_text = build_effective_reply_text(
-                            stale.get("deferredPrefix", ""), stale.get("text", ""),
+        if pickup:
+            self.controller.cancel_active(sender_id)
+            with self.delivery_lock:
+                stale_messages = self.outbox.defer_pending_for_sender(sender_id)
+                for stale in stale_messages:
+                    stale_text = build_effective_reply_text(
+                        stale.get("deferredPrefix", ""), stale.get("text", ""),
+                    )
+                    if stale_text:
+                        self.deferred.add(
+                            key,
+                            sender_id,
+                            stale_text,
+                            kind=stale.get("deferredKind", "plain_reply"),
                         )
-                        if stale_text:
-                            self.deferred.add(
-                                key,
-                                sender_id,
-                                stale_text,
-                                kind=stale.get("deferredKind", "plain_reply"),
-                            )
-                request_key = f"resource-pickup:{request_id or time.time_ns()}"
-                self.outbox.prepare(
+            request_key = f"resource-pickup:{request_id or time.time_ns()}"
+            self.outbox.prepare(
+                key,
+                sender_id,
+                message.get("contextToken", ""),
+                pickup["reply"],
+                dedupe_key=f"{request_key}:reply",
+                round_id=request_key,
+                turn=1,
+                round_final=True,
+                source="resource_pickup",
+            )
+            if pickup.get("kind") == "file":
+                self.outbox.prepare_file(
                     key,
                     sender_id,
                     message.get("contextToken", ""),
-                    pickup["reply"],
-                    dedupe_key=f"{request_key}:reply",
+                    pickup["file_path"],
+                    dedupe_key=f"{request_key}:file",
                     round_id=request_key,
                     turn=1,
                     round_final=True,
                     source="resource_pickup",
                 )
-                if pickup.get("kind") == "file":
-                    self.outbox.prepare_file(
-                        key,
-                        sender_id,
-                        message.get("contextToken", ""),
-                        pickup["file_path"],
-                        dedupe_key=f"{request_key}:file",
-                        round_id=request_key,
-                        turn=1,
-                        round_final=True,
-                        source="resource_pickup",
-                    )
-                return
+            return
         if command and command[0] == "stop" and not message.get("savedAttachments"):
             result = self.controller.cancel_active(sender_id)
             with self.delivery_lock:
@@ -392,11 +411,6 @@ class G4WService:
                 round_id=f"stop:{message['messageId']}", turn=1, round_final=True, source="command",
             )
             return
-        if not command and not _message_has_attachments(message):
-            group_id = _message_group_id(message)
-            entry = self.group_triggers.all().get(group_id) if group_id else None
-            if entry is not None and not group_trigger_allows(message, entry):
-                return
         session = self.controller.sessions.get(sender_id)
         parent_round_id = ""
         if session is not None:
@@ -414,10 +428,6 @@ class G4WService:
             isinstance(quoted_message, dict)
             and not str(quoted_message.get("text") or "").strip()
         )
-        dedupe_key = f"wechat.user_message:{message['accountId']}:{message['messageId']}"
-        existing_event = self.events.find_by_dedupe_key(dedupe_key)
-        if existing_event:
-            return existing_event
         deferred_replies = []
         if not arrived_while_busy:
             with self.delivery_lock:
@@ -438,8 +448,15 @@ class G4WService:
             {
                 "text": message_text,
                 "userText": raw_user_text,
+                "senderId": sender_id,
                 "groupId": _message_group_id(message),
                 "quotedMessage": quoted_message,
+                "mentionedUserIds": _message_mentioned_user_ids(message),
+                **{
+                    field: message[field]
+                    for field in ("botMentioned", "botUserId", "messageScenario")
+                    if field in message
+                },
                 "messageId": message["messageId"],
                 "receivedAt": message.get("receivedAt", ""),
                 "attachments": message.get("savedAttachments") or [],
@@ -935,6 +952,39 @@ def _message_has_attachments(message: dict) -> bool:
     )
 
 
+def _message_mentioned_user_ids(message: dict) -> list[str]:
+    values = message.get("mentionedUserIds")
+    if not isinstance(values, list):
+        return []
+    return list(dict.fromkeys(
+        value.strip()
+        for value in values
+        if isinstance(value, str) and value.strip()
+    ))
+
+
+def _message_bot_user_id(message: dict) -> str:
+    value = message.get("botUserId")
+    return value.strip() if isinstance(value, str) else ""
+
+
+def _message_mentions_bot(message: dict) -> bool:
+    mentioned_user_ids = _message_mentioned_user_ids(message)
+    bot_user_id = _message_bot_user_id(message)
+    if mentioned_user_ids and bot_user_id:
+        return bot_user_id in mentioned_user_ids
+    return message.get("botMentioned") is True
+
+
+def _message_quotes_bot(message: dict) -> bool:
+    quote = message.get("quotedMessage")
+    bot_user_id = _message_bot_user_id(message)
+    if not isinstance(quote, dict) or not bot_user_id:
+        return False
+    sender_id = quote.get("senderId")
+    return isinstance(sender_id, str) and sender_id.strip() == bot_user_id
+
+
 def group_trigger_allows(message: dict, entry: dict) -> bool:
     if not entry.get("enabled", True):
         return False
@@ -944,6 +994,10 @@ def group_trigger_allows(message: dict, entry: dict) -> bool:
     if mode == "always":
         return True
     if mode == "reply":
+        if _message_mentioned_user_ids(message) and not _message_mentions_bot(message):
+            return False
+        if _message_bot_user_id(message):
+            return _message_quotes_bot(message)
         return isinstance(message.get("quotedMessage"), dict)
     text = str(message.get("text") or "").casefold()
     if mode == "keyword":
@@ -953,7 +1007,11 @@ def group_trigger_allows(message: dict, entry: dict) -> bool:
             if str(word or "").strip()
         )
     if mode == "mention":
-        if message.get("botMentioned") is True:
+        if _message_mentions_bot(message):
+            return True
+        if _message_mentioned_user_ids(message):
+            return False
+        if _message_quotes_bot(message):
             return True
         alias = str(entry.get("bot_alias") or "").strip().casefold()
         return bool(alias and alias in text)
