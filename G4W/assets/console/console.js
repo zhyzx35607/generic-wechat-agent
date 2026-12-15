@@ -1849,6 +1849,8 @@
   let serviceInboxCapability = {available: false, reason: "正在检查微信客服消息权限。"};
   let serviceInboxDetailSignature = "";
   let serviceInboxScheduledEditor = null;
+  const serviceInboxTodoResults = new Map();
+  let serviceInboxTodoRequestId = 0;
   let serviceReplySnippetCategories = [];
   let serviceReplySnippets = [];
   let serviceReplySnippetsLoaded = false;
@@ -1870,12 +1872,14 @@
   const serviceFollowUpLabels = {todo: "待跟进", in_progress: "跟进中", done: "已完成"};
   const setServiceInboxSelectedId = (conversationId, operator = serviceInboxOperator) => {
     if (operator !== serviceInboxOperator) return;
+    if (serviceInboxSelectedId !== (conversationId || "")) serviceInboxTodoRequestId++;
     serviceInboxSelectedId = conversationId || "";
     localStorage.setItem(serviceInboxSelectionStorageKey(operator), serviceInboxSelectedId);
   };
   const selectServiceInboxConversation = async (conversationId) => {
     const operator = serviceInboxOperator;
     const previousConversationId = serviceInboxSelectedId;
+    if (previousConversationId !== conversationId) serviceInboxTodoRequestId++;
     if (previousConversationId && previousConversationId !== conversationId) {
       await flushServiceInboxDraftSave(operator, previousConversationId);
     }
@@ -1886,6 +1890,35 @@
     return true;
   };
   const serviceInboxDraftKey = (operator, conversationId) => JSON.stringify([operator, conversationId]);
+  const serviceInboxTodoKey = (operator, conversationId) => JSON.stringify([operator, conversationId]);
+  const renderServiceInboxTodoResults = (container, result) => {
+    container.replaceChildren();
+    const notice = document.createElement("p");
+    notice.className = "service-inbox-todos-notice";
+    notice.textContent = String(result?.notice || "待办提取完成。");
+    container.append(notice);
+    for (const item of Array.isArray(result?.items) ? result.items : []) {
+      const card = document.createElement("article");
+      card.className = "service-inbox-todo-card";
+      const task = document.createElement("p");
+      task.className = "service-inbox-todo-task";
+      task.textContent = String(item?.task || "");
+      const details = document.createElement("p");
+      details.className = "service-inbox-todo-details";
+      details.textContent = [
+        "负责人：" + String(item?.assignee || "未明确"),
+        "时间：" + String(item?.time_requirement || "未明确"),
+        "消息 ID：" + String(item?.source_message_id || "未提供"),
+        "发言人：" + String(item?.speaker || "未知"),
+        "记录时间：" + String(item?.created_at || "未提供"),
+      ].join(" · ");
+      const evidence = document.createElement("blockquote");
+      evidence.className = "service-inbox-todo-evidence";
+      evidence.textContent = String(item?.source_text || "");
+      card.append(task, details, evidence);
+      container.append(card);
+    }
+  };
   const serviceInboxDraftUrl = (conversationId, operator) => (
     "/api/service-inbox/" + encodeURIComponent(conversationId) + "/draft?" + new URLSearchParams({operator})
   );
@@ -2486,6 +2519,104 @@
     });
     exportForm.append(exportStartLabel, exportEndLabel, exportButton);
     detail.append(exportForm);
+
+    const todos = document.createElement("section");
+    todos.className = "service-inbox-todos";
+    todos.dataset.conversationId = conversation.id;
+    todos.dataset.operator = serviceInboxOperator;
+    const todosHeading = document.createElement("div");
+    todosHeading.className = "service-inbox-todos-heading";
+    const todosTitle = document.createElement("strong");
+    todosTitle.textContent = "会话待办";
+    const extractTodos = document.createElement("button");
+    extractTodos.type = "button";
+    extractTodos.className = "secondary";
+    extractTodos.textContent = "提取待办";
+    const todoKey = serviceInboxTodoKey(serviceInboxOperator, conversation.id);
+    const todoState = serviceInboxTodoResults.get(todoKey) || {loading: false, data: null, error: ""};
+    extractTodos.disabled = todoState.loading;
+    todosHeading.append(todosTitle, extractTodos);
+    const todosStatus = document.createElement("p");
+    todosStatus.className = "service-inbox-todos-status";
+    todosStatus.setAttribute("role", "status");
+    todosStatus.textContent = todoState.loading ? "正在提取待办…" : todoState.error;
+    const todosResults = document.createElement("div");
+    todosResults.className = "service-inbox-todos-results";
+    if (todoState.data) renderServiceInboxTodoResults(todosResults, todoState.data);
+    extractTodos.addEventListener("click", async () => {
+      if (extractTodos.disabled) return;
+      const requestId = ++serviceInboxTodoRequestId;
+      const operator = serviceInboxOperator;
+      const conversationId = conversation.id;
+      const isCurrentRequest = () => requestId === serviceInboxTodoRequestId
+        && conversationId === serviceInboxSelectedId
+        && operator === serviceInboxOperator;
+      serviceInboxTodoResults.set(todoKey, {loading: true, data: todoState.data, error: "", requestId});
+      extractTodos.disabled = true;
+      todosStatus.textContent = "正在提取待办…";
+      todosStatus.classList.remove("error");
+      const clearStaleLoadingState = () => {
+        const currentState = serviceInboxTodoResults.get(todoKey);
+        if (currentState?.requestId !== requestId) return;
+        serviceInboxTodoResults.set(todoKey, {
+          loading: false, data: currentState.data, error: "",
+        });
+        const currentTodos = detail.querySelector(".service-inbox-todos");
+        if (currentTodos?.dataset.conversationId !== conversationId
+            || currentTodos.dataset.operator !== operator) return;
+        const currentButton = currentTodos.querySelector("button");
+        const currentStatus = currentTodos.querySelector(".service-inbox-todos-status");
+        if (currentButton) currentButton.disabled = false;
+        if (currentStatus) {
+          currentStatus.textContent = "";
+          currentStatus.classList.remove("error");
+        }
+      };
+      try {
+        const result = await api(
+          "/api/service-inbox/" + encodeURIComponent(conversationId) + "/todos",
+          {method: "POST"},
+        );
+        if (!isCurrentRequest()) {
+          clearStaleLoadingState();
+          return;
+        }
+        const data = {
+          notice: String(result?.notice || "待办提取完成。"),
+          items: Array.isArray(result?.items) ? result.items : [],
+        };
+        serviceInboxTodoResults.set(todoKey, {loading: false, data, error: ""});
+        const currentTodos = detail.querySelector(".service-inbox-todos");
+        if (currentTodos?.dataset.conversationId !== conversationId
+            || currentTodos.dataset.operator !== operator) return;
+        const currentButton = currentTodos.querySelector("button");
+        const currentStatus = currentTodos.querySelector(".service-inbox-todos-status");
+        if (currentButton) currentButton.disabled = false;
+        if (currentStatus) {
+          currentStatus.textContent = "";
+          currentStatus.classList.remove("error");
+        }
+        renderServiceInboxTodoResults(currentTodos.querySelector(".service-inbox-todos-results"), data);
+      } catch (error) {
+        if (!isCurrentRequest()) {
+          clearStaleLoadingState();
+          return;
+        }
+        serviceInboxTodoResults.set(todoKey, {loading: false, data: todoState.data, error: error.message || "待办提取失败。"});
+        const currentTodos = detail.querySelector(".service-inbox-todos");
+        if (currentTodos?.dataset.conversationId !== conversationId
+            || currentTodos.dataset.operator !== operator) return;
+        const currentButton = currentTodos.querySelector("button");
+        const currentStatus = currentTodos.querySelector(".service-inbox-todos-status");
+        if (currentButton) currentButton.disabled = false;
+        if (currentStatus) {
+          currentStatus.textContent = error.message || "待办提取失败。";
+          currentStatus.classList.add("error");
+        }
+      }
+    });
+    todos.append(todosHeading, todosStatus, todosResults);
+    detail.append(todos);
 
     const labelSection = document.createElement("section");
     labelSection.className = "service-inbox-conversation-labels";
@@ -3216,6 +3347,7 @@
       serviceInboxOperatorSwitchControlStates = null;
       return;
     }
+    serviceInboxTodoRequestId++;
     const previousOperator = serviceInboxOperator;
     if (!serviceInboxOperatorSwitchControlStates) {
       const replyForm = $("service-inbox-reply-input")?.closest(".service-inbox-reply-form");
