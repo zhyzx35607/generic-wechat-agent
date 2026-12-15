@@ -48,10 +48,16 @@ class ReplayEvidence:
 
     def close(self, status: str, error: str = "") -> None:
         self._log.close()
+        revision = next(
+            (event for event in self.events if event.get("type") == "git_revision"),
+            {},
+        )
         summary = {
             "status": status,
             "error": error,
             "created_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+            "head_sha": revision.get("head_sha"),
+            "worktree_clean_at_start": revision.get("worktree_clean"),
             "event_count": len(self.events),
             "log": self.log_path.name,
             "console_evidence": ["console-index.html", "console.js"],
@@ -87,7 +93,7 @@ def _request(
         return error.code, error.read()
 
 
-def _wait_for_server(base_url: str, process: subprocess.Popen, log_path: Path) -> None:
+def _wait_for_server(base_url: str, process: subprocess.Popen, log_path: Path) -> int:
     deadline = time.monotonic() + 30
     while time.monotonic() < deadline:
         if process.poll() is not None:
@@ -96,7 +102,7 @@ def _wait_for_server(base_url: str, process: subprocess.Popen, log_path: Path) -
         try:
             status, _ = _request(base_url, "GET", "/health")
             if status == 200:
-                return
+                return status
         except (OSError, urllib.error.URLError):
             pass
         time.sleep(0.2)
@@ -104,7 +110,11 @@ def _wait_for_server(base_url: str, process: subprocess.Popen, log_path: Path) -
     raise RuntimeError(f"等待 G4W 启动超时，启动日志：\n{logs}")
 
 
-def _start_server(state_dir: Path, evidence_dir: Path, label: str) -> tuple[subprocess.Popen, str]:
+def _start_server(
+    state_dir: Path,
+    evidence: ReplayEvidence,
+    label: str,
+) -> tuple[subprocess.Popen, str]:
     port = _free_port()
     base_url = f"http://127.0.0.1:{port}"
     environment = os.environ.copy()
@@ -114,17 +124,27 @@ def _start_server(state_dir: Path, evidence_dir: Path, label: str) -> tuple[subp
         "G4W_WECHAT_CALLBACK_TOKEN": CALLBACK_TOKEN,
         "PYTHONDONTWRITEBYTECODE": "1",
     })
-    log_path = evidence_dir / f"server-{label}.log"
+    log_path = evidence.directory / f"server-{label}.log"
+    command = [
+        sys.executable, "-m", "G4W", "web", "--host", "127.0.0.1", "--port", str(port),
+    ]
     with log_path.open("w", encoding="utf-8") as log_file:
         process = subprocess.Popen(
-            [sys.executable, "-m", "G4W", "web", "--host", "127.0.0.1", "--port", str(port)],
+            command,
             cwd=_WORKSPACE,
             env=environment,
             stdout=log_file,
             stderr=subprocess.STDOUT,
             text=True,
         )
-    _wait_for_server(base_url, process, log_path)
+    health_status = _wait_for_server(base_url, process, log_path)
+    evidence.record({
+        "type": "application_start",
+        "label": label,
+        "command": [Path(command[0]).name, *command[1:]],
+        "health_path": "/health",
+        "health_status": health_status,
+    })
     return process, base_url
 
 
@@ -488,16 +508,16 @@ def _assert_context(
 def _stop_and_restart(
     process: subprocess.Popen,
     state_dir: Path,
-    evidence_dir: Path,
+    evidence: ReplayEvidence,
 ) -> tuple[subprocess.Popen, str]:
     _stop_server(process)
-    return _start_server(state_dir, evidence_dir, "after-restart")
+    return _start_server(state_dir, evidence, "after-restart")
 
 
 def _run_replay(evidence: ReplayEvidence) -> None:
     state_dir = evidence.directory / "state"
     state_dir.mkdir()
-    process, base_url = _start_server(state_dir, evidence.directory, "before-restart")
+    process, base_url = _start_server(state_dir, evidence, "before-restart")
     try:
         _probe_console(base_url, evidence)
         run_tag = uuid.uuid4().hex[:8]
@@ -552,7 +572,7 @@ def _run_replay(evidence: ReplayEvidence) -> None:
         if process is not None:
             _stop_server(process)
 
-    process, restarted_url = _start_server(state_dir, evidence.directory, "after-restart")
+    process, restarted_url = _start_server(state_dir, evidence, "after-restart")
     try:
         for key in ("alpha", "beta"):
             case = cases[key]
@@ -570,6 +590,20 @@ def _run_replay(evidence: ReplayEvidence) -> None:
 
 def _sanitized_event(event: dict) -> dict:
     event_type = event.get("type")
+    if event_type == "git_revision":
+        return {
+            "type": event_type,
+            "head_sha": event.get("head_sha"),
+            "worktree_clean": event.get("worktree_clean"),
+        }
+    if event_type == "application_start":
+        return {
+            "type": event_type,
+            "label": event.get("label"),
+            "command": event.get("command"),
+            "health_path": event.get("health_path"),
+            "health_status": event.get("health_status"),
+        }
     if event_type == "wechat_callback":
         return {
             "type": event_type,
@@ -609,6 +643,25 @@ def main() -> int:
     evidence_dir = Path(tempfile.mkdtemp(prefix="g4w-todo-source-context-replay-"))
     evidence = ReplayEvidence(evidence_dir)
     try:
+        head_sha = subprocess.run(
+            ["git", "rev-parse", "HEAD"],
+            cwd=_WORKSPACE,
+            check=True,
+            capture_output=True,
+            text=True,
+        ).stdout.strip()
+        worktree_clean = not subprocess.run(
+            ["git", "status", "--porcelain", "--untracked-files=all"],
+            cwd=_WORKSPACE,
+            check=True,
+            capture_output=True,
+            text=True,
+        ).stdout.strip()
+        evidence.record({
+            "type": "git_revision",
+            "head_sha": head_sha,
+            "worktree_clean": worktree_clean,
+        })
         _run_replay(evidence)
     except Exception as error:
         evidence.record({"type": "replay_failed", "error": str(error)})
