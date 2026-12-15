@@ -1851,6 +1851,7 @@
   let serviceInboxScheduledEditor = null;
   const serviceInboxTodoResults = new Map();
   let serviceInboxTodoRequestId = 0;
+  let serviceInboxSelectionGeneration = 0;
   let serviceReplySnippetCategories = [];
   let serviceReplySnippets = [];
   let serviceReplySnippetsLoaded = false;
@@ -1872,14 +1873,27 @@
   const serviceFollowUpLabels = {todo: "待跟进", in_progress: "跟进中", done: "已完成"};
   const setServiceInboxSelectedId = (conversationId, operator = serviceInboxOperator) => {
     if (operator !== serviceInboxOperator) return;
-    if (serviceInboxSelectedId !== (conversationId || "")) serviceInboxTodoRequestId++;
+    if (serviceInboxSelectedId !== (conversationId || "")) {
+      serviceInboxTodoRequestId++;
+      serviceInboxSelectionGeneration++;
+    }
     serviceInboxSelectedId = conversationId || "";
     localStorage.setItem(serviceInboxSelectionStorageKey(operator), serviceInboxSelectedId);
+  };
+  const clearServiceInboxSelectedId = () => {
+    if (serviceInboxSelectedId) {
+      serviceInboxTodoRequestId++;
+      serviceInboxSelectionGeneration++;
+    }
+    serviceInboxSelectedId = "";
   };
   const selectServiceInboxConversation = async (conversationId) => {
     const operator = serviceInboxOperator;
     const previousConversationId = serviceInboxSelectedId;
-    if (previousConversationId !== conversationId) serviceInboxTodoRequestId++;
+    if (previousConversationId !== conversationId) {
+      serviceInboxTodoRequestId++;
+      serviceInboxSelectionGeneration++;
+    }
     if (previousConversationId && previousConversationId !== conversationId) {
       await flushServiceInboxDraftSave(operator, previousConversationId);
     }
@@ -1891,7 +1905,7 @@
   };
   const serviceInboxDraftKey = (operator, conversationId) => JSON.stringify([operator, conversationId]);
   const serviceInboxTodoKey = (operator, conversationId) => JSON.stringify([operator, conversationId]);
-  const renderServiceInboxTodoResults = (container, result) => {
+  const renderServiceInboxTodoResults = (container, result, identity) => {
     container.replaceChildren();
     const notice = document.createElement("p");
     notice.className = "service-inbox-todos-notice";
@@ -1916,6 +1930,152 @@
       evidence.className = "service-inbox-todo-evidence";
       evidence.textContent = String(item?.source_text || "");
       card.append(task, details, evidence);
+
+      const sourceMessageId = String(item?.source_message_id || "").trim();
+      if (!sourceMessageId) {
+        const missingSource = document.createElement("p");
+        missingSource.className = "service-inbox-todo-context-error";
+        missingSource.textContent = "未提供来源消息 ID，无法查看来源上下文。";
+        card.append(missingSource);
+        container.append(card);
+        continue;
+      }
+
+      card.dataset.conversationId = identity.conversationId;
+      card.dataset.operator = identity.operator;
+      card.dataset.selectionGeneration = String(identity.selectionGeneration);
+      const contextToggle = document.createElement("button");
+      contextToggle.type = "button";
+      contextToggle.className = "secondary service-inbox-todo-context-toggle";
+      contextToggle.textContent = "查看来源上下文";
+      contextToggle.setAttribute("aria-expanded", "false");
+      const contextPanel = document.createElement("div");
+      contextPanel.className = "service-inbox-todo-context";
+      contextPanel.hidden = true;
+      const contextStatus = document.createElement("p");
+      contextStatus.className = "service-inbox-todo-context-status";
+      contextStatus.setAttribute("role", "status");
+      const retryContext = document.createElement("button");
+      retryContext.type = "button";
+      retryContext.className = "secondary service-inbox-todo-context-retry";
+      retryContext.textContent = "重试";
+      retryContext.hidden = true;
+      const contextPagination = document.createElement("div");
+      contextPagination.className = "service-inbox-todo-context-pagination";
+      const contextMessages = document.createElement("div");
+      contextMessages.className = "service-inbox-todo-context-messages";
+      contextPanel.append(contextStatus, retryContext, contextPagination, contextMessages);
+
+      let beforeCount = 5;
+      let afterCount = 5;
+      let contextRequestId = 0;
+      let contextLoading = false;
+      let contextData = null;
+      const isCurrentCard = () => card.isConnected
+        && card.dataset.conversationId === identity.conversationId
+        && card.dataset.operator === identity.operator
+        && card.dataset.selectionGeneration === String(identity.selectionGeneration)
+        && identity.conversationId === serviceInboxSelectedId
+        && identity.operator === serviceInboxOperator
+        && identity.selectionGeneration === serviceInboxSelectionGeneration;
+      const renderContextMessages = () => {
+        contextMessages.replaceChildren();
+        for (const message of Array.isArray(contextData?.messages) ? contextData.messages : []) {
+          const entry = document.createElement("article");
+          entry.className = "service-inbox-todo-context-message";
+          if (message?.is_source === true) entry.classList.add("source");
+          const heading = document.createElement("div");
+          heading.className = "service-inbox-todo-context-message-heading";
+          const sender = document.createElement("strong");
+          sender.textContent = String(message?.sender || "未知发言人");
+          heading.append(sender);
+          if (message?.is_source === true) {
+            const sourceLabel = document.createElement("span");
+            sourceLabel.className = "service-inbox-todo-context-source-label";
+            sourceLabel.textContent = "待办来源";
+            heading.append(sourceLabel);
+          }
+          const createdAt = document.createElement("time");
+          createdAt.className = "service-inbox-todo-context-message-time";
+          createdAt.textContent = String(message?.created_at || "");
+          heading.append(createdAt);
+          const text = document.createElement("p");
+          text.textContent = String(message?.text || "");
+          entry.append(heading, text);
+          contextMessages.append(entry);
+        }
+        contextPagination.replaceChildren();
+        const addPaginationButton = (label, nextBefore, nextAfter) => {
+          const button = document.createElement("button");
+          button.type = "button";
+          button.className = "secondary";
+          button.textContent = label;
+          button.disabled = contextLoading;
+          button.addEventListener("click", () => loadContext(nextBefore, nextAfter));
+          contextPagination.append(button);
+        };
+        if (contextData?.has_more_before && beforeCount < 100) {
+          addPaginationButton("查看更早消息", Math.min(100, beforeCount + 5), afterCount);
+        }
+        if (contextData?.has_more_after && afterCount < 100) {
+          addPaginationButton("查看更新消息", beforeCount, Math.min(100, afterCount + 5));
+        }
+      };
+      const loadContext = async (nextBefore, nextAfter) => {
+        if (contextLoading || !isCurrentCard()) return;
+        beforeCount = nextBefore;
+        afterCount = nextAfter;
+        contextLoading = true;
+        const requestId = ++contextRequestId;
+        contextToggle.disabled = true;
+        retryContext.disabled = true;
+        retryContext.hidden = true;
+        contextStatus.textContent = "正在加载来源上下文…";
+        contextStatus.classList.remove("error");
+        renderContextMessages();
+        try {
+          const query = new URLSearchParams({before: String(beforeCount), after: String(afterCount)});
+          const data = await api(
+            "/api/service-inbox/" + encodeURIComponent(identity.conversationId)
+              + "/messages/" + encodeURIComponent(sourceMessageId) + "/context?" + query,
+            {method: "GET"},
+          );
+          if (requestId !== contextRequestId || !isCurrentCard()) return;
+          contextData = data;
+          const limitNotices = [];
+          if (contextData?.has_more_before && beforeCount === 100) {
+            limitNotices.push("较早消息已达到单次展示上限。");
+          }
+          if (contextData?.has_more_after && afterCount === 100) {
+            limitNotices.push("较新消息已达到单次展示上限。");
+          }
+          contextStatus.textContent = limitNotices.join(" ");
+          contextLoading = false;
+          contextToggle.disabled = false;
+          retryContext.disabled = false;
+          renderContextMessages();
+        } catch (error) {
+          if (requestId !== contextRequestId || !isCurrentCard()) return;
+          contextLoading = false;
+          contextToggle.disabled = false;
+          retryContext.disabled = false;
+          contextStatus.textContent = error.status === 404
+            ? "未找到该会话或来源消息，无法显示上下文。"
+            : "来源上下文加载失败：" + (error.message || "请重试。");
+          contextStatus.classList.add("error");
+          retryContext.hidden = false;
+          renderContextMessages();
+        }
+      };
+      contextToggle.addEventListener("click", () => {
+        contextPanel.hidden = !contextPanel.hidden;
+        const isExpanded = !contextPanel.hidden;
+        contextToggle.textContent = isExpanded ? "隐藏来源上下文" : "查看来源上下文";
+        contextToggle.setAttribute("aria-expanded", String(isExpanded));
+        if (isExpanded && !contextData && !contextLoading) loadContext(beforeCount, afterCount);
+      });
+      retryContext.addEventListener("click", () => loadContext(beforeCount, afterCount));
+      card.append(contextToggle, contextPanel);
       container.append(card);
     }
   };
@@ -2176,7 +2336,7 @@
         try {
           await api("/api/conversation-labels/" + encodeURIComponent(label.id), {method: "DELETE"});
           await loadServiceInboxLabels();
-          serviceInboxSelectedId = "";
+          clearServiceInboxSelectedId();
           serviceInboxDetailSignature = "";
           await loadServiceInbox();
           toast("标签已删除");
@@ -2524,6 +2684,11 @@
     todos.className = "service-inbox-todos";
     todos.dataset.conversationId = conversation.id;
     todos.dataset.operator = serviceInboxOperator;
+    const todoIdentity = {
+      conversationId: String(conversation.id),
+      operator: serviceInboxOperator,
+      selectionGeneration: serviceInboxSelectionGeneration,
+    };
     const todosHeading = document.createElement("div");
     todosHeading.className = "service-inbox-todos-heading";
     const todosTitle = document.createElement("strong");
@@ -2542,15 +2707,21 @@
     todosStatus.textContent = todoState.loading ? "正在提取待办…" : todoState.error;
     const todosResults = document.createElement("div");
     todosResults.className = "service-inbox-todos-results";
-    if (todoState.data) renderServiceInboxTodoResults(todosResults, todoState.data);
+    if (todoState.data) renderServiceInboxTodoResults(todosResults, todoState.data, todoIdentity);
     extractTodos.addEventListener("click", async () => {
       if (extractTodos.disabled) return;
       const requestId = ++serviceInboxTodoRequestId;
       const operator = serviceInboxOperator;
       const conversationId = conversation.id;
+      const identity = {
+        conversationId: String(conversationId),
+        operator,
+        selectionGeneration: serviceInboxSelectionGeneration,
+      };
       const isCurrentRequest = () => requestId === serviceInboxTodoRequestId
         && conversationId === serviceInboxSelectedId
-        && operator === serviceInboxOperator;
+        && operator === serviceInboxOperator
+        && identity.selectionGeneration === serviceInboxSelectionGeneration;
       serviceInboxTodoResults.set(todoKey, {loading: true, data: todoState.data, error: "", requestId});
       extractTodos.disabled = true;
       todosStatus.textContent = "正在提取待办…";
@@ -2596,7 +2767,7 @@
           currentStatus.textContent = "";
           currentStatus.classList.remove("error");
         }
-        renderServiceInboxTodoResults(currentTodos.querySelector(".service-inbox-todos-results"), data);
+        renderServiceInboxTodoResults(currentTodos.querySelector(".service-inbox-todos-results"), data, identity);
       } catch (error) {
         if (!isCurrentRequest()) {
           clearStaleLoadingState();
@@ -3348,6 +3519,7 @@
       return;
     }
     serviceInboxTodoRequestId++;
+    serviceInboxSelectionGeneration++;
     const previousOperator = serviceInboxOperator;
     if (!serviceInboxOperatorSwitchControlStates) {
       const replyForm = $("service-inbox-reply-input")?.closest(".service-inbox-reply-form");
@@ -3427,13 +3599,13 @@
   };
   document.querySelectorAll(".service-inbox-filter").forEach((button) => button.addEventListener("click", () => {
     setServiceInboxStatus(button.dataset.inboxStatus);
-    serviceInboxSelectedId = "";
+    clearServiceInboxSelectedId();
     serviceInboxDetailSignature = "";
     loadServiceInbox().catch(showError);
   }));
   document.querySelectorAll(".service-inbox-read-filter").forEach((button) => button.addEventListener("click", () => {
     setServiceInboxReadStatus(button.dataset.readStatus);
-    serviceInboxSelectedId = "";
+    clearServiceInboxSelectedId();
     serviceInboxDetailSignature = "";
     loadServiceInbox().catch(showError);
   }));
@@ -3454,7 +3626,7 @@
   });
   $("service-inbox-label-filter").addEventListener("change", (event) => {
     serviceInboxLabelFilter = Array.from(event.target.selectedOptions, (option) => option.value);
-    serviceInboxSelectedId = "";
+    clearServiceInboxSelectedId();
     serviceInboxDetailSignature = "";
     loadServiceInbox().catch(showError);
   });
