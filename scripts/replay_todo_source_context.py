@@ -343,7 +343,10 @@ def _run_console_ui(
             extract_button.wait_for(timeout=15000)
             extract_button.click()
             todo_card = detail.locator(".service-inbox-todo-card")
-            todo_card.get_by_text(SHARED_TODO_TEXT, exact=True).wait_for(timeout=15000)
+            todo_task = todo_card.locator(".service-inbox-todo-task")
+            todo_task.wait_for(timeout=15000)
+            if todo_task.inner_text().strip() != SHARED_TODO_TEXT:
+                raise AssertionError("控制台待办卡片未显示预期的合成待办。")
             evidence.record({"type": "ui_action", "action": "click_extract_todo_and_verify_source", "result": "passed"})
 
             context_button = todo_card.get_by_role("button", name="查看来源上下文", exact=True)

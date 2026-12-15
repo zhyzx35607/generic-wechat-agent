@@ -4563,7 +4563,6 @@
       await loadBroadcastScheduler();
       await loadOrderLookupStatus();
       await loadServiceOrders();
-      await loadReaderPolls();
       await loadCustomerFeedbackPanel();
       $("auth-form").hidden = true;
       setConnection("已连接", true);
