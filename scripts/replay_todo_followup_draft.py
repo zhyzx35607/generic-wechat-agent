@@ -10,7 +10,6 @@ into an outgoing message during the verification.
 from __future__ import annotations
 
 import json
-import re
 from pathlib import Path
 import sys
 import tempfile
@@ -170,6 +169,11 @@ def _save_screenshot(
     locator.screenshot(path=str(evidence.directory / name), animations="disabled")
     evidence.screenshots.append(name)
     evidence.record({"type": "ui_screenshot_saved", "file": name})
+
+
+def _set_stage(evidence: source.ReplayEvidence, stage: str) -> None:
+    evidence.current_stage = stage
+    evidence.record({"type": "replay_stage", "stage": stage})
 
 
 def _run_console_ui(
@@ -335,7 +339,9 @@ def _run_console_ui(
             })
             _save_screenshot(page, detail, evidence, "console-todo-followup-draft-alpha.png")
 
+            _set_stage(evidence, "open_beta_conversation")
             open_case(beta)
+            _set_stage(evidence, "extract_beta_todos")
             beta_cards = extract_and_verify(beta)
             beta_detail_text = detail.inner_text()
             if list(alpha["items"])[0] in beta_detail_text or list(alpha["items"])[1] in beta_detail_text:
@@ -343,6 +349,7 @@ def _run_console_ui(
             beta_checkboxes = beta_cards.locator("input[data-source-message-id]")
             beta_checkboxes.nth(0).check()
             beta_generate = detail.get_by_role("button", name="生成跟进草稿", exact=True)
+            _set_stage(evidence, "generate_beta_draft")
             beta_generate.click()
             beta_draft = detail.locator(".service-inbox-todo-followup-text")
             beta_draft.wait_for(timeout=15000)
@@ -360,8 +367,10 @@ def _run_console_ui(
             })
             _save_screenshot(page, detail, evidence, "console-todo-followup-draft-beta.png")
 
+            _set_stage(evidence, "switch_back_to_alpha")
             open_case(alpha)
             restored = detail.locator(".service-inbox-todo-followup-text")
+            _set_stage(evidence, "verify_edited_alpha_draft_restoration")
             restored.wait_for(timeout=15000)
             if restored.input_value() != edited:
                 raise AssertionError("切换会话后已编辑的草稿没有保留。")
@@ -390,10 +399,13 @@ def _run_console_ui(
 def _run_replay(evidence: source.ReplayEvidence) -> None:
     state_dir = evidence.directory / "state"
     state_dir.mkdir()
+    _set_stage(evidence, "start_local_server")
     process, base_url = source._start_server(state_dir, evidence.directory, "before-restart")
     cases: dict[str, dict[str, object]] = {}
     try:
+        _set_stage(evidence, "probe_local_console")
         source._probe_console(base_url, evidence)
+        _set_stage(evidence, "create_synthetic_conversations")
         run_tag = uuid.uuid4().hex[:8]
         cases["alpha"] = _ingest_case(
             base_url,
@@ -412,6 +424,7 @@ def _run_replay(evidence: source.ReplayEvidence) -> None:
         if cases["alpha"]["conversation_id"] == cases["beta"]["conversation_id"]:
             raise AssertionError("两个合成会话必须彼此隔离。")
 
+        _set_stage(evidence, "verify_todo_api_isolation")
         alpha_payload = _todo_payload(base_url, cases["alpha"], evidence)
         beta_payload = _todo_payload(base_url, cases["beta"], evidence)
         if any(text in json.dumps(beta_payload, ensure_ascii=False) for text in cases["alpha"]["items"]):
@@ -419,11 +432,14 @@ def _run_replay(evidence: source.ReplayEvidence) -> None:
         if any(text in json.dumps(alpha_payload, ensure_ascii=False) for text in cases["beta"]["items"]):
             raise AssertionError("第一个会话的待办结果混入第二个会话。")
 
+        _set_stage(evidence, "read_histories_before_ui")
         histories_before = {
             name: _conversation_messages(base_url, case, evidence, "history_before_ui")
             for name, case in cases.items()
         }
+        _set_stage(evidence, "replay_console_ui")
         _run_console_ui(base_url, cases["alpha"], cases["beta"], evidence)
+        _set_stage(evidence, "read_histories_after_ui")
         histories_after = {
             name: _conversation_messages(base_url, case, evidence, "history_after_ui")
             for name, case in cases.items()
@@ -442,14 +458,17 @@ def _run_replay(evidence: source.ReplayEvidence) -> None:
                 "ordinary_reply_endpoint_was_not_called",
             ],
         })
+        _set_stage(evidence, "stop_server_before_restart")
         source._stop_server(process)
         process = None
     finally:
         if process is not None:
             source._stop_server(process)
 
+    _set_stage(evidence, "restart_local_server")
     process, restarted_url = source._start_server(state_dir, evidence.directory, "after-restart")
     try:
+        _set_stage(evidence, "verify_persistence_after_restart")
         for case in cases.values():
             payload = _todo_payload(restarted_url, case, evidence)
             if len(payload.get("items", [])) != 2:
@@ -467,8 +486,14 @@ def main() -> int:
     evidence_dir = Path(tempfile.mkdtemp(prefix="g4w-todo-followup-draft-replay-"))
     evidence = source.ReplayEvidence(evidence_dir)
     try:
+        evidence.current_stage = "initialize_replay"
         _run_replay(evidence)
     except Exception as error:
+        evidence.record({
+            "type": "failure_diagnostic",
+            "stage": evidence.current_stage,
+            "exception_type": type(error).__name__,
+        })
         evidence.record({"type": "replay_failed", "error": str(error)})
         evidence.close("failed", f"{type(error).__name__} (details omitted)")
         source._print_sanitized_log(evidence.events)
