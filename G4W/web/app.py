@@ -1401,6 +1401,23 @@ def create_app(
             "capability": service_inbox_capability(),
         }
 
+    @app.get(
+        "/api/service-inbox/{conversation_id}/messages/{message_id}/context",
+        dependencies=web_access,
+    )
+    async def get_service_inbox_message_context(
+        conversation_id: str,
+        message_id: str,
+        before: int = Query(default=5, ge=0, le=100),
+        after: int = Query(default=5, ge=0, le=100),
+    ):
+        try:
+            return service_inbox.get_message_context(
+                conversation_id, message_id, before=before, after=after,
+            )
+        except KeyError as exc:
+            raise HTTPException(status_code=404, detail="未找到指定咨询或消息。") from exc
+
     @app.post("/api/service-inbox/{conversation_id}/todos", dependencies=web_access)
     async def extract_service_inbox_conversation_todos(conversation_id: str):
         conversation = service_inbox.get_conversation(conversation_id)

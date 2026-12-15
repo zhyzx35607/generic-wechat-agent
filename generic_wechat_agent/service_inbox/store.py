@@ -201,6 +201,75 @@ class ServiceInboxStore:
         )
         return self._with_follow_up_defaults(item) if item is not None else None
 
+    def get_message_context(
+        self,
+        conversation_id: str,
+        message_id: str,
+        before: int = 5,
+        after: int = 5,
+    ) -> dict:
+        if isinstance(before, bool) or not isinstance(before, int) or not 0 <= before <= 100:
+            raise ValueError("前置消息数量必须是 0 至 100 的整数。")
+        if isinstance(after, bool) or not isinstance(after, int) or not 0 <= after <= 100:
+            raise ValueError("后续消息数量必须是 0 至 100 的整数。")
+
+        state = self._store.read()
+        conversation = next((
+            row for row in state.get("conversations", [])
+            if row.get("id") == conversation_id
+        ), None)
+        if conversation is None:
+            raise KeyError("未找到指定咨询或消息。")
+
+        messages = conversation.get("messages", [])
+        if not isinstance(messages, list):
+            messages = []
+        matches = [
+            (index, message)
+            for index, message in enumerate(messages)
+            if isinstance(message, dict)
+            and (message.get("message_id") == message_id
+                 or message.get("platform_message_id") == message_id)
+        ]
+        if len(matches) != 1:
+            raise KeyError("未找到唯一的指定消息。")
+
+        source_index = matches[0][0]
+        start = max(0, source_index - before)
+        end = min(len(messages), source_index + after + 1)
+        context = []
+        for index in range(start, end):
+            message = messages[index]
+            if not isinstance(message, dict):
+                continue
+            role = str(message.get("role") or "").strip().lower()
+            operator = str(message.get("operator") or "").strip()
+            if role == "customer":
+                sender = "客户"
+                source_message_id = message.get("message_id") or message.get("platform_message_id") or ""
+            elif role == "operator":
+                sender = f"客服（{operator}）" if operator else "客服"
+                source_message_id = message.get("platform_message_id") or message.get("message_id") or ""
+            else:
+                sender = "其他"
+                source_message_id = message.get("message_id") or message.get("platform_message_id") or ""
+            context.append({
+                "message_id": str(source_message_id),
+                "role": role,
+                "sender": sender,
+                "created_at": str(message.get("created_at") or ""),
+                "text": str(message.get("text") or ""),
+                "is_source": index == source_index,
+            })
+
+        return {
+            "conversation_id": conversation_id,
+            "message_id": message_id,
+            "messages": context,
+            "has_more_before": start > 0,
+            "has_more_after": end < len(messages),
+        }
+
     def export_markdown(
         self,
         conversation_id: str,
