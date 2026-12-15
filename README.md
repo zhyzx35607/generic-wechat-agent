@@ -25,18 +25,32 @@ G4W 是一套可自行部署的微信智能助手，包含微信公众号消息�
 
 ## 安装与快速启动
 
-需要 Python 3.11 或更新版本。以下命令会把虚拟环境放在临时目录：
+需要 Python 3.11 或更新版本。以下命令会把虚拟环境放在临时目录并安装开发依赖：
 
 ```bash
 python3 -m venv "${TMPDIR:-/tmp}/venv/g4w"
 source "${TMPDIR:-/tmp}/venv/g4w/bin/activate"
 python -m pip install -e '.[dev]'
-python3 -m G4W web --host 127.0.0.1 --port 8765
+```
+
+启动本地管理控制台：
+
+```bash
+python -m G4W web --host 127.0.0.1 --port 8765
 ```
 
 打开 <http://127.0.0.1:8765> 使用管理控制台。应用默认以离线模式运行。配置模型后，可用 `python -m G4W web --use-model` 启用模型；也可运行 `python -m G4W cli` 进入终端对话。运行 `python -m G4W --help` 查看命令，`python -m G4W doctor` 检查配置。
 
 使用微信机器人通道前，运行 `python -m G4W login` 扫码登录，再运行 `python -m G4W start` 启动服务。
+
+需要验证咨询会话待办和来源上下文时，在另一个终端激活刚创建的虚拟环境，首次运行安装 Playwright 和 Chromium，再运行本地回放：
+
+```bash
+source "${TMPDIR:-/tmp}/venv/g4w/bin/activate"
+python -m pip install playwright
+python -m playwright install chromium
+python scripts/replay_todo_source_context.py
+```
 
 ## 普通消息收发恢复验证
 
@@ -261,13 +275,7 @@ python3 -m G4W web --host 127.0.0.1 --port 8765
 
 提取范围始终限定在当前会话。切换到另一会话后，应只使用新会话的消息和证据，不会把其他会话的内容混入结果。如果没有可用于整理的已记录消息，或消息中没有明确的后续事项，控制台会显示相应的空结果或未发现明确待办提示，不会补造任务。提取不会读取咨询收件箱之外的聊天记录，也无法使用尚未进入该会话记录的微信历史消息；如缺少必要上下文，请先在会话中补充相关信息。
 
-提取待办和查看来源上下文均为只读操作：不会修改原始消息、代替客服回复，也不会向微信用户发送内容。需要联系用户时，请在确认待办后通过正常客服回复流程另行处理。无需真实微信账号即可用合成会话运行本地控制台回放；首次运行需安装 Python Playwright 及 Chromium：
-
-```bash
-python -m pip install playwright
-python -m playwright install chromium
-python scripts/replay_todo_source_context.py
-```
+提取待办和查看来源上下文均为只读操作：不会修改原始消息、代替客服回复，也不会向微信用户发送内容。需要联系用户时，请在确认待办后通过正常客服回复流程另行处理。无需真实微信账号即可用合成会话运行本地控制台回放，安装与运行命令见上方「安装与快速启动」。
 
 ## 导出微信会话记录
 
