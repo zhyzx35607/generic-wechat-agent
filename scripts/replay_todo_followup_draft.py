@@ -265,6 +265,9 @@ def _run_console_ui(
                 if card.count() != 1:
                     raise AssertionError(f"未唯一定位合成会话：{case['follower_id']}")
                 card.click()
+                detail.locator(
+                    f'.service-inbox-todos[data-conversation-id="{case["conversation_id"]}"]',
+                ).wait_for(timeout=15000)
                 evidence.record({
                     "type": "ui_action",
                     "action": "open_synthetic_conversation",
