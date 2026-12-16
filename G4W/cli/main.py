@@ -100,7 +100,10 @@ def main():
             "再打开 http://127.0.0.1:8765。用户通过公众号发送活动关键词领取，\n"
             "店员可在控制台打开核销页扫描券码。\n"
             "搜索历史会话：`python -m G4W search --keyword 订单 --contact wxid --start-time 2026-12-01 --end-time 2026-12-16`。\n"
-            "时间支持 YYYY-MM-DD 或 ISO 日期时间；可用 --context-window 设置命中消息前后的上下文条数。\n"
+            "将结果导出为 Markdown：`python -m G4W search --keyword 订单 --export 搜索结果.md`。\n"
+            "将结果导出为 JSON：`python -m G4W search --keyword 订单 --export 搜索结果.json --export-format json`。\n"
+            "导出格式默认为 Markdown；没有匹配结果时不会创建文件。时间支持 YYYY-MM-DD 或 ISO 日期时间；\n"
+            "可用 --context-window 设置命中消息前后的上下文条数。\n"
             "会话置顶与未读：运行 `python -m G4W web --host 127.0.0.1 --port 8765`，\n"
             "打开控制台的「咨询收件箱」，使用会话卡片上的「置顶／取消置顶」和\n"
             "「标记未读／标记已读」操作；置顶和未读状态刷新后仍会保留，列表顶部显示未读数量。\n"
@@ -123,6 +126,13 @@ def main():
     parser.add_argument("--end-time", default=None, help="消息结束时间，支持 YYYY-MM-DD 或 ISO 日期时间")
     parser.add_argument("--context-window", type=int, default=5, help="命中消息前后各展示的上下文消息条数（默认 5，最多 100）")
     parser.add_argument("--limit", type=int, default=100, help="最多显示的匹配消息数（默认 100）")
+    parser.add_argument("--export", metavar="PATH", default="", help="将搜索结果导出到本地文件")
+    parser.add_argument(
+        "--export-format",
+        choices=("markdown", "json"),
+        default="markdown",
+        help="导出格式：markdown 或 json（默认 markdown）",
+    )
     parser.add_argument("--source", default="", help="迁移或导入时使用的来源目录")
     parser.add_argument("--target", default="", help="导出时使用的目标目录")
     parser.add_argument("--sender", default="", help="当前微信用户标识")
@@ -197,6 +207,14 @@ def main():
         if not results:
             print("没有找到匹配消息。请检查联系人和时间范围，或尝试其他关键词。")
             return
+        if args.export:
+            from generic_wechat_agent.conversation_search.export import serialize_search_results
+
+            Path(args.export).write_text(
+                serialize_search_results(results, args.export_format),
+                encoding="utf-8",
+            )
+            print(f"搜索结果已导出到：{args.export}")
         for position, result in enumerate(results, start=1):
             location = f"会话 {result.get('conversation_id', '')} · 消息第 {int(result.get('message_index', 0)) + 1} 条"
             contact = result.get("follower_id") or args.contact or "未知联系人"
