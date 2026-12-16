@@ -166,7 +166,7 @@ class WorkerManager:
         The migration is intentionally idempotent: after the flat job files are
         consumed, subsequent starts have nothing to do.
         """
-        from .worker_runner import render_report
+        from .worker_report import render_report
 
         state = self.state.read()
         changed = False
