@@ -36,6 +36,7 @@ def test_follow_up_due_dates_filter_pending_and_persist_on_restart(tmp_path):
             json={"status": "todo", "assignee": "小李", "note": "核实物流状态", "follow_up_due_at": due_at},
         )
         assert due_update.status_code == 200
+        assert due_update.json()["conversation"]["follow_up_status"] == "todo"
         scheduled_update = client.patch(
             f"/api/service-inbox/{scheduled_conversation['id']}/follow-up",
             json={"follow_up_due_at": scheduled_at},
@@ -51,6 +52,15 @@ def test_follow_up_due_dates_filter_pending_and_persist_on_restart(tmp_path):
             json={"follow_up_due_at": due_at},
         )
         assert cleared_update.status_code == 200
+        finished = client.patch(
+            f"/api/service-inbox/{cleared_conversation['id']}/follow-up",
+            json={"status": "done"},
+        )
+        assert finished.status_code == 200
+        todos = client.get("/api/service-inbox?follow_up_status=todo").json()["conversations"]
+        completed = client.get("/api/service-inbox?follow_up_status=done").json()["conversations"]
+        assert {item["id"] for item in todos} == {due_conversation["id"], scheduled_conversation["id"]}
+        assert [item["id"] for item in completed] == [cleared_conversation["id"]]
 
         due_rows = client.get("/api/service-inbox?follow_up_due=due").json()["conversations"]
         scheduled_rows = client.get(
@@ -105,10 +115,12 @@ def test_follow_up_due_dates_filter_pending_and_persist_on_restart(tmp_path):
         cleared_detail = client.get(
             f"/api/service-inbox/{cleared_conversation['id']}",
         ).json()["conversation"]
+        assert due_detail["follow_up_status"] == "todo"
         assert due_detail["follow_up_assignee"] == "小李"
         assert due_detail["follow_up_note"] == "核实物流状态"
         assert due_detail["follow_up_due_at"] == due_at
         assert cleared_detail["follow_up_due_at"] is None
+        assert cleared_detail["follow_up_status"] == "done"
         assert [message["text"] for message in due_detail["messages"]] == [
             "请问订单进度？", "订单号是 A123。",
         ]
