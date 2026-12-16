@@ -25,5 +25,6 @@ jobs:
       - run: python scripts/smoke_reply_quote_context.py
       - run: python scripts/smoke_conversation_markdown_export.py
       - run: python scripts/smoke_handoff_export.py
+      - run: python scripts/smoke_unanswered_triage.py
       - run: pytest -v
       - run: python -m benchmarks.long_horizon_eval --check

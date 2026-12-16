@@ -221,6 +221,11 @@
           <button type="button" class="service-inbox-read-filter" data-read-status="unread" aria-pressed="false">未读</button>
           <button type="button" class="service-inbox-read-filter" data-read-status="read" aria-pressed="false">已读</button>
         </div>
+        <div class="service-inbox-wait-tools">
+          <label for="service-inbox-sort">排序方式<select id="service-inbox-sort"><option value="activity">最近活跃</option><option value="unanswered">等待回复最久</option></select></label>
+          <label for="service-inbox-unanswered-hours">未回复超过（小时）<input id="service-inbox-unanswered-hours" type="number" min="1" step="1" inputmode="numeric" placeholder="不限"></label>
+          <small>只显示等待回复达到指定时长的会话。</small>
+        </div>
         <div class="service-inbox-label-tools">
           <label for="service-inbox-label-filter">标签筛选</label>
           <select id="service-inbox-label-filter" aria-label="按会话标签筛选" multiple size="4"></select>

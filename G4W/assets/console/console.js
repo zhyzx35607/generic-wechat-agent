@@ -1828,6 +1828,8 @@
   $("faq-handoff-refresh").addEventListener("click", () => loadHandoffTickets().catch(showError));
   let serviceInboxStatus = "pending";
   let serviceInboxReadStatus = "all";
+  let serviceInboxSort = "activity";
+  let serviceInboxUnansweredHours = "";
   const serviceInboxOperatorInput = $("service-inbox-operator");
   const serviceInboxOperatorStorageKey = "g4w-console-service-inbox-operator";
   const serviceInboxSelectionStorageKey = (operator) => "g4w-console-service-inbox-selected:" + encodeURIComponent(operator);
@@ -2381,6 +2383,24 @@
     return date ? date.toLocaleString("zh-CN") : String(value || "");
   };
   const inboxMessageDate = (entry) => inboxDate(entry.created_at || entry.timestamp || entry.time);
+  const serviceInboxWaitDuration = (seconds) => {
+    if (seconds == null || seconds === "") return "";
+    const totalSeconds = Number(seconds);
+    if (!Number.isFinite(totalSeconds) || totalSeconds < 0) return "";
+    const totalMinutes = Math.floor(totalSeconds / 60);
+    if (totalMinutes < 1) return "不足 1 分钟";
+    const totalHours = Math.floor(totalMinutes / 60);
+    const days = Math.floor(totalHours / 24);
+    if (days) {
+      const remainingHours = totalHours % 24;
+      return days + " 天" + (remainingHours ? " " + remainingHours + " 小时" : "");
+    }
+    if (totalHours) {
+      const remainingMinutes = totalMinutes % 60;
+      return totalHours + " 小时" + (remainingMinutes ? " " + remainingMinutes + " 分钟" : "");
+    }
+    return totalMinutes + " 分钟";
+  };
   const inboxReplyState = (conversation) => {
     const availability = conversation.reply_availability || {};
     const expiresAt = conversation.reply_window_expires_at || conversation.reply_expires_at || availability.window_expires_at || serviceInboxCapability.window_expires_at;
@@ -2453,11 +2473,16 @@
         const metadata = document.createElement("span");
         metadata.className = "service-inbox-card-meta";
         metadata.textContent = [conversation.assigned_to ? "接待人：" + conversation.assigned_to : "", inboxDate(conversation.last_customer_message_at || conversation.last_message_at || conversation.updated_at)].filter(Boolean).join(" · ");
+        const waiting = serviceInboxWaitDuration(conversation.unanswered_seconds);
+        const waitLabel = document.createElement("span");
+        waitLabel.className = "service-inbox-card-wait";
+        waitLabel.textContent = waiting ? "等待回复 " + waiting : "";
         const openLabel = document.createElement("span");
         openLabel.className = "service-inbox-card-open-label";
         openLabel.textContent = "打开会话";
         open.append(heading, preview);
         if (labelList.childElementCount) open.append(labelList);
+        if (waiting) open.append(waitLabel);
         open.append(metadata, openLabel);
         open.addEventListener("click", async () => {
           try {
@@ -3724,7 +3749,12 @@
       status: serviceInboxStatus,
       read_status: serviceInboxReadStatus,
       operator,
+      sort_by: serviceInboxSort,
     });
+    const unansweredHours = Number(serviceInboxUnansweredHours);
+    if (Number.isInteger(unansweredHours) && unansweredHours >= 1) {
+      params.set("unanswered_over_hours", String(unansweredHours));
+    }
     serviceInboxLabelFilter.forEach((labelId) => params.append("label_id", labelId));
     if (serviceInboxHasDraft) params.set("has_draft", "true");
     const result = await api("/api/service-inbox?" + params.toString());
@@ -3875,6 +3905,14 @@
       await loadServiceInboxLabels();
       await Promise.all([loadServiceInbox(), loadServiceFollowUps()]);
     })().catch(showError);
+  });
+  $("service-inbox-sort").addEventListener("change", (event) => {
+    serviceInboxSort = event.target.value === "unanswered" ? "unanswered" : "activity";
+    loadServiceInbox().catch(showError);
+  });
+  $("service-inbox-unanswered-hours").addEventListener("change", (event) => {
+    serviceInboxUnansweredHours = event.target.value;
+    loadServiceInbox().catch(showError);
   });
   $("service-inbox-label-filter").addEventListener("change", (event) => {
     serviceInboxLabelFilter = Array.from(event.target.selectedOptions, (option) => option.value);
