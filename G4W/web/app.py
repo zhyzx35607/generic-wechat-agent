@@ -1209,6 +1209,8 @@ def create_app(
     @app.get("/api/service-inbox", dependencies=web_access)
     async def list_service_inbox(
         status: str | None = Query(default=None, max_length=20),
+        start_date: str | None = Query(default=None, max_length=64),
+        end_date: str | None = Query(default=None, max_length=64),
         follow_up_status: str | None = Query(default=None, max_length=20),
         follow_up_due: Literal["due", "scheduled"] | None = Query(default=None),
         label_id: list[str] = Query(default=[]),
@@ -1227,6 +1229,8 @@ def create_app(
             unread=True if read_status == "unread" else False if read_status == "read" else None,
             sort_by=sort_by,
             unanswered_over_hours=unanswered_over_hours,
+            created_at_start=start_date,
+            created_at_end=end_date,
         )
         conversations = conversation_labels.filter_conversations(conversations, label_id)
         pinned_conversations = conversation_labels.filter_conversations(
@@ -1238,6 +1242,8 @@ def create_app(
                 unread=True if read_status == "unread" else False if read_status == "read" else None,
                 sort_by=sort_by,
                 unanswered_over_hours=unanswered_over_hours,
+                created_at_start=start_date,
+                created_at_end=end_date,
             ),
             label_id,
         )
@@ -1266,6 +1272,72 @@ def create_app(
             "unread_count": service_inbox.unread_count(),
             "capability": service_inbox_capability(),
         }
+
+    @app.get("/api/service-inbox/export.csv", dependencies=web_access)
+    async def export_service_inbox_conversations(
+        status: str | None = Query(default=None, max_length=20),
+        start_date: str | None = Query(default=None, max_length=64),
+        end_date: str | None = Query(default=None, max_length=64),
+    ):
+        try:
+            conversations = service_inbox.filter_conversations(
+                status=status,
+                created_at_start=start_date,
+                created_at_end=end_date,
+            )
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+        if not conversations:
+            raise HTTPException(status_code=404, detail="没有符合筛选条件的会话。")
+
+        output = io.StringIO(newline="")
+        writer = csv.writer(output)
+        writer.writerow([
+            "会话ID", "微信用户标识", "所属平台", "会话状态", "创建时间",
+            "最近活动时间", "消息数量", "消息记录",
+        ])
+
+        def safe_cell(value) -> str:
+            text = str(value if value is not None else "")
+            return "'" + text if text.lstrip(" \t\r\n").startswith(("=", "+", "-", "@")) else text
+
+        status_names = {"pending": "待处理", "active": "处理中", "closed": "已关闭"}
+        for conversation in conversations:
+            messages = conversation.get("messages", [])
+            if not isinstance(messages, list):
+                messages = []
+            transcript = []
+            for message in messages:
+                if not isinstance(message, dict):
+                    continue
+                role = str(message.get("role", "")).strip().lower()
+                if role == "customer":
+                    sender = "客户"
+                elif role == "operator":
+                    operator = str(message.get("operator", "")).strip()
+                    sender = f"客服（{operator}）" if operator else "客服"
+                else:
+                    sender = "其他"
+                timestamp = str(message.get("created_at", "") or "")
+                text = str(message.get("text", "") or "")
+                transcript.append(f"[{timestamp}] {sender}：{text}" if timestamp else f"{sender}：{text}")
+
+            writer.writerow([
+                safe_cell(conversation.get("id", "")),
+                safe_cell(conversation.get("follower_id", "")),
+                safe_cell(conversation.get("platform", "")),
+                safe_cell(status_names.get(conversation.get("status"), conversation.get("status", ""))),
+                safe_cell(conversation.get("created_at", "")),
+                safe_cell(conversation.get("last_message_at", "")),
+                len(messages),
+                safe_cell("\n".join(transcript)),
+            ])
+
+        return Response(
+            "\ufeff" + output.getvalue(),
+            media_type="text/csv; charset=utf-8",
+            headers={"Content-Disposition": "attachment; filename=service-inbox.csv"},
+        )
 
     @app.get("/api/conversation-drafts", dependencies=web_access)
     async def list_conversation_drafts(
