@@ -5,11 +5,18 @@ from __future__ import annotations
 
 import csv
 import io
+import json
 import os
 from pathlib import Path
+import socket
 import subprocess
 import sys
 import tempfile
+import threading
+import time
+from urllib.error import HTTPError
+from urllib.parse import urlencode
+from urllib.request import Request, urlopen
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -163,6 +170,110 @@ def assert_empty_csv(rows: list[dict[str, str]]) -> None:
     ], f"CSV 无消息日期逐日行不符：{actual}"
 
 
+def request_api(
+    base_url: str,
+    path: str,
+    params: dict[str, str],
+    headers: dict[str, str],
+) -> tuple[int, str]:
+    request = Request(
+        f"{base_url}{path}?{urlencode(params)}", headers=headers,
+    )
+    try:
+        with urlopen(request, timeout=5) as response:
+            return response.status, response.read().decode("utf-8-sig")
+    except HTTPError as response:
+        return response.code, response.read().decode("utf-8-sig")
+
+
+def run_http_smoke(app, conversation_id: str, headers: dict[str, str]) -> None:
+    import uvicorn
+
+    listener = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+    listener.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+    listener.bind(("127.0.0.1", 0))
+    listener.listen()
+    base_url = f"http://127.0.0.1:{listener.getsockname()[1]}"
+    server = uvicorn.Server(
+        uvicorn.Config(app, host="127.0.0.1", port=0, log_level="error"),
+    )
+    thread = threading.Thread(
+        target=server.run,
+        kwargs={"sockets": [listener]},
+        name="conversation-activity-smoke-api",
+        daemon=True,
+    )
+    thread.start()
+    try:
+        deadline = time.monotonic() + 10
+        while thread.is_alive() and not server.started and time.monotonic() < deadline:
+            time.sleep(0.05)
+        assert server.started, "本地 HTTP API 服务未能在 10 秒内启动。"
+
+        params = {
+            "conversation_id": conversation_id,
+            "start_date": START_DATE,
+            "end_date": END_DATE,
+        }
+        status, body = request_api(
+            base_url, "/api/conversation-activity", params, headers,
+        )
+        assert status == 200, body
+        assert_summary(json.loads(body), conversation_id)
+
+        status, body = request_api(
+            base_url, "/api/conversation-activity/export.csv", params, headers,
+        )
+        assert status == 200, body
+        assert_csv(read_csv(body))
+
+        unknown_params = {
+            **params,
+            "conversation_id": "conversation-does-not-exist",
+        }
+        status, body = request_api(
+            base_url, "/api/conversation-activity", unknown_params, headers,
+        )
+        assert status == 404, body
+        assert "未找到咨询：conversation-does-not-exist" in body
+
+        status, body = request_api(
+            base_url,
+            "/api/conversation-activity/export.csv",
+            unknown_params,
+            headers,
+        )
+        assert status == 404, body
+
+        empty_params = {
+            **params,
+            "start_date": "2026-12-12",
+            "end_date": "2026-12-13",
+        }
+        status, body = request_api(
+            base_url, "/api/conversation-activity", empty_params, headers,
+        )
+        assert status == 200, body
+        assert_empty_summary(json.loads(body), conversation_id)
+
+        status, body = request_api(
+            base_url,
+            "/api/conversation-activity/export.csv",
+            empty_params,
+            headers,
+        )
+        assert status == 200, body
+        assert_empty_csv(read_csv(body))
+    finally:
+        server.should_exit = True
+        thread.join(timeout=10)
+        if thread.is_alive():
+            server.force_exit = True
+            thread.join(timeout=5)
+        listener.close()
+        assert not thread.is_alive(), "本地 HTTP API 服务未能正常关闭。"
+
+
 def main() -> int:
     temp_root = os.environ.get("TMPDIR") or tempfile.gettempdir()
     with tempfile.TemporaryDirectory(
@@ -185,48 +296,11 @@ def main() -> int:
         assert csv_path.is_file(), "CLI 未创建 CSV 文件。"
         assert_csv(read_csv(csv_path.read_text(encoding="utf-8")))
 
+        headers = {"Authorization": f"Bearer {ACCESS_TOKEN}"}
         app = create_app(
             config=Config(state_dir=state_dir), access_token=ACCESS_TOKEN,
         )
-        headers = {"Authorization": f"Bearer {ACCESS_TOKEN}"}
-        params = {
-            "conversation_id": conversation_id,
-            "start_date": START_DATE,
-            "end_date": END_DATE,
-        }
-        from fastapi.testclient import TestClient
-
-        with TestClient(app) as client:
-            response = client.get(
-                "/api/conversation-activity", params=params, headers=headers,
-            )
-            assert response.status_code == 200, response.text
-            assert_summary(response.json(), conversation_id)
-
-            csv_response = client.get(
-                "/api/conversation-activity/export.csv", params=params, headers=headers,
-            )
-            assert csv_response.status_code == 200, csv_response.text
-            assert_csv(read_csv(csv_response.text))
-
-            unknown_params = {
-                **params,
-                "conversation_id": "conversation-does-not-exist",
-            }
-            unknown_response = client.get(
-                "/api/conversation-activity",
-                params=unknown_params,
-                headers=headers,
-            )
-            assert unknown_response.status_code == 404, unknown_response.text
-            assert "未找到咨询：conversation-does-not-exist" in unknown_response.text
-
-            unknown_csv_response = client.get(
-                "/api/conversation-activity/export.csv",
-                params=unknown_params,
-                headers=headers,
-            )
-            assert unknown_csv_response.status_code == 404, unknown_csv_response.text
+        run_http_smoke(app, conversation_id, headers)
 
         zero_range_csv = scratch / "activity-empty.csv"
         no_match = run_cli(
@@ -260,26 +334,6 @@ def main() -> int:
         assert "未找到会话：conversation-does-not-exist" in unknown_conversation.stderr, (
             f"CLI 未说明未知会话：{unknown_conversation.stderr}"
         )
-
-        empty_params = {
-            **params,
-            "start_date": "2026-12-12",
-            "end_date": "2026-12-13",
-        }
-        with TestClient(app) as client:
-            empty_response = client.get(
-                "/api/conversation-activity", params=empty_params, headers=headers,
-            )
-            assert empty_response.status_code == 200, empty_response.text
-            assert_empty_summary(empty_response.json(), conversation_id)
-
-            empty_csv_response = client.get(
-                "/api/conversation-activity/export.csv",
-                params=empty_params,
-                headers=headers,
-            )
-            assert empty_csv_response.status_code == 200, empty_csv_response.text
-            assert_empty_csv(read_csv(empty_csv_response.text))
 
         print(
             "会话活动时间线冒烟验证通过：临时 store、上海时区日期筛选、"
