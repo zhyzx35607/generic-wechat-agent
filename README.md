@@ -19,6 +19,7 @@ G4W 是一套可自行部署的微信智能助手，包含微信公众号消息�
 - **会话分类标签**：自定义标签并分配给会话，列表和详情显示保持一致；可同时选择多个标签筛选出全部匹配的会话，刷新后仍保留。
 - **会话置顶与未读**：在咨询收件箱置顶重要微信会话、手动标记已读或未读，按未读状态筛选并查看未读数量；状态刷新后保留，可从会话列表快速取消置顶或清除未读。
 - **会话消息搜索**：按关键词查找已有咨询消息，查看发送人、时间和摘要；点击结果可直接打开对应会话并定位到命中消息。
+- **会话活动统计**：按会话和日期范围查看逐日消息总量及客户、客服发送者计数，可通过 CLI 或 API 查询并导出 CSV。
 - **消息收藏**：收藏咨询会话中的特定消息并添加分类标签，可按标签回看收藏，也可调整标签或取消收藏。
 - **微信会话记录导出**：在咨询收件箱中选择会话和日期范围，将该会话的消息导出为 Markdown。
 - **待处理会话交接单**：从咨询收件箱为选中的会话生成交接单，可选择脱敏、预览核对后确认导出。
@@ -436,6 +437,40 @@ curl 'http://127.0.0.1:8765/api/service-inbox/conv-example' \
 ```
 
 请将示例中的 `conv-example` 和索引 `1` 替换为实际搜索结果。搜索仅覆盖已经记录在咨询收件箱中的消息，不会检索尚未进入会话记录的微信历史消息。
+
+## 查看微信咨询会话活动趋势
+
+可按单个会话和日期范围统计每日消息总量，以及客户和客服发送者的消息计数。CLI 日期使用 `YYYY-MM-DD`。起止日期均按上海时区处理，且都包含在统计范围内。
+
+```bash
+python -m G4W activity --conversation conv-example \
+  --start-date 2026-12-01 --end-date 2026-12-07
+```
+
+添加 `--export-csv` 可将统计结果写入指定路径：
+
+```bash
+python -m G4W activity --conversation conv-example \
+  --start-date 2026-12-01 --end-date 2026-12-07 \
+  --export-csv 活跃趋势.csv
+```
+
+也可调用 `GET /api/conversation-activity` 查询，或调用 `GET /api/conversation-activity/export.csv` 下载 CSV。查询参数为 `conversation_id`、`start_date` 和 `end_date`。以下请求分别查询活动统计并下载 CSV：
+
+```bash
+curl --get 'http://127.0.0.1:8765/api/conversation-activity' \
+  --data-urlencode 'conversation_id=conv-example' \
+  --data-urlencode 'start_date=2026-12-01' \
+  --data-urlencode 'end_date=2026-12-07'
+
+curl --get 'http://127.0.0.1:8765/api/conversation-activity/export.csv' \
+  --data-urlencode 'conversation_id=conv-example' \
+  --data-urlencode 'start_date=2026-12-01' \
+  --data-urlencode 'end_date=2026-12-07' \
+  --output 活跃趋势.csv
+```
+
+无消息时，CLI 和 API 会明确提示该日期范围内没有消息。
 
 ## 收藏咨询消息
 

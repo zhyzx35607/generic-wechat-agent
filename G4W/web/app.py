@@ -34,6 +34,7 @@ from generic_wechat_agent.message_bookmarks.store import BookmarkStore
 from generic_wechat_agent.conversation_drafts.store import ConversationDraftStore
 from generic_wechat_agent.conversation_search import search_messages
 from generic_wechat_agent.conversation_search.export import serialize_search_results
+from generic_wechat_agent.conversation_activity import summarize_conversation_activity
 from generic_wechat_agent.conversation_todos import extract_conversation_todos
 from generic_wechat_agent.quick_replies import QuickReplyStore
 from generic_wechat_agent.faq_handoff.catalog import FAQCatalog
@@ -66,6 +67,23 @@ from ..wechat.keyword_faq import faq_store, normalize_faq, reply_for
 from ..wechat.official_account import OfficialAccountCustomerService, OfficialAccountMenu
 
 ASSETS = Path(__file__).resolve().parents[1] / "assets" / "console"
+
+
+def _serialize_conversation_activity_csv(summary: dict) -> str:
+    output = io.StringIO(newline="")
+    writer = csv.writer(output)
+    writer.writerow(["日期", "消息数", "发送者", "发送者消息数", "提示"])
+    for day in summary["days"]:
+        senders = day["senders"]
+        hint = "所选日期范围内没有消息。" if summary["total_messages"] == 0 else ""
+        if senders:
+            for sender, sender_count in senders.items():
+                writer.writerow([
+                    day["date"], day["message_count"], sender, sender_count, hint,
+                ])
+        else:
+            writer.writerow([day["date"], day["message_count"], "", 0, hint])
+    return output.getvalue()
 
 
 class ChatInput(BaseModel):
@@ -1456,6 +1474,47 @@ def create_app(
             raise KeyError(f"未找到咨询：{conversation_id}")
         conversation_drafts.clear(operator, conversation_id)
         return Response(status_code=204)
+
+    def summarize_activity_for_api(conversation_id: str, start_date: str, end_date: str) -> dict:
+        normalized_conversation_id = conversation_id.strip()
+        if not normalized_conversation_id:
+            raise HTTPException(status_code=422, detail="conversation_id 不能为空。")
+        if service_inbox.get_conversation(normalized_conversation_id) is None:
+            raise HTTPException(status_code=404, detail=f"未找到咨询：{normalized_conversation_id}")
+        try:
+            summary = summarize_conversation_activity(
+                service_inbox.list_all_conversations(),
+                normalized_conversation_id,
+                start_date,
+                end_date,
+            )
+        except ValueError as error:
+            raise HTTPException(status_code=422, detail=str(error)) from error
+        summary["message"] = (
+            "" if summary["total_messages"] else "该会话在指定日期范围内没有消息。"
+        )
+        return summary
+
+    @app.get("/api/conversation-activity", dependencies=web_access)
+    async def conversation_activity(
+        conversation_id: str = Query(min_length=1, max_length=128),
+        start_date: str = Query(min_length=10, max_length=10),
+        end_date: str = Query(min_length=10, max_length=10),
+    ):
+        return summarize_activity_for_api(conversation_id, start_date, end_date)
+
+    @app.get("/api/conversation-activity/export.csv", dependencies=web_access)
+    async def export_conversation_activity(
+        conversation_id: str = Query(min_length=1, max_length=128),
+        start_date: str = Query(min_length=10, max_length=10),
+        end_date: str = Query(min_length=10, max_length=10),
+    ):
+        summary = summarize_activity_for_api(conversation_id, start_date, end_date)
+        return Response(
+            "\ufeff" + _serialize_conversation_activity_csv(summary),
+            media_type="text/csv; charset=utf-8",
+            headers={"Content-Disposition": "attachment; filename=conversation-activity.csv"},
+        )
 
     @app.get("/api/conversation-search", dependencies=web_access)
     async def search_service_conversation_messages(
