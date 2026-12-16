@@ -51,6 +51,7 @@ from generic_wechat_agent.reader_polls import ReaderPollConversation, ReaderPoll
 from generic_wechat_agent.conversation_surveys import SurveyConversation, SurveyStore
 from generic_wechat_agent.scheduled_messages.store import ScheduledMessageStore
 from generic_wechat_agent.service_inbox import ServiceInboxStore
+from generic_wechat_agent.handoff_export import build_handoff
 from generic_wechat_agent.scheduled_posts import ScheduledPosts
 
 from ..channels.adapters import CLIChannel, WebChatChannel, WebhookChannel, WeixinChannelAdapter
@@ -255,6 +256,14 @@ class ServiceInboxDraftInput(BaseModel):
     text: str = Field(default="", max_length=4000)
     selection_start: int = Field(default=0, ge=0, le=8000)
     selection_end: int = Field(default=0, ge=0, le=8000)
+
+
+class ServiceInboxHandoffPreviewInput(BaseModel):
+    redact: bool = True
+
+
+class ServiceInboxHandoffExportInput(ServiceInboxHandoffPreviewInput):
+    digest: str = Field(pattern=r"^[0-9a-f]{64}$")
 
 
 class ConversationLabelInput(BaseModel):
@@ -1373,6 +1382,47 @@ def create_app(
     async def dispatch_broadcast_schedules():
         processed = await asyncio.to_thread(broadcast_scheduler.dispatch_due)
         return {"processed": processed}
+
+    @app.post(
+        "/api/service-inbox/{conversation_id}/handoff/preview",
+        dependencies=web_access,
+    )
+    async def preview_service_inbox_handoff(
+        conversation_id: str,
+        body: ServiceInboxHandoffPreviewInput,
+    ):
+        conversation = service_inbox.get_conversation(conversation_id)
+        if conversation is None:
+            raise HTTPException(status_code=404, detail="未找到指定服务会话。")
+        return build_handoff(conversation, body.redact)
+
+    @app.post(
+        "/api/service-inbox/{conversation_id}/handoff/export",
+        dependencies=web_access,
+    )
+    async def export_service_inbox_handoff(
+        conversation_id: str,
+        body: ServiceInboxHandoffExportInput,
+    ):
+        conversation = service_inbox.get_conversation(conversation_id)
+        if conversation is None:
+            raise HTTPException(status_code=404, detail="未找到指定服务会话。")
+        handoff = build_handoff(conversation, body.redact)
+        if not compare_digest(handoff["digest"], body.digest):
+            raise HTTPException(
+                status_code=409,
+                detail="会话内容已更改，请重新预览后导出。",
+            )
+        if body.redact:
+            filename = "service-handoff.md"
+        else:
+            safe_conversation_id = re.sub(r"[^A-Za-z0-9._-]", "_", conversation_id)[:80] or "conversation"
+            filename = f"service-handoff-{safe_conversation_id}.md"
+        return Response(
+            content=handoff["markdown"],
+            media_type="text/markdown",
+            headers={"Content-Disposition": f'attachment; filename="{filename}"'},
+        )
 
     @app.get("/api/service-inbox/{conversation_id}/export.md", dependencies=web_access)
     async def export_service_inbox_conversation(

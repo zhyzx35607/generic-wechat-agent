@@ -2594,6 +2594,12 @@
     const keepExportDates = previousExportForm?.dataset.conversationId === conversation.id;
     const previousExportStart = keepExportDates ? previousExportForm.querySelector("[name='start']")?.value || "" : "";
     const previousExportEnd = keepExportDates ? previousExportForm.querySelector("[name='end']")?.value || "" : "";
+    const previousHandoff = detail.querySelector(".service-inbox-handoff");
+    const keepHandoffRedaction = previousHandoff?.dataset.conversationId === String(conversation.id)
+      && previousHandoff.dataset.operator === serviceInboxOperator;
+    const previousHandoffRedact = keepHandoffRedaction
+      ? previousHandoff.querySelector("[name='redact']")?.checked !== false
+      : true;
     const followUpSelectionStart = previousFollowUpControl?.selectionStart;
     const followUpSelectionEnd = previousFollowUpControl?.selectionEnd;
     detail.replaceChildren();
@@ -2679,6 +2685,179 @@
     });
     exportForm.append(exportStartLabel, exportEndLabel, exportButton);
     detail.append(exportForm);
+
+    const handoffSection = document.createElement("section");
+    handoffSection.className = "service-inbox-handoff";
+    handoffSection.dataset.conversationId = String(conversation.id);
+    handoffSection.dataset.operator = serviceInboxOperator;
+    const handoffHeading = document.createElement("strong");
+    handoffHeading.className = "service-inbox-handoff-title";
+    handoffHeading.textContent = "交接单导出";
+    const handoffDescription = document.createElement("p");
+    handoffDescription.className = "service-inbox-handoff-description";
+    handoffDescription.textContent = "先预览交接单内容，再确认导出 Markdown。";
+    const redactLabel = document.createElement("label");
+    redactLabel.className = "service-inbox-handoff-redact";
+    const redactCheckbox = document.createElement("input");
+    redactCheckbox.type = "checkbox";
+    redactCheckbox.name = "redact";
+    redactCheckbox.checked = previousHandoffRedact;
+    const redactText = document.createElement("span");
+    redactText.textContent = "脱敏敏感信息";
+    redactLabel.append(redactCheckbox, redactText);
+    const handoffActions = document.createElement("div");
+    handoffActions.className = "service-inbox-handoff-actions";
+    const previewButton = document.createElement("button");
+    previewButton.type = "button";
+    previewButton.className = "secondary";
+    previewButton.textContent = "预览交接单";
+    const confirmExportButton = document.createElement("button");
+    confirmExportButton.type = "button";
+    confirmExportButton.className = "primary";
+    confirmExportButton.textContent = "确认并导出 Markdown";
+    confirmExportButton.disabled = true;
+    handoffActions.append(previewButton, confirmExportButton);
+    const handoffStatus = document.createElement("p");
+    handoffStatus.className = "service-inbox-handoff-status";
+    handoffStatus.setAttribute("role", "status");
+    handoffStatus.textContent = "请先预览交接单。";
+    const handoffPreview = document.createElement("pre");
+    handoffPreview.className = "service-inbox-handoff-preview";
+    handoffPreview.hidden = true;
+    handoffSection.append(
+      handoffHeading,
+      handoffDescription,
+      redactLabel,
+      handoffActions,
+      handoffStatus,
+      handoffPreview,
+    );
+    detail.append(handoffSection);
+
+    const handoffIdentity = {
+      conversationId: String(conversation.id),
+      operator: serviceInboxOperator,
+      selectionGeneration: serviceInboxSelectionGeneration,
+    };
+    const isCurrentHandoff = () => handoffSection.isConnected
+      && handoffIdentity.conversationId === String(serviceInboxSelectedId)
+      && handoffIdentity.operator === serviceInboxOperator
+      && handoffIdentity.selectionGeneration === serviceInboxSelectionGeneration
+      && handoffSection.dataset.conversationId === handoffIdentity.conversationId
+      && handoffSection.dataset.operator === handoffIdentity.operator;
+    const localizeHandoffError = (error, action) => {
+      const errorText = String(error?.message || "");
+      if (/[\u4e00-\u9fff]/.test(errorText)) return errorText;
+      return action === "preview" ? "交接单预览失败，请稍后重试。" : "交接单导出失败，请稍后重试。";
+    };
+    let handoffDigest = "";
+    let handoffPreviewRedact = null;
+    let handoffRequestPending = false;
+    const setHandoffStatus = (text, isError = false) => {
+      handoffStatus.textContent = text;
+      handoffStatus.classList.toggle("error", isError);
+    };
+    const clearHandoffPreview = (statusText = "设置已更改，请重新预览。") => {
+      handoffDigest = "";
+      handoffPreviewRedact = null;
+      handoffPreview.textContent = "";
+      handoffPreview.hidden = true;
+      confirmExportButton.disabled = true;
+      setHandoffStatus(statusText);
+    };
+    redactCheckbox.addEventListener("change", () => clearHandoffPreview());
+    previewButton.addEventListener("click", async () => {
+      if (handoffRequestPending || !isCurrentHandoff()) return;
+      const redact = redactCheckbox.checked;
+      handoffRequestPending = true;
+      previewButton.disabled = true;
+      confirmExportButton.disabled = true;
+      redactCheckbox.disabled = true;
+      handoffDigest = "";
+      handoffPreviewRedact = null;
+      handoffPreview.textContent = "";
+      handoffPreview.hidden = true;
+      setHandoffStatus("正在生成交接单预览…");
+      try {
+        const result = await api(
+          "/api/service-inbox/" + encodeURIComponent(handoffIdentity.conversationId) + "/handoff/preview",
+          {method: "POST", body: JSON.stringify({redact})},
+        );
+        if (!isCurrentHandoff()) return;
+        if (typeof result?.markdown !== "string" || typeof result?.digest !== "string") {
+          throw new Error("交接单预览响应格式无效，请重新尝试。");
+        }
+        handoffDigest = result.digest;
+        handoffPreviewRedact = redact;
+        handoffPreview.textContent = result.markdown;
+        handoffPreview.hidden = false;
+        confirmExportButton.disabled = false;
+        setHandoffStatus(result.redacted ? "已生成脱敏预览，请确认内容后导出。" : "已生成预览，请确认内容后导出。");
+      } catch (error) {
+        if (!isCurrentHandoff()) return;
+        clearHandoffPreview(localizeHandoffError(error, "preview"));
+        handoffStatus.classList.add("error");
+      } finally {
+        handoffRequestPending = false;
+        if (isCurrentHandoff()) {
+          previewButton.disabled = false;
+          redactCheckbox.disabled = false;
+        }
+      }
+    });
+    confirmExportButton.addEventListener("click", async () => {
+      if (handoffRequestPending || !isCurrentHandoff() || !handoffDigest
+          || handoffPreviewRedact !== redactCheckbox.checked) return;
+      const redact = redactCheckbox.checked;
+      const digest = handoffDigest;
+      handoffRequestPending = true;
+      previewButton.disabled = true;
+      confirmExportButton.disabled = true;
+      redactCheckbox.disabled = true;
+      setHandoffStatus("正在导出交接单…");
+      try {
+        const response = await fetch(
+          "/api/service-inbox/" + encodeURIComponent(handoffIdentity.conversationId) + "/handoff/export",
+          {
+            method: "POST",
+            headers: {"Content-Type": "application/json", ...authHeaders()},
+            body: JSON.stringify({redact, digest}),
+          },
+        );
+        if (!isCurrentHandoff()) return;
+        if (!response.ok) {
+          const error = await response.json().catch(() => ({}));
+          throw new Error(typeof error.detail === "string" ? error.detail : "交接单导出失败，请稍后重试。");
+        }
+        let file;
+        if ((response.headers.get("Content-Type") || "").toLowerCase().includes("application/json")) {
+          const result = await response.json().catch(() => ({}));
+          if (typeof result.markdown !== "string") throw new Error("导出响应中未包含 Markdown 内容。");
+          file = new Blob([result.markdown], {type: "text/markdown;charset=utf-8"});
+        } else {
+          file = new Blob([await response.blob()], {type: "text/markdown;charset=utf-8"});
+        }
+        if (!isCurrentHandoff()) return;
+        const url = URL.createObjectURL(file);
+        const link = document.createElement("a");
+        link.href = url;
+        const safeConversationId = handoffIdentity.conversationId.replace(/[^A-Za-z0-9._-]/g, "_").slice(0, 80) || "conversation";
+        link.download = redact ? "service-handoff.md" : "service-handoff-" + safeConversationId + ".md";
+        link.click();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+        setHandoffStatus("交接单已导出。");
+      } catch (error) {
+        if (!isCurrentHandoff()) return;
+        setHandoffStatus(localizeHandoffError(error, "export"), true);
+      } finally {
+        handoffRequestPending = false;
+        if (isCurrentHandoff()) {
+          previewButton.disabled = false;
+          confirmExportButton.disabled = !handoffDigest;
+          redactCheckbox.disabled = false;
+        }
+      }
+    });
 
     const todos = document.createElement("section");
     todos.className = "service-inbox-todos";

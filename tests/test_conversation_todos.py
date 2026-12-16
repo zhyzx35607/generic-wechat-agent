@@ -66,5 +66,14 @@ def test_deadline_keeps_before_or_after_requirement():
     assert result["items"][0]["time_requirement"] == "12月20日前"
 
 
+def test_time_phrase_after_please_is_not_mistaken_for_assignee():
+    result = extract_conversation_todos([
+        {"role": "customer", "text": "麻烦帮我查询订单，请今天回复。"},
+    ])
+
+    assert result["items"][0]["assignee"] == ""
+    assert result["items"][0]["time_requirement"] == "今天"
+
+
 def test_empty_messages_return_simplified_chinese_notice():
     assert extract_conversation_todos([]) == {"notice": "未发现明确待办。", "items": []}
