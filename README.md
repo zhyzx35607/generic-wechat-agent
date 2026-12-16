@@ -301,6 +301,8 @@ python scripts/replay_todo_source_context.py
 
 在管理控制台的「咨询收件箱」中选择要导出的会话，在详情区域填写起始日期和结束日期，再点击「导出 Markdown」。下载文件只包含该会话在所选日期范围内的消息，所选日期均包含在范围内。任一日期留空时，对应一端不设时间限制。日期按北京时间处理。
 
+此处适合按单个会话和日期范围导出；如需再按发送者筛选，或一次搜索多个会话，请使用下文的「导出搜索结果」。
+
 ## 导出筛选后的会话清单 CSV
 
 在首页「咨询收件箱」按接待状态和创建日期筛选会话，再点击「导出 CSV」。日期按北京时间处理，起始和结束日期均包含在范围内；留空日期表示对应一端不设限制。CSV 每行对应一个会话，包含会话 ID、微信用户标识、所属平台、会话状态、创建时间、最近活动时间、消息数量和带时间的消息记录。
@@ -377,8 +379,8 @@ curl --get 'http://127.0.0.1:8765/api/conversation-search' \
 可将搜索结果保存为本地 Markdown 或 JSON 文件。CLI 导出沿用搜索命令的关键词（可省略）、联系人、会话、发送者、时间范围、上下文和数量筛选；`--export` 指定输出路径，`--export-format` 可选 `markdown` 或 `json`，默认是 Markdown：
 
 ```bash
-python -m G4W search --keyword 订单 --contact openid-123 \
-  --start-time 2026-12-01 --end-time 2026-12-16 --context-window 2 \
+python -m G4W search --conversation conv-example --sender openid-123 \
+  --start-time 2026-12-01 --end-time 2026-12-16 --context-window 0 \
   --export 搜索结果.md
 
 python -m G4W search --keyword 订单 --contact openid-123 \
@@ -387,21 +389,22 @@ python -m G4W search --keyword 订单 --contact openid-123 \
 ```
 
 CLI 会把文件写到本机指定路径；相对路径以运行命令时的当前目录为基准，指定的上级目录需已存在。导出只读取本地咨询收件箱记录，不会将关键词、筛选条件或结果发送给外部服务；没有匹配结果时不会创建导出文件。
+`--context-window` 默认值为 5，会在命中消息前后附带上下文；上下文消息可能不符合发送者或日期筛选。设为 `0` 可只导出满足筛选条件的命中消息。
 
 也可通过 `GET /api/conversation-search/export` 下载导出文件。该接口沿用搜索 API 的筛选参数（如可省略的 `q`、`contact`、`conversation`、`sender`、`start_time`、`end_time`、`context_window` 和 `limit`），并用 `format=markdown` 或 `format=json` 选择格式。例如：
 
 ```bash
 curl --get 'http://127.0.0.1:8765/api/conversation-search/export' \
-  --data-urlencode 'q=订单' \
-  --data-urlencode 'contact=openid-123' \
+  --data-urlencode 'conversation=conv-example' \
+  --data-urlencode 'sender=openid-123' \
   --data-urlencode 'start_time=2026-12-01' \
   --data-urlencode 'end_time=2026-12-16' \
-  --data-urlencode 'context_window=2' \
-  --data-urlencode 'format=json' \
-  --output 搜索结果.json
+  --data-urlencode 'context_window=0' \
+  --data-urlencode 'format=markdown' \
+  --output 搜索结果.md
 ```
 
-API 响应由浏览器或调用客户端接收；浏览器通常保存到默认下载目录或按下载设置提示选择位置，`curl` 示例则通过 `--output` 指定本地文件名。API 使用运行中的 G4W 控制台，不会把搜索结果转发给外部服务；启用了 `G4W_WEB_TOKEN` 时，请按上文方式提供 Bearer 令牌。
+省略 `q` 即可只按会话、发送者和日期筛选。API 默认导出 Markdown，也可传入 `format=json` 导出 JSON；无匹配时 Markdown 文件会包含提示，JSON 的 `results` 为空且 `message` 会说明没有匹配消息。上下文规则与 CLI 相同，设 `context_window=0` 可只导出命中消息。API 响应由浏览器或调用客户端接收；浏览器通常保存到默认下载目录或按下载设置提示选择位置，`curl` 示例则通过 `--output` 指定本地文件名。API 使用运行中的 G4W 控制台，不会把搜索结果转发给外部服务；启用了 `G4W_WEB_TOKEN` 时，请按上文方式提供 Bearer 令牌。
 
 ### API 与上下文
 
