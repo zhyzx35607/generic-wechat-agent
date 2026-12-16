@@ -19,6 +19,7 @@ G4W 是一套可自行部署的微信智能助手，包含微信公众号消息�
 - **会话分类标签**：自定义标签并分配给会话，列表和详情显示保持一致；可同时选择多个标签筛选出全部匹配的会话，刷新后仍保留。
 - **会话置顶与未读**：在咨询收件箱置顶重要微信会话、手动标记已读或未读，按未读状态筛选并查看未读数量；状态刷新后保留，可从会话列表快速取消置顶或清除未读。
 - **会话消息搜索**：按关键词查找已有咨询消息，查看发送人、时间和摘要；点击结果可直接打开对应会话并定位到命中消息。
+- **消息收藏**：收藏咨询会话中的特定消息并添加分类标签，可按标签回看收藏，也可调整标签或取消收藏。
 - **微信会话记录导出**：在咨询收件箱中选择会话和日期范围，将该会话的消息导出为 Markdown。
 - **待处理会话交接单**：从咨询收件箱为选中的会话生成交接单，可选择脱敏、预览核对后确认导出。
 - **未发送回复草稿**：按当前操作员和会话自动保存文字回复，切换会话或刷新后可继续编辑；可筛选有草稿的会话并主动清除。
@@ -430,6 +431,56 @@ curl 'http://127.0.0.1:8765/api/service-inbox/conv-example' \
 ```
 
 请将示例中的 `conv-example` 和索引 `1` 替换为实际搜索结果。搜索仅覆盖已经记录在咨询收件箱中的消息，不会检索尚未进入会话记录的微信历史消息。
+
+## 收藏咨询消息
+
+先按上文「安装与快速启动」安装依赖，然后从仓库根目录启动控制台：
+
+```bash
+python -m pip install -e .
+python -m G4W web --host 127.0.0.1 --port 8765
+```
+
+收藏前先用 `GET /api/conversation-search` 搜索目标消息，从结果的 `conversation_id` 和 `message_index` 获取会话标识和消息索引。索引从 0 开始。以下示例搜索「订单号」，再用搜索结果中的值替换收藏请求里的示例字段：
+
+```bash
+curl --get 'http://127.0.0.1:8765/api/conversation-search' \
+  --data-urlencode 'q=订单号' \
+  --data-urlencode 'contact=openid-123'
+```
+
+使用 `POST /api/message-bookmarks` 收藏消息并添加一个或多个标签：
+
+```bash
+curl --request POST 'http://127.0.0.1:8765/api/message-bookmarks' \
+  --header 'Content-Type: application/json' \
+  --data '{"conversation_id":"conv-example","message_index":1,"tags":["待跟进","订单"]}'
+```
+
+收藏记录会保存原消息的会话标识、索引、时间、发送人和正文，后续可从收藏结果中回看。
+
+通过 `GET /api/message-bookmarks` 查看收藏，响应中的收藏列表位于 `bookmarks` 字段；附加 `tag` 参数可筛选带有该标签的收藏。标签按完整值、不区分大小写匹配；可重复传入 `tag`，或用 `tags` 参数传多个标签，结果需同时包含所有指定标签：
+
+```bash
+curl --get 'http://127.0.0.1:8765/api/message-bookmarks' \
+  --data-urlencode 'tag=待跟进'
+```
+
+收藏请求返回的对象包含收藏 ID。用 `PUT /api/message-bookmarks/{bookmark_id}` 将标签更新为请求中的 `tags` 列表：
+
+```bash
+curl --request PUT 'http://127.0.0.1:8765/api/message-bookmarks/bookmark-example' \
+  --header 'Content-Type: application/json' \
+  --data '{"tags":["已处理"]}'
+```
+
+取消收藏也使用 `DELETE /api/message-bookmarks/{bookmark_id}`：
+
+```bash
+curl --request DELETE 'http://127.0.0.1:8765/api/message-bookmarks/bookmark-example'
+```
+
+请将示例中的 `conversation_id`、`message_index` 和 `bookmark_id` 替换为搜索或收藏接口响应中的实际值。若控制台设置了 `G4W_WEB_TOKEN`，调用这些接口时需添加 `Authorization: Bearer ${G4W_WEB_TOKEN}` 请求头；未设置令牌时无需此请求头。
 
 ## 其他指南
 

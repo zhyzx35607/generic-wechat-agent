@@ -30,6 +30,7 @@ from generic_wechat_agent.appointment_booking.store import AppointmentBookingSto
 from generic_wechat_agent.customer_feedback import CustomerFeedbackStore, FeedbackConversation
 from generic_wechat_agent.coupon_redemption import CouponRedemptionStore
 from generic_wechat_agent.conversation_labels import ConversationLabelStore
+from generic_wechat_agent.message_bookmarks.store import BookmarkStore
 from generic_wechat_agent.conversation_drafts.store import ConversationDraftStore
 from generic_wechat_agent.conversation_search import search_messages
 from generic_wechat_agent.conversation_search.export import serialize_search_results
@@ -75,6 +76,16 @@ class ChatInput(BaseModel):
         if self.message_id is None:
             return InboundMessage(self.text)
         return InboundMessage(self.text, self.message_id)
+
+
+class MessageBookmarkInput(BaseModel):
+    conversation_id: str = Field(min_length=1, max_length=128)
+    message_index: int = Field(ge=0)
+    tags: list[str] = Field(default_factory=list, max_length=20)
+
+
+class MessageBookmarkTagsInput(BaseModel):
+    tags: list[str] = Field(max_length=20)
 
 
 class WebhookInput(ChatInput):
@@ -485,6 +496,7 @@ def create_app(
     faq_catalog = FAQCatalog(config.state_dir)
     handoffs = HandoffStore(config.state_dir)
     service_inbox = ServiceInboxStore(config.state_dir)
+    message_bookmarks = BookmarkStore(config.state_dir, service_inbox)
     conversation_drafts = ConversationDraftStore(config.state_dir)
     conversation_labels = ConversationLabelStore(config.state_dir)
     reply_snippets = QuickReplyStore(config.state_dir)
@@ -656,6 +668,7 @@ def create_app(
     app.state.faq_catalog = faq_catalog
     app.state.handoffs = handoffs
     app.state.service_inbox = service_inbox
+    app.state.message_bookmarks = message_bookmarks
     app.state.conversation_drafts = conversation_drafts
     app.state.conversation_labels = conversation_labels
     app.state.reply_snippets = reply_snippets
@@ -1148,6 +1161,54 @@ def create_app(
     @app.get("/api/conversation-labels", dependencies=web_access)
     async def list_conversation_labels():
         return {"labels": conversation_labels.list_labels()}
+
+    @app.post("/api/message-bookmarks", status_code=201, dependencies=web_access)
+    async def create_message_bookmark(body: MessageBookmarkInput):
+        try:
+            return message_bookmarks.create(body.conversation_id, body.message_index, body.tags)
+        except KeyError as exc:
+            raise HTTPException(status_code=404, detail=str(exc)) from exc
+        except ValueError as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+    @app.get("/api/message-bookmarks", dependencies=web_access)
+    async def list_message_bookmarks(
+        tag: list[str] = Query(default=[]),
+        tags: list[str] = Query(default=[]),
+    ):
+        required_tags = {
+            value.strip().casefold()
+            for value in [*tag, *tags]
+            if value.strip()
+        }
+        bookmarks = message_bookmarks.list()
+        if required_tags:
+            bookmarks = [
+                bookmark for bookmark in bookmarks
+                if required_tags.issubset(
+                    {value.casefold() for value in bookmark.get("tags", [])}
+                )
+            ]
+        return {"bookmarks": bookmarks}
+
+    @app.put("/api/message-bookmarks/{bookmark_id}", dependencies=web_access)
+    async def update_message_bookmark_tags(bookmark_id: str, body: MessageBookmarkTagsInput):
+        try:
+            return message_bookmarks.update_tags(bookmark_id, body.tags)
+        except KeyError as exc:
+            raise HTTPException(status_code=404, detail=str(exc)) from exc
+        except ValueError as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+    @app.delete("/api/message-bookmarks/{bookmark_id}", status_code=204, dependencies=web_access)
+    async def delete_message_bookmark(bookmark_id: str):
+        try:
+            message_bookmarks.delete(bookmark_id)
+        except KeyError as exc:
+            raise HTTPException(status_code=404, detail=str(exc)) from exc
+        except ValueError as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
+        return Response(status_code=204)
 
     @app.post("/api/conversation-labels", status_code=201, dependencies=web_access)
     async def create_conversation_label(body: ConversationLabelInput):
