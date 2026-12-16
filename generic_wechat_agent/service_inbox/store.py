@@ -51,6 +51,19 @@ def _export_boundary(value, *, end: bool = False) -> tuple[datetime, bool] | Non
     return parsed.astimezone(timezone.utc), exclusive
 
 
+def _created_at_range(
+    start_time: str | date | datetime | None,
+    end_time: str | date | datetime | None,
+) -> tuple[tuple[datetime, bool] | None, tuple[datetime, bool] | None]:
+    start = _export_boundary(start_time)
+    end = _export_boundary(end_time, end=True)
+    if start is not None and end is not None and (
+        start[0] > end[0] or (start[0] == end[0] and end[1])
+    ):
+        raise ValueError("开始时间不能晚于结束时间。")
+    return start, end
+
+
 def _message_timestamp(value: str) -> datetime:
     normalized = value.strip()
     legacy_zone_suffix = " Asia/Shanghai"
@@ -159,6 +172,8 @@ class ServiceInboxStore:
         sort_by: str = "activity",
         unanswered_over_hours: int | None = None,
         follow_up_due: str | None = None,
+        created_at_start: str | date | datetime | None = None,
+        created_at_end: str | date | datetime | None = None,
     ) -> list[dict]:
         if status is not None and status not in _STATUSES:
             raise ValueError("状态必须是 pending、active 或 closed。")
@@ -180,10 +195,26 @@ class ServiceInboxStore:
             raise ValueError("未回复时长阈值必须是正整数小时。")
         if follow_up_due is not None and follow_up_due not in {"due", "scheduled"}:
             raise ValueError("跟进时间筛选必须是 None、due 或 scheduled。")
+        created_at_range = _created_at_range(created_at_start, created_at_end)
         return self._list_conversations(
             status, follow_up_status, limit, pinned, unread,
             sort_by=sort_by, unanswered_over_hours=unanswered_over_hours,
             follow_up_due=follow_up_due,
+            created_at_range=created_at_range,
+        )
+
+    def filter_conversations(
+        self,
+        status: str | None = None,
+        created_at_start: str | date | datetime | None = None,
+        created_at_end: str | date | datetime | None = None,
+    ) -> list[dict]:
+        """Return all conversations matching the shared status and creation-time filters."""
+        if status is not None and status not in _STATUSES:
+            raise ValueError("状态必须是 pending、active 或 closed。")
+        created_at_range = _created_at_range(created_at_start, created_at_end)
+        return self._list_conversations(
+            status, None, None, None, None, created_at_range=created_at_range,
         )
 
     def list_all_conversations(self) -> list[dict]:
@@ -201,13 +232,33 @@ class ServiceInboxStore:
         sort_by: str = "activity",
         unanswered_over_hours: int | None = None,
         follow_up_due: str | None = None,
+        created_at_range: tuple[
+            tuple[datetime, bool] | None,
+            tuple[datetime, bool] | None,
+        ] = (None, None),
     ) -> list[dict]:
         conversations = self._store.read().get("conversations", [])
         now = datetime.now(timezone.utc)
+        created_at_start, created_at_end = created_at_range
         selected = []
         for item in conversations:
             if (status is not None and item.get("status") != status):
                 continue
+            if created_at_start is not None or created_at_end is not None:
+                created_at = item.get("created_at")
+                if not isinstance(created_at, str) or not created_at.strip():
+                    continue
+                try:
+                    created_at_time = _message_timestamp(created_at)
+                except (ValueError, TypeError, OverflowError):
+                    continue
+                if created_at_start is not None and created_at_time < created_at_start[0]:
+                    continue
+                if created_at_end is not None:
+                    if created_at_end[1] and created_at_time >= created_at_end[0]:
+                        continue
+                    if not created_at_end[1] and created_at_time > created_at_end[0]:
+                        continue
             if (follow_up_status is not None
                     and item.get("follow_up_status", "todo") != follow_up_status):
                 continue
@@ -409,12 +460,7 @@ class ServiceInboxStore:
             target = str(conversation_id or "").strip()
             raise KeyError(f"未找到咨询：{target}")
 
-        start = _export_boundary(start_time)
-        end = _export_boundary(end_time, end=True)
-        if start is not None and end is not None and (
-            start[0] > end[0] or (start[0] == end[0] and end[1])
-        ):
-            raise ValueError("开始时间不能晚于结束时间。")
+        start, end = _created_at_range(start_time, end_time)
 
         selected_messages = []
         for position, message in enumerate(conversation.get("messages", [])):

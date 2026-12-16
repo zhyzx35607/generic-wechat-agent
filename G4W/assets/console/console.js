@@ -1830,6 +1830,8 @@
   let serviceInboxReadStatus = "all";
   let serviceInboxSort = "activity";
   let serviceInboxUnansweredHours = "";
+  const serviceInboxStartDateInput = $("service-inbox-start-date");
+  const serviceInboxEndDateInput = $("service-inbox-end-date");
   const serviceInboxOperatorInput = $("service-inbox-operator");
   const serviceInboxOperatorStorageKey = "g4w-console-service-inbox-operator";
   const serviceInboxSelectionStorageKey = (operator) => "g4w-console-service-inbox-selected:" + encodeURIComponent(operator);
@@ -1875,6 +1877,18 @@
   const serviceInboxReadLabels = {all: "全部", unread: "未读", read: "已读"};
   const serviceFollowUpLabels = {todo: "待跟进", in_progress: "跟进中", done: "已完成"};
   const serviceFollowUpDueLabels = {due: "已到期", scheduled: "尚未到期"};
+  const serviceInboxDateRange = () => {
+    const startDate = serviceInboxStartDateInput.value;
+    const endDate = serviceInboxEndDateInput.value;
+    serviceInboxStartDateInput.setCustomValidity("");
+    serviceInboxEndDateInput.setCustomValidity("");
+    if (startDate && endDate && startDate > endDate) {
+      serviceInboxEndDateInput.setCustomValidity("结束日期不能早于开始日期。");
+      serviceInboxEndDateInput.reportValidity();
+      throw new Error("开始日期不能晚于结束日期。");
+    }
+    return {startDate, endDate};
+  };
   const setServiceInboxSelectedId = (conversationId, operator = serviceInboxOperator) => {
     if (operator !== serviceInboxOperator) return;
     if (serviceInboxSelectedId !== (conversationId || "")) {
@@ -2525,10 +2539,18 @@
       }
     };
 
-    renderCards(pinnedList, visiblePinned, serviceInboxReadStatus === "all" ? "暂无置顶会话" : "没有符合当前阅读筛选的置顶会话");
-    const emptyText = serviceInboxReadStatus === "all"
-      ? (serviceInboxStatus === "pending" ? "暂无待处理咨询" : "此状态下暂无会话")
-      : "此阅读状态下暂无" + (serviceInboxLabels[serviceInboxStatus] || "咨询") + "会话";
+    const hasDateFilter = serviceInboxStartDateInput.value || serviceInboxEndDateInput.value;
+    const emptyText = hasDateFilter
+      ? visiblePinned.length
+        ? "当前筛选范围内暂无其他会话，匹配的置顶会话显示在置顶区"
+        : "当前接待状态和创建日期范围内暂无符合条件的会话"
+      : serviceInboxReadStatus === "all"
+        ? (serviceInboxStatus === "pending" ? "暂无待处理咨询" : "此状态下暂无会话")
+        : "此阅读状态下暂无" + (serviceInboxLabels[serviceInboxStatus] || "咨询") + "会话";
+    const emptyPinnedText = hasDateFilter
+      ? "当前接待状态和创建日期范围内暂无符合条件的置顶会话"
+      : serviceInboxReadStatus === "all" ? "暂无置顶会话" : "没有符合当前阅读筛选的置顶会话";
+    renderCards(pinnedList, visiblePinned, emptyPinnedText);
     renderCards(list, serviceInboxConversations, emptyText);
   };
   const renderServiceFollowUpList = (conversations) => {
@@ -3780,12 +3802,15 @@
   const loadServiceInbox = async () => {
     const operator = serviceInboxOperator;
     const request = ++serviceInboxListRequest;
+    const {startDate, endDate} = serviceInboxDateRange();
     const params = new URLSearchParams({
       status: serviceInboxStatus,
       read_status: serviceInboxReadStatus,
       operator,
       sort_by: serviceInboxSort,
     });
+    if (startDate) params.set("start_date", startDate);
+    if (endDate) params.set("end_date", endDate);
     const unansweredHours = Number(serviceInboxUnansweredHours);
     if (Number.isInteger(unansweredHours) && unansweredHours >= 1) {
       params.set("unanswered_over_hours", String(unansweredHours));
@@ -3921,6 +3946,61 @@
     serviceInboxDetailSignature = "";
     loadServiceInbox().catch(showError);
   }));
+  const applyServiceInboxDateFilter = () => {
+    try {
+      serviceInboxDateRange();
+    } catch (error) {
+      showError(error);
+      return;
+    }
+    clearServiceInboxSelectedId();
+    serviceInboxDetailSignature = "";
+    loadServiceInbox().catch(showError);
+  };
+  serviceInboxStartDateInput.addEventListener("change", applyServiceInboxDateFilter);
+  serviceInboxEndDateInput.addEventListener("change", applyServiceInboxDateFilter);
+  $("service-inbox-clear-dates").addEventListener("click", () => {
+    serviceInboxStartDateInput.value = "";
+    serviceInboxEndDateInput.value = "";
+    serviceInboxStartDateInput.setCustomValidity("");
+    serviceInboxEndDateInput.setCustomValidity("");
+    clearServiceInboxSelectedId();
+    serviceInboxDetailSignature = "";
+    loadServiceInbox().catch(showError);
+  });
+  const downloadServiceInboxCsv = async (button) => {
+    const {startDate, endDate} = serviceInboxDateRange();
+    const params = new URLSearchParams({status: serviceInboxStatus});
+    if (startDate) params.set("start_date", startDate);
+    if (endDate) params.set("end_date", endDate);
+    button.disabled = true;
+    try {
+      const response = await fetch("/api/service-inbox/export.csv?" + params.toString(), {headers: authHeaders()});
+      if (!response.ok) {
+        const error = await response.json().catch(() => ({}));
+        if (response.status === 404) {
+          throw new Error(startDate || endDate
+            ? "当前接待状态和创建日期范围内没有可导出的会话。"
+            : "当前接待状态下没有可导出的会话。");
+        }
+        throw new Error(error.detail || "咨询收件箱 CSV 导出失败。");
+      }
+      const file = new Blob([await response.blob()], {type: "text/csv;charset=utf-8"});
+      const url = URL.createObjectURL(file);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = "service-inbox.csv";
+      document.body.append(link);
+      link.click();
+      link.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    } finally {
+      button.disabled = false;
+    }
+  };
+  $("service-inbox-export-csv").addEventListener("click", (event) => {
+    downloadServiceInboxCsv(event.currentTarget).catch(showError);
+  });
   document.querySelectorAll(".service-inbox-read-filter").forEach((button) => button.addEventListener("click", () => {
     setServiceInboxReadStatus(button.dataset.readStatus);
     clearServiceInboxSelectedId();

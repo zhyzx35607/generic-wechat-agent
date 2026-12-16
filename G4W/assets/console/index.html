@@ -204,7 +204,7 @@
     </div>
   </section>
   <section id="service-inbox-panel" class="panel service-inbox-panel">
-    <div class="panel-heading"><div><span class="eyebrow">微信人工接待</span><h2>咨询收件箱</h2></div><div class="service-inbox-heading-actions"><span id="service-inbox-status" class="mode">正在加载…</span><span id="service-inbox-unread-count" class="service-inbox-unread-count" aria-live="polite">未读 0</span><button id="service-inbox-refresh" class="secondary" type="button">刷新</button></div></div>
+    <div class="panel-heading"><div><span class="eyebrow">微信人工接待</span><h2>咨询收件箱</h2></div><div class="service-inbox-heading-actions"><span id="service-inbox-status" class="mode">正在加载…</span><span id="service-inbox-unread-count" class="service-inbox-unread-count" aria-live="polite">未读 0</span><button id="service-inbox-export-csv" class="secondary" type="button">导出 CSV</button><button id="service-inbox-refresh" class="secondary" type="button">刷新</button></div></div>
     <div class="service-inbox-content">
       <section class="service-inbox-queue" aria-label="咨询列表">
         <div class="service-inbox-draft-tools">
@@ -215,6 +215,12 @@
           <button type="button" class="service-inbox-filter active" data-inbox-status="pending" aria-pressed="true">待处理</button>
           <button type="button" class="service-inbox-filter" data-inbox-status="active" aria-pressed="false">接待中</button>
           <button type="button" class="service-inbox-filter" data-inbox-status="closed" aria-pressed="false">已结束</button>
+        </div>
+        <div class="service-inbox-wait-tools" role="group" aria-label="按日期筛选">
+          <label for="service-inbox-start-date">开始日期<input id="service-inbox-start-date" type="date"></label>
+          <label for="service-inbox-end-date">结束日期<input id="service-inbox-end-date" type="date"></label>
+          <button id="service-inbox-clear-dates" type="button" class="secondary">清除日期</button>
+          <small>选择日期后自动筛选，范围包含首尾日期。</small>
         </div>
         <div class="service-inbox-read-filters" role="group" aria-label="按阅读状态筛选">
           <button type="button" class="service-inbox-read-filter active" data-read-status="all" aria-pressed="true">全部</button>
