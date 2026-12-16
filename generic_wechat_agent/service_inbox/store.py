@@ -137,6 +137,8 @@ class ServiceInboxStore:
         follow_up_status: str | None = None,
         pinned: bool | None = None,
         unread: bool | None = None,
+        sort_by: str = "activity",
+        unanswered_over_hours: int | None = None,
     ) -> list[dict]:
         if status is not None and status not in _STATUSES:
             raise ValueError("状态必须是 pending、active 或 closed。")
@@ -148,7 +150,18 @@ class ServiceInboxStore:
             raise ValueError("未读筛选必须是布尔值。")
         if isinstance(limit, bool) or not isinstance(limit, int) or not 1 <= limit <= 1000:
             raise ValueError("列表数量必须是 1 至 1000 的整数。")
-        return self._list_conversations(status, follow_up_status, limit, pinned, unread)
+        if sort_by not in {"activity", "unanswered"}:
+            raise ValueError("排序方式必须是 activity 或 unanswered。")
+        if unanswered_over_hours is not None and (
+            isinstance(unanswered_over_hours, bool)
+            or not isinstance(unanswered_over_hours, int)
+            or unanswered_over_hours <= 0
+        ):
+            raise ValueError("未回复时长阈值必须是正整数小时。")
+        return self._list_conversations(
+            status, follow_up_status, limit, pinned, unread,
+            sort_by=sort_by, unanswered_over_hours=unanswered_over_hours,
+        )
 
     def list_all_conversations(self) -> list[dict]:
         """Return every service conversation, newest first, without the UI list cap."""
@@ -161,17 +174,86 @@ class ServiceInboxStore:
         limit: int | None,
         pinned: bool | None,
         unread: bool | None,
+        *,
+        sort_by: str = "activity",
+        unanswered_over_hours: int | None = None,
     ) -> list[dict]:
         conversations = self._store.read().get("conversations", [])
-        selected = [
-            self._with_follow_up_defaults(item) for item in conversations
-            if (status is None or item.get("status") == status)
-            and (follow_up_status is None or item.get("follow_up_status", "todo") == follow_up_status)
-            and (pinned is None or item.get("pinned", False) is pinned)
-            and (unread is None or item.get("unread", False) is unread)
-        ]
-        selected.sort(key=sort_key, reverse=True)
+        now = datetime.now(timezone.utc)
+        selected = []
+        for item in conversations:
+            if (status is not None and item.get("status") != status):
+                continue
+            if (follow_up_status is not None
+                    and item.get("follow_up_status", "todo") != follow_up_status):
+                continue
+            if pinned is not None and item.get("pinned", False) is not pinned:
+                continue
+            if unread is not None and item.get("unread", False) is not unread:
+                continue
+
+            conversation = self._with_follow_up_defaults(item)
+            unanswered_since, unanswered_seconds = self._unanswered_wait(conversation, now)
+            conversation["unanswered_since"] = unanswered_since
+            conversation["unanswered_seconds"] = unanswered_seconds
+            if unanswered_over_hours is not None and (
+                unanswered_seconds is None
+                or unanswered_seconds < unanswered_over_hours * 3600
+            ):
+                continue
+            selected.append(conversation)
+
+        if sort_by == "unanswered":
+            selected.sort(
+                key=lambda item: (
+                    item["unanswered_seconds"] is not None,
+                    item["unanswered_seconds"] if item["unanswered_seconds"] is not None else -1,
+                    sort_key(item),
+                ),
+                reverse=True,
+            )
+        else:
+            selected.sort(key=sort_key, reverse=True)
         return selected if limit is None else selected[:limit]
+
+    @staticmethod
+    def _unanswered_wait(conversation: dict, now: datetime) -> tuple[str | None, int | None]:
+        if conversation.get("status") not in _OPEN_STATUSES:
+            return None, None
+
+        messages = conversation.get("messages")
+        if not isinstance(messages, list):
+            return None, None
+
+        customer_timestamps = []
+        operator_timestamps = []
+        for message in messages:
+            if not isinstance(message, dict):
+                continue
+            role = message.get("role")
+            if role == "customer":
+                timestamps = customer_timestamps
+            elif role == "operator" and message.get("delivery_status") == "sent":
+                timestamps = operator_timestamps
+            else:
+                continue
+
+            created_at = message.get("created_at")
+            if not isinstance(created_at, str) or not created_at.strip():
+                return None, None
+            try:
+                timestamps.append(_message_timestamp(created_at))
+            except (ValueError, TypeError, OverflowError):
+                return None, None
+
+        if not customer_timestamps:
+            return None, None
+        latest_customer = max(customer_timestamps)
+        if operator_timestamps and latest_customer <= max(operator_timestamps):
+            return None, None
+
+        seconds = max(0, int((now - latest_customer).total_seconds()))
+        return latest_customer.isoformat(), seconds
 
     def set_pinned(self, conversation_id: str, pinned: bool) -> dict:
         if not isinstance(pinned, bool):

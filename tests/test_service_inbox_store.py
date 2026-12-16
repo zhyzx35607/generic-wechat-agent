@@ -5,6 +5,22 @@ import pytest
 from generic_wechat_agent.service_inbox import ServiceInboxStore
 
 
+def _stored_conversation(identifier, status, customer_at, last_message_at, operator_messages=()):
+    messages = [{
+        "role": "customer",
+        "text": "请帮忙处理",
+        "created_at": customer_at,
+    }]
+    messages.extend(operator_messages)
+    return {
+        "id": identifier,
+        "status": status,
+        "messages": messages,
+        "last_message_at": last_message_at,
+        "updated_at": last_message_at,
+    }
+
+
 def test_inbox_handoff_claim_reply_and_finish(tmp_path):
     inbox = ServiceInboxStore(tmp_path)
     first = inbox.request_handoff("openid-1", "转人工", "msg-1", 1_700_000_000, "gh-account")
@@ -28,6 +44,125 @@ def test_inbox_handoff_claim_reply_and_finish(tmp_path):
     assert finished["reply_availability"]["available"] is True
     assert inbox.append_customer_message("openid-1", "谢谢", "msg-3", platform="gh-account") is None
     assert inbox.list_conversations("closed")[0]["id"] == first["id"]
+
+
+def test_sent_operator_reply_clears_unanswered_wait(tmp_path):
+    inbox = ServiceInboxStore(tmp_path)
+    now = datetime.now(timezone.utc)
+    customer_at = now - timedelta(hours=3)
+    reply_at = now - timedelta(hours=1)
+    conversation = inbox.request_handoff(
+        "openid-replied", "转人工", occurred_at=customer_at.timestamp(),
+    )
+    inbox.claim(conversation["id"], "小李")
+    inbox.record_sent_reply(
+        conversation["id"], "小李", "已处理。", "微信公众号客服",
+        sent_at=reply_at.timestamp(),
+    )
+
+    listed = inbox.list_conversations(status="active")[0]
+
+    assert listed["unanswered_since"] is None
+    assert listed["unanswered_seconds"] is None
+
+
+def test_new_customer_message_restarts_wait_after_sent_reply(tmp_path):
+    inbox = ServiceInboxStore(tmp_path)
+    now = datetime.now(timezone.utc).replace(microsecond=0)
+    first_customer_at = now - timedelta(hours=5)
+    reply_at = now - timedelta(hours=4)
+    latest_customer_at = now - timedelta(hours=2)
+    conversation = inbox.request_handoff(
+        "openid-followup", "最初的问题", occurred_at=first_customer_at.timestamp(),
+    )
+    inbox.claim(conversation["id"], "小李")
+    inbox.record_sent_reply(
+        conversation["id"], "小李", "请问还有什么需要？", "微信公众号客服",
+        sent_at=reply_at.timestamp(),
+    )
+    inbox.append_customer_message(
+        "openid-followup", "还有一个问题", occurred_at=latest_customer_at.timestamp(),
+    )
+
+    listed = inbox.list_conversations(status="active")[0]
+
+    assert listed["unanswered_since"] == latest_customer_at.isoformat()
+    assert listed["unanswered_seconds"] >= 2 * 3600 - 1
+
+
+def test_failed_operator_reply_does_not_clear_unanswered_wait(tmp_path):
+    inbox = ServiceInboxStore(tmp_path)
+    now = datetime.now(timezone.utc).replace(microsecond=0)
+    customer_at = (now - timedelta(hours=3)).isoformat()
+    inbox._store.write({
+        "conversations": [_stored_conversation(
+            "failed-reply", "active", customer_at, customer_at,
+            operator_messages=[{
+                "role": "operator",
+                "text": "尝试回复",
+                "created_at": (now - timedelta(hours=1)).isoformat(),
+                "delivery_status": "failed",
+            }],
+        )],
+        "message_ids": {},
+    })
+
+    listed = inbox.list_conversations(status="active")[0]
+
+    assert listed["unanswered_since"] == customer_at
+    assert listed["unanswered_seconds"] >= 3 * 3600 - 1
+
+
+def test_unanswered_sort_threshold_and_limit_apply_before_truncation(tmp_path):
+    inbox = ServiceInboxStore(tmp_path)
+    now = datetime.now(timezone.utc).replace(microsecond=0)
+
+    def timestamp_ago(hours):
+        return (now - timedelta(hours=hours)).isoformat()
+
+    inbox._store.write({
+        "conversations": [
+            _stored_conversation("oldest", "pending", timestamp_ago(7), timestamp_ago(8)),
+            _stored_conversation("middle", "active", timestamp_ago(5), timestamp_ago(4)),
+            _stored_conversation("recent", "pending", timestamp_ago(1), timestamp_ago(1)),
+            _stored_conversation("closed", "closed", timestamp_ago(10), now.isoformat()),
+            _stored_conversation(
+                "replied", "active", timestamp_ago(9), timestamp_ago(8),
+                operator_messages=[{
+                    "role": "operator",
+                    "text": "已回复",
+                    "created_at": timestamp_ago(8),
+                    "delivery_status": "sent",
+                }],
+            ),
+        ],
+        "message_ids": {},
+    })
+
+    activity_filtered = inbox.list_conversations(unanswered_over_hours=3, limit=1)
+    oldest_waiting = inbox.list_conversations(sort_by="unanswered", limit=1)
+    closed = next(item for item in inbox.list_conversations() if item["id"] == "closed")
+
+    assert [item["id"] for item in activity_filtered] == ["middle"]
+    assert [item["id"] for item in oldest_waiting] == ["oldest"]
+    assert oldest_waiting[0]["unanswered_seconds"] >= 7 * 3600 - 1
+    assert closed["unanswered_since"] is None
+    assert closed["unanswered_seconds"] is None
+
+
+def test_invalid_unanswered_timestamps_are_returned_as_no_wait(tmp_path):
+    inbox = ServiceInboxStore(tmp_path)
+    inbox._store.write({
+        "conversations": [_stored_conversation(
+            "invalid-date", "pending", "not-a-date", "2026-01-01T00:00:00+00:00",
+        )],
+        "message_ids": {},
+    })
+
+    listed = inbox.list_conversations()
+
+    assert listed[0]["unanswered_since"] is None
+    assert listed[0]["unanswered_seconds"] is None
 
 
 def test_list_all_conversations_includes_more_than_the_ui_limit(tmp_path):
