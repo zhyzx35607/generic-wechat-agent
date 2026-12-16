@@ -1398,10 +1398,36 @@ def create_app(
     @app.get("/api/conversation-search", dependencies=web_access)
     async def search_service_conversation_messages(
         q: str = Query(default="", max_length=200),
+        contact: str | None = Query(default=None, max_length=200, description="联系人微信标识或姓名"),
+        start_time: str | None = Query(default=None, max_length=64, description="起始时间：YYYY-MM-DD 或 ISO 日期时间"),
+        end_time: str | None = Query(default=None, max_length=64, description="结束时间：YYYY-MM-DD 或 ISO 日期时间"),
+        context_window: int = Query(default=5, ge=0, le=100),
+        context_before: int | None = Query(default=None, ge=0, le=100),
+        context_after: int | None = Query(default=None, ge=0, le=100),
         limit: int = Query(default=100, ge=1, le=200),
     ):
-        results = search_messages(service_inbox.list_all_conversations(), q, limit)
-        return {"query": q.strip(), "results": results}
+        try:
+            results = search_messages(
+                service_inbox.list_all_conversations(),
+                q,
+                limit,
+                contact=contact,
+                start_time=start_time,
+                end_time=end_time,
+                context_window=context_window,
+                context_before=context_before,
+                context_after=context_after,
+            )
+        except ValueError as error:
+            raise HTTPException(status_code=422, detail=str(error)) from error
+        return {
+            "query": q.strip(),
+            "contact": contact.strip() if contact else "",
+            "start_time": start_time or "",
+            "end_time": end_time or "",
+            "results": results,
+            "message": "" if results else "没有找到匹配消息。请检查筛选条件，或尝试其他关键词。",
+        }
 
     @app.get("/api/broadcast-users", dependencies=web_access)
     async def list_broadcast_users():

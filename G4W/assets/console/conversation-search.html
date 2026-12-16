@@ -24,8 +24,13 @@
       <button class="primary" type="submit">解锁</button>
     </form>
     <form id="search-form" class="search-form">
-      <label for="search-query">搜索关键词</label>
-      <div class="search-controls"><input id="search-query" name="q" maxlength="200" placeholder="例如：我要人工客服" required><button class="primary" type="submit">搜索消息</button></div>
+      <div class="search-grid">
+        <label for="search-query">搜索关键词<input id="search-query" name="q" maxlength="200" placeholder="例如：我要人工客服" required></label>
+        <label for="search-contact">联系人微信标识或姓名<input id="search-contact" name="contact" maxlength="200" placeholder="例如：openid-123"></label>
+        <label for="search-start-time">开始日期<input id="search-start-time" name="start_time" type="date"></label>
+        <label for="search-end-time">结束日期<input id="search-end-time" name="end_time" type="date"></label>
+      </div>
+      <div class="search-controls"><button class="primary" type="submit">搜索消息</button></div>
     </form>
     <p id="notice" class="notice" role="status" aria-live="polite"></p>
     <section class="results-panel" aria-label="会话搜索结果">

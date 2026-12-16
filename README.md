@@ -340,9 +340,65 @@ python3 -m pytest -q tests/test_conversation_pins_store.py
 
 ## 搜索微信会话消息
 
-启动管理控制台后，点击顶部导航「会话搜索」，或直接打开 <http://127.0.0.1:8765/conversation-search>。输入关键词并点击「搜索消息」，即可检索咨询收件箱已有会话中的消息。搜索采用不区分大小写的连续文本匹配，结果按消息时间从新到旧排列，最多显示 100 条；每条结果包含消息摘要、发送人、会话状态和发送时间。
+### 安装与启动
 
-点击任意结果会返回控制台的「咨询收件箱」，自动选中对应会话并滚动到命中的消息，便于查看上下文后继续接待或回复。若设置了 `G4W_WEB_TOKEN`，首次访问受保护数据时按页面提示输入控制台令牌。该页面搜索已记录在咨询收件箱中的会话消息。
+会话搜索随管理控制台提供。先按上文「安装与快速启动」安装项目依赖，再从仓库根目录运行：
+
+```bash
+python -m pip install -e .
+python -m G4W web --host 127.0.0.1 --port 8765
+```
+
+打开 <http://127.0.0.1:8765/conversation-search>，也可点击控制台顶部的「会话搜索」。也可在终端使用 `search` 子命令检索本地咨询收件箱中的会话消息：
+
+```bash
+python -m G4W search --keyword 订单 --contact openid-123 \
+  --start-time 2026-12-01 --end-time 2026-12-16 --context-window 2
+```
+
+运行 `python -m G4W --help` 查看 CLI 用法。
+
+### 搜索与筛选
+
+搜索的是咨询收件箱已经记录的消息正文，关键词按不区分大小写的连续文本匹配。结果按消息时间从新到旧排列；页面默认最多显示 100 条。页面和 API 支持按联系人微信标识或姓名，以及消息起止时间筛选；日期按北京时间的自然日计算，日期时间可使用带时区或不带时区的 ISO 格式（无时区时按北京时间解释）。接口不提供服务端的会话状态或平台筛选。结果会附带会话状态、平台和时间，若需按状态筛选，可在调用 API 的客户端中处理，例如使用 `jq` 只保留待处理会话：
+
+```bash
+curl --get 'http://127.0.0.1:8765/api/conversation-search' \
+  --data-urlencode 'q=订单号' \
+  --data-urlencode 'limit=200' \
+  | jq '.results[] | select(.status == "pending")'
+```
+
+`q` 最长为 200 个字符；`limit` 可设为 1 至 200，默认值为 100。页面空结果时会提示检查关键词和筛选条件。`snippet` 是命中消息的摘要，长消息会截取命中位置附近的片段；API 也会返回原消息正文。若控制台设置了 `G4W_WEB_TOKEN`，API 请求需添加 Bearer 令牌，例如在上述 `curl` 命令中加入 `-H "Authorization: Bearer ${G4W_WEB_TOKEN}"`；未设置令牌时无需此请求头。
+
+### API 与上下文
+
+直接调用的接口为 `GET /api/conversation-search`。例如 `q=订单号`、`contact=openid-123`、`start_time=2026-12-01`、`end_time=2026-12-16`、`context_window=2`、`limit=50` 会返回最多 50 条匹配消息，并为每条命中消息附上前后各两条上下文消息：
+
+```bash
+curl --get 'http://127.0.0.1:8765/api/conversation-search' \
+  --data-urlencode 'q=订单号' \
+  --data-urlencode 'contact=openid-123' \
+  --data-urlencode 'start_time=2026-12-01' \
+  --data-urlencode 'end_time=2026-12-16' \
+  --data-urlencode 'context_window=2' \
+  --data-urlencode 'limit=50'
+```
+
+时间范围可使用 `YYYY-MM-DD` 或 ISO 日期时间，日期结束值包含整天。`context_window` 可设为 0 至 100，默认值为 5，设为 0 时不附带上下文；也可分别指定 `context_before` 和 `context_after` 控制命中消息前后的条数。响应包含 `query`、筛选条件、`results` 和空结果时的 `message`。每条结果带有 `conversation_id`、`message_index`、`sender`、`role`、`platform`、`status`、`created_at`、`snippet`、`text`、`before` 和 `after` 等字段。点击控制台中的搜索结果后，会返回「咨询收件箱」，选中该会话并滚动到命中消息；也可用结果里的会话标识和消息序号构造链接，直接定位示例会话中的第 2 条消息：
+
+```text
+http://127.0.0.1:8765/?conversation=conv-example&message_index=1
+```
+
+`message_index` 从 0 开始。若要通过 API 查看命中消息前后的完整对话，可使用结果里的 `conversation_id` 读取会话详情，再根据 `message_index` 查看 `conversation.messages` 中对应的消息：
+
+```bash
+curl 'http://127.0.0.1:8765/api/service-inbox/conv-example' \
+  | jq '.conversation.messages[1]'
+```
+
+请将示例中的 `conv-example` 和索引 `1` 替换为实际搜索结果。搜索仅覆盖已经记录在咨询收件箱中的消息，不会检索尚未进入会话记录的微信历史消息。
 
 ## 其他指南
 
