@@ -1,4 +1,5 @@
 import argparse
+import csv
 import json
 import os
 import signal
@@ -127,6 +128,8 @@ def main():
             "再打开 http://127.0.0.1:8765。用户通过公众号发送活动关键词领取，\n"
             "店员可在控制台打开核销页扫描券码。\n"
             "搜索历史会话：`python -m G4W search --keyword 订单 --contact wxid --start-time 2026-12-01 --end-time 2026-12-16`。\n"
+            "统计会话每日活动：`python -m G4W activity --conversation conv-id --start-date 2026-12-01 --end-date 2026-12-16`。\n"
+            "将活动统计导出为 CSV：`python -m G4W activity --conversation conv-id --start-date 2026-12-01 --end-date 2026-12-16 --export-csv 活动统计.csv`。\n"
             "也可省略 --keyword，仅按 --conversation、--sender 或时间范围筛选。\n"
             "将结果导出为 Markdown：`python -m G4W search --keyword 订单 --export 搜索结果.md`。\n"
             "将结果导出为 JSON：`python -m G4W search --keyword 订单 --export 搜索结果.json --export-format json`。\n"
@@ -143,10 +146,10 @@ def main():
     parser.add_argument("-h", "--help", action="help", help="显示此帮助信息并退出")
     parser.add_argument(
         "command",
-        choices=("start", "stop", "monitor", "login", "accounts", "doctor", "prepare", "key", "init-env", "sync-runtime-paths", "migrate", "bind-legacy", "export-public-sops", "web", "cli", "search"),
+        choices=("start", "stop", "monitor", "login", "accounts", "doctor", "prepare", "key", "init-env", "sync-runtime-paths", "migrate", "bind-legacy", "export-public-sops", "web", "cli", "search", "activity"),
         nargs="?",
         default="start",
-        help="要运行的命令；search 搜索历史会话消息（默认为 start）",
+        help="要运行的命令；search 搜索历史会话消息，activity 统计会话每日消息（默认为 start）",
     )
     parser.add_argument("--keyword", "--query", dest="keyword", default="", help="会话搜索关键词（可省略，按其他条件筛选）")
     parser.add_argument("--contact", default="", help="仅搜索指定联系人微信标识或姓名")
@@ -156,6 +159,9 @@ def main():
     parser.add_argument("--context-window", type=int, default=5, help="命中消息前后各展示的上下文消息条数（默认 5，最多 100）")
     parser.add_argument("--limit", type=int, default=100, help="最多显示的匹配消息数（默认 100）")
     parser.add_argument("--export", metavar="PATH", default="", help="将搜索结果导出到本地文件")
+    parser.add_argument("--start-date", default=None, help="活动统计起始日期，格式为 YYYY-MM-DD")
+    parser.add_argument("--end-date", default=None, help="活动统计结束日期，格式为 YYYY-MM-DD")
+    parser.add_argument("--export-csv", metavar="PATH", default="", help="将会话活动统计导出为 CSV")
     parser.add_argument(
         "--export-format",
         choices=("markdown", "json"),
@@ -267,6 +273,64 @@ def main():
                     f"  后文第 {int(context_message.get('message_index', 0)) + 1} 条 · {context_sender} · "
                     f"{_format_search_time(context_message.get('created_at'))}：{context_message.get('text') or '（无消息内容）'}"
                 )
+        return
+    if args.command == "activity":
+        if not args.conversation:
+            parser.error("activity 命令需要提供 --conversation。")
+        if not args.start_date or not args.end_date:
+            parser.error("activity 命令需要同时提供 --start-date 和 --end-date。")
+
+        from generic_wechat_agent.conversation_activity import summarize_conversation_activity
+        from generic_wechat_agent.service_inbox import ServiceInboxStore
+
+        conversation_id = args.conversation.strip()
+        if not conversation_id:
+            parser.error("会话 ID 不能为空。")
+        inbox = ServiceInboxStore(config.state_dir)
+        if inbox.get_conversation(conversation_id) is None:
+            parser.error(f"未找到会话：{conversation_id}")
+
+        try:
+            summary = summarize_conversation_activity(
+                inbox.list_all_conversations(),
+                conversation_id,
+                args.start_date,
+                args.end_date,
+            )
+        except ValueError as error:
+            parser.error(str(error))
+
+        if args.export_csv:
+            with Path(args.export_csv).open("w", encoding="utf-8-sig", newline="") as stream:
+                writer = csv.writer(stream)
+                writer.writerow(["日期", "消息数", "发送者", "发送者消息数", "提示"])
+                for day in summary["days"]:
+                    senders = day["senders"]
+                    hint = "所选日期范围内没有消息。" if summary["total_messages"] == 0 else ""
+                    if senders:
+                        for sender, sender_count in senders.items():
+                            writer.writerow([
+                                day["date"], day["message_count"], sender, sender_count, hint,
+                            ])
+                    else:
+                        writer.writerow([day["date"], day["message_count"], "", 0, hint])
+            print(f"活动统计 CSV 已导出到：{args.export_csv}")
+
+        print(
+            f"会话 {summary['conversation_id']} 在 {summary['start_date']} 至 "
+            f"{summary['end_date']} 共 {summary['total_messages']} 条消息。"
+        )
+        if summary["total_messages"] == 0:
+            print("所选会话和日期范围内没有消息。")
+        for day in summary["days"]:
+            line = f"{day['date']}：共 {day['message_count']} 条消息"
+            sender_counts = day["senders"]
+            if sender_counts:
+                distribution = "，".join(
+                    f"{sender} {count} 条" for sender, count in sender_counts.items()
+                )
+                line += f"，{distribution}"
+            print(line)
         return
     if args.command == "stop":
         print(json.dumps(stop_service(config), ensure_ascii=False, indent=2))
