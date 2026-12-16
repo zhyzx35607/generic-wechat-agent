@@ -672,6 +672,13 @@ button.service-inbox-label-chip:hover { background: color-mix(in srgb, var(--lab
   box-shadow: 0 0 0 3px #635bff17;
 }
 .service-inbox-reply-form button { min-height: 38px; align-self: end; font-size: 11px; }
+.service-inbox-reply-confirmation { grid-column: 1 / -1; display: grid; gap: 8px; padding: 11px; border: 1px solid #c9c5f5; border-radius: 9px; background: #faf9ff; }
+.service-inbox-reply-confirmation[hidden] { display: none; }
+.service-inbox-reply-confirmation > strong { color: var(--ink); font-size: 11px; }
+.service-inbox-reply-confirmation-target { margin: 0; color: var(--muted); font-size: 10px; overflow-wrap: anywhere; }
+.service-inbox-reply-confirmation-text { margin: 0; padding: 9px; border-radius: 7px; background: #fff; color: var(--ink); font: inherit; font-size: 11px; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; }
+.service-inbox-reply-confirmation-actions { display: flex; justify-content: flex-end; gap: 7px; }
+.service-inbox-reply-confirmation-actions button { min-height: 34px; padding: 0 12px; }
 .service-inbox-snippet-picker { grid-column: 1 / -1; display: grid; gap: 7px; min-width: 0; }
 .service-inbox-snippet-heading { margin: 0; color: var(--ink); font-size: 11px; }
 .service-inbox-snippet-filters { display: grid; grid-template-columns: minmax(110px, .8fr) minmax(0, 1.5fr) auto; gap: 6px; min-width: 0; }

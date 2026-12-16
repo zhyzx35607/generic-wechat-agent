@@ -3176,6 +3176,46 @@
       input.required = true;
       input.placeholder = "输入要发送给客户的内容";
       input.value = previousText;
+      const replyIdentity = {
+        conversationId: String(conversation.id),
+        operator: serviceInboxOperator,
+        selectionGeneration: serviceInboxSelectionGeneration,
+      };
+      let pendingReplyConfirmation = null;
+      const confirmation = document.createElement("section");
+      confirmation.className = "service-inbox-reply-confirmation";
+      confirmation.hidden = true;
+      confirmation.setAttribute("aria-label", "发送前确认");
+      const confirmationHeading = document.createElement("strong");
+      confirmationHeading.textContent = "请确认发送内容";
+      const confirmationTarget = document.createElement("p");
+      confirmationTarget.className = "service-inbox-reply-confirmation-target";
+      const confirmationText = document.createElement("pre");
+      confirmationText.className = "service-inbox-reply-confirmation-text";
+      const confirmationActions = document.createElement("div");
+      confirmationActions.className = "service-inbox-reply-confirmation-actions";
+      const cancelConfirmation = document.createElement("button");
+      cancelConfirmation.type = "button";
+      cancelConfirmation.className = "secondary";
+      cancelConfirmation.textContent = "取消，不发送";
+      const confirmSend = document.createElement("button");
+      confirmSend.type = "button";
+      confirmSend.className = "primary";
+      confirmSend.textContent = "确认发送";
+      confirmationActions.append(cancelConfirmation, confirmSend);
+      confirmation.append(confirmationHeading, confirmationTarget, confirmationText, confirmationActions);
+      const dismissReplyConfirmation = () => {
+        pendingReplyConfirmation = null;
+        confirmation.hidden = true;
+        send.disabled = !canSend;
+      };
+      const replyConfirmationIsCurrent = (snapshot) => form.isConnected
+        && detail.contains(form)
+        && form.dataset.conversationId === snapshot.conversationId
+        && form.dataset.operator === snapshot.operator
+        && String(serviceInboxSelectedId) === snapshot.conversationId
+        && serviceInboxOperator === snapshot.operator
+        && serviceInboxSelectionGeneration === snapshot.selectionGeneration;
       const draftControls = document.createElement("div");
       draftControls.className = "service-inbox-draft-controls";
       const draftStatus = document.createElement("span");
@@ -3189,6 +3229,7 @@
       clearDraft.className = "secondary";
       clearDraft.textContent = "清除草稿";
       clearDraft.addEventListener("click", async () => {
+        dismissReplyConfirmation();
         clearDraft.disabled = true;
         input.disabled = true;
         try {
@@ -3214,6 +3255,7 @@
           : "");
       };
       input.addEventListener("input", () => {
+        if (pendingReplyConfirmation) dismissReplyConfirmation();
         validateReplyLength();
         saveDraftPosition();
       });
@@ -3407,32 +3449,63 @@
           ? "请先领取接待，再发送回复。"
           : replyState.reason || capability.textContent;
       }
-      form.append(label, snippetPicker, draftControls, input, send);
+      form.append(label, snippetPicker, draftControls, input, send, confirmation);
       form.addEventListener("submit", async (event) => {
         event.preventDefault();
         const text = input.value.trim();
-        if (!text || !canSend) return;
+        if (!text || !canSend || pendingReplyConfirmation) return;
+        if (!replyConfirmationIsCurrent(replyIdentity)) {
+          showError(new Error("当前会话已切换，请重新检查发送目标。"));
+          return;
+        }
+        pendingReplyConfirmation = {...replyIdentity, text};
+        const displayName = conversation.display_name || conversation.nickname || "微信用户";
+        const customerId = conversation.follower_id || conversation.customer_id || "会话 " + conversation.id;
+        confirmationTarget.textContent = "目标会话：" + displayName + "（" + customerId + "）";
+        confirmationText.textContent = text;
+        confirmation.hidden = false;
         send.disabled = true;
+      });
+      cancelConfirmation.addEventListener("click", () => {
+        dismissReplyConfirmation();
+      });
+      confirmSend.addEventListener("click", async () => {
+        const snapshot = pendingReplyConfirmation;
+        if (!snapshot) return;
+        if (!replyConfirmationIsCurrent(snapshot)) {
+          dismissReplyConfirmation();
+          showError(new Error("当前会话或接待人员已变更，请重新检查发送目标。"));
+          return;
+        }
+        confirmSend.disabled = true;
+        cancelConfirmation.disabled = true;
         clearDraft.disabled = true;
         input.disabled = true;
         try {
-          await flushServiceInboxDraftSave(serviceInboxOperator, conversation.id);
-          const result = await api("/api/service-inbox/" + encodeURIComponent(conversation.id) + "/reply", {
-            method: "POST", body: JSON.stringify({text, operator: serviceInboxOperator}),
+          await flushServiceInboxDraftSave(snapshot.operator, snapshot.conversationId);
+          if (!replyConfirmationIsCurrent(snapshot)) {
+            throw new Error("当前会话或接待人员已变更，未发送消息。请重新检查发送目标。");
+          }
+          const result = await api("/api/service-inbox/" + encodeURIComponent(snapshot.conversationId) + "/reply", {
+            method: "POST", body: JSON.stringify({text: snapshot.text, operator: snapshot.operator}),
           });
           if (result.sent === false || result.success === false) {
             throw new Error(result.detail || result.reason || "微信客服消息未发送。");
           }
-          await clearServiceInboxDraft(serviceInboxOperator, conversation.id);
+          await clearServiceInboxDraft(snapshot.operator, snapshot.conversationId);
           input.value = "";
           serviceInboxDetailSignature = "";
           await loadServiceInbox();
           toast("微信客服消息已发送");
         } catch (error) {
           showError(error);
+          pendingReplyConfirmation = null;
+          confirmation.hidden = true;
           input.disabled = false;
           clearDraft.disabled = false;
-          send.disabled = !replyState.available;
+          cancelConfirmation.disabled = false;
+          confirmSend.disabled = false;
+          send.disabled = !canSend;
           serviceInboxDetailSignature = "";
           try {
             await loadServiceInboxDetail();
