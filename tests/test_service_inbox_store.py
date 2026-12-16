@@ -165,6 +165,34 @@ def test_invalid_unanswered_timestamps_are_returned_as_no_wait(tmp_path):
     assert listed[0]["unanswered_seconds"] is None
 
 
+def test_follow_up_due_filters_and_hides_scheduled_pending_conversations(tmp_path):
+    inbox = ServiceInboxStore(tmp_path)
+    now = datetime.now(timezone.utc).replace(microsecond=0)
+    due_conversation = inbox.request_handoff(
+        "openid-due", "已到期", occurred_at=now.timestamp(),
+    )
+    scheduled_conversation = inbox.request_handoff(
+        "openid-scheduled", "未来待办", occurred_at=now.timestamp(),
+    )
+    without_due_conversation = inbox.request_handoff(
+        "openid-no-due", "没有截止时间", occurred_at=now.timestamp(),
+    )
+    due_at = (now - timedelta(minutes=1)).isoformat()
+    scheduled_at = (now + timedelta(days=1)).isoformat()
+    inbox.update_follow_up(due_conversation["id"], follow_up_due_at=due_at)
+    inbox.update_follow_up(scheduled_conversation["id"], follow_up_due_at=scheduled_at)
+
+    due = inbox.list_conversations(follow_up_due="due")
+    scheduled = inbox.list_conversations(follow_up_due="scheduled")
+    pending = inbox.list_conversations(status="pending")
+
+    assert [item["id"] for item in due] == [due_conversation["id"]]
+    assert [item["id"] for item in scheduled] == [scheduled_conversation["id"]]
+    assert {item["id"] for item in pending} == {
+        due_conversation["id"], without_due_conversation["id"],
+    }
+
+
 def test_list_all_conversations_includes_more_than_the_ui_limit(tmp_path):
     inbox = ServiceInboxStore(tmp_path)
     start = datetime(2026, 1, 1, tzinfo=timezone.utc)

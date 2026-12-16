@@ -22,7 +22,7 @@ from zoneinfo import ZoneInfo
 from fastapi import Depends, FastAPI, HTTPException, Query, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import FileResponse, JSONResponse, Response, StreamingResponse
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from generic_wechat_agent.appointment_booking.callback import AppointmentConversation
@@ -239,6 +239,14 @@ class ServiceInboxFollowUpInput(BaseModel):
     status: Literal["todo", "in_progress", "done"] | None = None
     assignee: str | None = Field(default=None, max_length=120)
     note: str | None = Field(default=None, max_length=2000)
+    follow_up_due_at: datetime | None = None
+
+    @field_validator("follow_up_due_at")
+    @classmethod
+    def validate_follow_up_due_at(cls, value: datetime | None) -> datetime | None:
+        if value is not None and (value.tzinfo is None or value.utcoffset() is None):
+            raise ValueError("跟进截止时间必须包含时区。")
+        return value
 
 
 class ServiceInboxReplyInput(BaseModel):
@@ -1202,6 +1210,7 @@ def create_app(
     async def list_service_inbox(
         status: str | None = Query(default=None, max_length=20),
         follow_up_status: str | None = Query(default=None, max_length=20),
+        follow_up_due: Literal["due", "scheduled"] | None = Query(default=None),
         label_id: list[str] = Query(default=[]),
         pinned: bool | None = Query(default=None),
         read_status: Literal["all", "read", "unread"] | None = Query(default=None),
@@ -1213,6 +1222,7 @@ def create_app(
         conversations = service_inbox.list_conversations(
             status=status,
             follow_up_status=follow_up_status,
+            follow_up_due=follow_up_due,
             pinned=pinned,
             unread=True if read_status == "unread" else False if read_status == "read" else None,
             sort_by=sort_by,
@@ -1223,6 +1233,7 @@ def create_app(
             service_inbox.list_conversations(
                 status=status,
                 follow_up_status=follow_up_status,
+                follow_up_due=follow_up_due,
                 pinned=True,
                 unread=True if read_status == "unread" else False if read_status == "read" else None,
                 sort_by=sort_by,
