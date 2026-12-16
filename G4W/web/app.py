@@ -472,6 +472,7 @@ def create_app(
     reply_snippets = QuickReplyStore(config.state_dir)
     official_account_customer_service = OfficialAccountCustomerService(
         config.wechat_app_id, config.wechat_app_secret,
+        api_root=os.environ.get("G4W_WECHAT_CUSTOMER_SERVICE_API_ROOT"),
     )
     official_account_menu = OfficialAccountMenu(config.wechat_app_id, config.wechat_app_secret)
     local_scheduled_delivery_log = Path(config.state_dir) / "scheduled-messages-local-deliveries.jsonl"

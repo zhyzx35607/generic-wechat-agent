@@ -14,9 +14,12 @@ _API_ROOT = "https://api.weixin.qq.com/cgi-bin"
 class OfficialAccountCustomerService:
     """Send customer-service text through a WeChat Official Account."""
 
-    def __init__(self, app_id: str = "", app_secret: str = "") -> None:
+    def __init__(
+        self, app_id: str = "", app_secret: str = "", api_root: str | None = None,
+    ) -> None:
         self.app_id = str(app_id or "").strip()
         self.app_secret = str(app_secret or "").strip()
+        self.api_root = str(api_root or "").strip().rstrip("/") or _API_ROOT
         self._access_token = ""
         self._expires_at = 0.0
         self._token_lock = threading.Lock()
@@ -79,7 +82,7 @@ class OfficialAccountCustomerService:
         access_token = self._get_access_token()
         try:
             response = requests.post(
-                f"{_API_ROOT}/message/custom/send",
+                f"{self.api_root}/message/custom/send",
                 params={"access_token": access_token},
                 json={"touser": follower_id, "msgtype": "text", "text": {"content": text}},
                 timeout=10,
@@ -112,7 +115,7 @@ class OfficialAccountCustomerService:
                 return self._access_token
             try:
                 response = requests.get(
-                    f"{_API_ROOT}/token",
+                    f"{self.api_root}/token",
                     params={
                         "grant_type": "client_credential",
                         "appid": self.app_id,
