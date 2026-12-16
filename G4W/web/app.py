@@ -32,6 +32,7 @@ from generic_wechat_agent.coupon_redemption import CouponRedemptionStore
 from generic_wechat_agent.conversation_labels import ConversationLabelStore
 from generic_wechat_agent.conversation_drafts.store import ConversationDraftStore
 from generic_wechat_agent.conversation_search import search_messages
+from generic_wechat_agent.conversation_search.export import serialize_search_results
 from generic_wechat_agent.conversation_todos import extract_conversation_todos
 from generic_wechat_agent.quick_replies import QuickReplyStore
 from generic_wechat_agent.faq_handoff.catalog import FAQCatalog
@@ -1428,6 +1429,57 @@ def create_app(
             "results": results,
             "message": "" if results else "没有找到匹配消息。请检查筛选条件，或尝试其他关键词。",
         }
+
+    @app.get("/api/conversation-search/export", dependencies=web_access)
+    async def export_service_conversation_search(
+        q: str = Query(default="", max_length=200),
+        contact: str | None = Query(default=None, max_length=200, description="联系人微信标识或姓名"),
+        start_time: str | None = Query(default=None, max_length=64, description="起始时间：YYYY-MM-DD 或 ISO 日期时间"),
+        end_time: str | None = Query(default=None, max_length=64, description="结束时间：YYYY-MM-DD 或 ISO 日期时间"),
+        context_window: int = Query(default=5, ge=0, le=100),
+        context_before: int | None = Query(default=None, ge=0, le=100),
+        context_after: int | None = Query(default=None, ge=0, le=100),
+        limit: int = Query(default=100, ge=1, le=200),
+        output_format: Literal["markdown", "json"] = Query(default="markdown", alias="format"),
+    ):
+        try:
+            results = search_messages(
+                service_inbox.list_all_conversations(),
+                q,
+                limit,
+                contact=contact,
+                start_time=start_time,
+                end_time=end_time,
+                context_window=context_window,
+                context_before=context_before,
+                context_after=context_after,
+            )
+        except ValueError as error:
+            raise HTTPException(status_code=422, detail=str(error)) from error
+
+        content = serialize_search_results(results, output_format)
+        if output_format == "json":
+            content = json.dumps(
+                {
+                    "results": results,
+                    "message": "" if results else "没有找到匹配消息。请检查筛选条件，或尝试其他关键词。",
+                },
+                ensure_ascii=False,
+                indent=2,
+            )
+        elif not results:
+            content = content.replace(
+                "没有找到匹配消息。",
+                "没有找到匹配消息。请检查筛选条件，或尝试其他关键词。",
+            )
+
+        extension = "md" if output_format == "markdown" else "json"
+        media_type = "text/markdown" if output_format == "markdown" else "application/json"
+        return Response(
+            content=content,
+            media_type=media_type,
+            headers={"Content-Disposition": f'attachment; filename="conversation-search.{extension}"'},
+        )
 
     @app.get("/api/broadcast-users", dependencies=web_access)
     async def list_broadcast_users():

@@ -371,6 +371,37 @@ curl --get 'http://127.0.0.1:8765/api/conversation-search' \
 
 `q` 最长为 200 个字符；`limit` 可设为 1 至 200，默认值为 100。页面空结果时会提示检查关键词和筛选条件。`snippet` 是命中消息的摘要，长消息会截取命中位置附近的片段；API 也会返回原消息正文。若控制台设置了 `G4W_WEB_TOKEN`，API 请求需添加 Bearer 令牌，例如在上述 `curl` 命令中加入 `-H "Authorization: Bearer ${G4W_WEB_TOKEN}"`；未设置令牌时无需此请求头。
 
+### 导出搜索结果
+
+可将关键词搜索结果保存为本地 Markdown 或 JSON 文件。CLI 导出沿用搜索命令的关键词、联系人、时间范围、上下文和数量筛选；`--export` 指定输出路径，`--export-format` 可选 `markdown` 或 `json`，默认是 Markdown：
+
+```bash
+python -m G4W search --keyword 订单 --contact openid-123 \
+  --start-time 2026-12-01 --end-time 2026-12-16 --context-window 2 \
+  --export 搜索结果.md
+
+python -m G4W search --keyword 订单 --contact openid-123 \
+  --start-time 2026-12-01 --end-time 2026-12-16 --context-window 2 \
+  --export 搜索结果.json --export-format json
+```
+
+CLI 会把文件写到本机指定路径；相对路径以运行命令时的当前目录为基准，指定的上级目录需已存在。导出只读取本地咨询收件箱记录，不会将关键词、筛选条件或结果发送给外部服务；没有匹配结果时不会创建导出文件。
+
+也可通过 `GET /api/conversation-search/export` 下载导出文件。该接口沿用搜索 API 的筛选参数（如 `q`、`contact`、`start_time`、`end_time`、`context_window` 和 `limit`），并用 `format=markdown` 或 `format=json` 选择格式。例如：
+
+```bash
+curl --get 'http://127.0.0.1:8765/api/conversation-search/export' \
+  --data-urlencode 'q=订单' \
+  --data-urlencode 'contact=openid-123' \
+  --data-urlencode 'start_time=2026-12-01' \
+  --data-urlencode 'end_time=2026-12-16' \
+  --data-urlencode 'context_window=2' \
+  --data-urlencode 'format=json' \
+  --output 搜索结果.json
+```
+
+API 响应由浏览器或调用客户端接收；浏览器通常保存到默认下载目录或按下载设置提示选择位置，`curl` 示例则通过 `--output` 指定本地文件名。API 使用运行中的 G4W 控制台，不会把搜索结果转发给外部服务；启用了 `G4W_WEB_TOKEN` 时，请按上文方式提供 Bearer 令牌。
+
 ### API 与上下文
 
 直接调用的接口为 `GET /api/conversation-search`。例如 `q=订单号`、`contact=openid-123`、`start_time=2026-12-01`、`end_time=2026-12-16`、`context_window=2`、`limit=50` 会返回最多 50 条匹配消息，并为每条命中消息附上前后各两条上下文消息：

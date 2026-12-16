@@ -1,149 +1,126 @@
 #!/usr/bin/env python3
-"""通过隔离的服务收件箱验证会话 CSV 导出 API。"""
+"""通过真实 CLI 子进程验证会话搜索结果导出。"""
 
 from __future__ import annotations
 
-import csv
-import io
+import json
+import os
 from pathlib import Path
+import subprocess
 import sys
 import tempfile
-
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-
-from fastapi.testclient import TestClient
-
-from G4W.channels.runtime import PersonalRuntime
-from G4W.core.config import Config
-from G4W.web.app import create_app
+from datetime import datetime, timedelta
 
 
-ACCESS_TOKEN = "smoke-conversation-export-token"
-PLATFORM = "gh-smoke-conversation-export"
-EXPORT_PATH = "/api/service-inbox/export.csv"
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+
+from generic_wechat_agent.service_inbox import ServiceInboxStore  # noqa: E402
 
 
-def seed_conversations(store) -> dict[str, str]:
-    fixtures = (
-        ("active_start", "2024-04-30T00:00:00+08:00", "active", "范围首日边界会话"),
-        ("active_end", "2024-05-01T23:59:59+08:00", "active", "范围末日边界会话"),
-        ("pending_inside", "2024-05-01T12:00:00+08:00", "pending", "日期范围内待处理会话"),
-        ("closed_inside", "2024-04-30T12:00:00+08:00", "closed", "日期范围内已关闭会话"),
-        ("active_before", "2024-04-29T23:59:59+08:00", "active", "范围开始之前会话"),
-        ("active_after", "2024-05-02T00:00:00+08:00", "active", "范围结束之后会话"),
+SEARCH_TERM = "SMOKE-EXPORT-ORDER-7F3A"
+CONTACT = "openid-smoke-cli-export"
+PLATFORM = "gh-smoke-cli-export"
+MATCH_TIME = "2026-12-01T09:05:00+00:00"
+MATCH_TEXT = f"请查询 {SEARCH_TERM} 的物流进度。"
+BEFORE_TEXT = [f"命中前上下文消息 {index}。" for index in range(1, 6)]
+AFTER_TEXT = [f"命中后上下文消息 {index}。" for index in range(1, 6)]
+
+
+def seed_conversation(state_dir: Path) -> None:
+    store = ServiceInboxStore(state_dir)
+    first_time = datetime.fromisoformat(MATCH_TIME) - timedelta(minutes=5)
+    messages = [*BEFORE_TEXT, MATCH_TEXT, *AFTER_TEXT]
+    for index, text in enumerate(messages):
+        occurred_at = (first_time + timedelta(minutes=index)).isoformat()
+        message_id = f"smoke-cli-export-{index}"
+        if index == 0:
+            store.request_handoff(
+                CONTACT, text, message_id, occurred_at, PLATFORM,
+            )
+        else:
+            store.append_customer_message(
+                CONTACT, text, message_id, occurred_at, PLATFORM,
+            )
+
+
+def run_search(state_dir: Path, export_path: Path, export_format: str) -> subprocess.CompletedProcess[str]:
+    environment = {
+        key: os.environ[key]
+        for key in ("PATH", "SYSTEMROOT", "WINDIR", "LANG", "LC_ALL", "PYTHONPATH")
+        if key in os.environ
+    }
+    environment.update({
+        "G4W_STATE_DIR": str(state_dir),
+        "TZ": "UTC",
+    })
+    return subprocess.run(
+        [
+            sys.executable, "-m", "G4W", "search",
+            "--keyword", SEARCH_TERM,
+            "--export", str(export_path),
+            "--export-format", export_format,
+        ],
+        cwd=ROOT,
+        env=environment,
+        capture_output=True,
+        text=True,
+        timeout=20,
+        check=False,
     )
-    conversation_ids = {}
-    for key, created_at, status, text in fixtures:
-        conversation = store.request_handoff(
-            f"openid-smoke-export-{key}",
-            text,
-            f"smoke-export-{key}",
-            created_at,
-            PLATFORM,
-        )
-        if status in {"active", "closed"}:
-            store.claim(conversation["id"], "烟测客服")
-        if status == "closed":
-            store.finish(conversation["id"])
-        conversation_ids[key] = conversation["id"]
-    return conversation_ids
+
+
+def assert_cli_succeeded(result: subprocess.CompletedProcess[str], export_path: Path) -> None:
+    assert result.returncode == 0, (
+        f"CLI 搜索导出失败（exit={result.returncode}）：\n{result.stderr}\n{result.stdout}"
+    )
+    assert export_path.is_file(), f"CLI 未创建导出文件：{export_path}"
+    assert "搜索结果已导出" in result.stdout, f"CLI 未报告导出成功：{result.stdout}"
 
 
 def main() -> int:
-    with tempfile.TemporaryDirectory(prefix="g4w-conversation-export-smoke-") as temp_dir:
-        state_dir = Path(temp_dir) / "state"
-        config = Config(state_dir=state_dir)
-        runtime = PersonalRuntime(state_dir)
-        app = create_app(config=config, access_token=ACCESS_TOKEN, runtime=runtime)
+    temp_root = os.environ.get("TMPDIR") or tempfile.gettempdir()
+    with tempfile.TemporaryDirectory(
+        prefix="g4w-conversation-export-smoke-", dir=temp_root,
+    ) as temp_dir:
+        scratch = Path(temp_dir)
+        state_dir = scratch / "state"
+        state_dir.mkdir()
+        seed_conversation(state_dir)
 
-        with TestClient(app) as client:
-            conversation_ids = seed_conversations(app.state.service_inbox)
-            before_export = app.state.service_inbox._store.read()
+        markdown_path = scratch / "search-results.md"
+        markdown_cli = run_search(state_dir, markdown_path, "markdown")
+        assert_cli_succeeded(markdown_cli, markdown_path)
+        markdown = markdown_path.read_text(encoding="utf-8")
+        assert SEARCH_TERM in markdown, "Markdown 导出未包含关键词命中。"
+        assert MATCH_TEXT in markdown, "Markdown 导出未包含命中消息原文。"
+        assert CONTACT in markdown, "Markdown 导出未包含命中消息发送者。"
+        assert "2026-12-01" in markdown and "09:05" in markdown, (
+            "Markdown 导出未包含命中消息时间。"
+        )
+        for text in BEFORE_TEXT + AFTER_TEXT:
+            assert text in markdown, f"默认上下文应导出命中前后各五条消息：{text}"
 
-            unauthorized = client.get(
-                EXPORT_PATH,
-                params={
-                    "start_date": "2024-04-30",
-                    "end_date": "2024-05-01",
-                    "status": "active",
-                },
-            )
-            assert unauthorized.status_code == 401, "未认证的导出请求应被拒绝。"
+        json_path = scratch / "search-results.json"
+        json_cli = run_search(state_dir, json_path, "json")
+        assert_cli_succeeded(json_cli, json_path)
+        payload = json.loads(json_path.read_text(encoding="utf-8"))
+        results = payload.get("results") if isinstance(payload, dict) else payload
+        assert isinstance(results, list) and len(results) == 1, (
+            f"JSON 应只包含一条关键词命中：{payload}"
+        )
+        match = results[0]
+        assert match["text"] == MATCH_TEXT
+        assert match["created_at"] == MATCH_TIME
+        assert match["sender"] == CONTACT
+        assert [message["text"] for message in match["before"]] == BEFORE_TEXT, (
+            f"JSON 命中前上下文不符：{match.get('before')}"
+        )
+        assert [message["text"] for message in match["after"]] == AFTER_TEXT, (
+            f"JSON 命中后上下文不符：{match.get('after')}"
+        )
 
-            params = {
-                "start_date": "2024-04-30",
-                "end_date": "2024-05-01",
-                "status": "active",
-            }
-            response = client.get(
-                EXPORT_PATH,
-                params=params,
-                headers={"Authorization": f"Bearer {ACCESS_TOKEN}"},
-            )
-            assert response.status_code == 200, (
-                f"导出请求失败：{response.status_code} {response.text}"
-            )
-            disposition = response.headers.get("content-disposition", "").lower()
-            assert "attachment" in disposition and ".csv" in disposition, (
-                f"导出响应应提供 CSV 附件文件名：{disposition}"
-            )
-            assert response.content.startswith(b"\xef\xbb\xbf"), "CSV 文件应带 UTF-8 BOM。"
-
-            csv_path = Path(temp_dir) / "service-inbox.csv"
-            csv_path.write_bytes(response.content)
-            csv_text = csv_path.read_text(encoding="utf-8-sig")
-            rows = list(csv.DictReader(io.StringIO(csv_text, newline="")))
-            assert rows, "CSV 应包含筛选命中的会话。"
-            expected_headers = [
-                "会话ID", "微信用户标识", "所属平台", "会话状态", "创建时间",
-                "最近活动时间", "消息数量", "消息记录",
-            ]
-            assert list(rows[0]) == expected_headers, f"CSV 表头不符：{list(rows[0])}"
-            exported_ids = {row["会话ID"] for row in rows}
-            expected_ids = {conversation_ids["active_start"], conversation_ids["active_end"]}
-            assert exported_ids == expected_ids, f"日期与状态筛选结果错误：{exported_ids}"
-            assert all(row["会话状态"] == "处理中" for row in rows)
-            exported_text = "\n".join(row["消息记录"] for row in rows)
-            assert "范围首日边界会话" in exported_text
-            assert "范围末日边界会话" in exported_text
-            for excluded_text in (
-                "日期范围内待处理会话",
-                "日期范围内已关闭会话",
-                "范围开始之前会话",
-                "范围结束之后会话",
-            ):
-                assert excluded_text not in csv_text, f"CSV 意外包含了筛选外会话：{excluded_text}"
-
-            listing = client.get(
-                "/api/service-inbox",
-                params=params,
-                headers={"Authorization": f"Bearer {ACCESS_TOKEN}"},
-            )
-            assert listing.status_code == 200, (
-                f"收件箱筛选请求失败：{listing.status_code} {listing.text}"
-            )
-            listed_ids = {item["id"] for item in listing.json()["conversations"]}
-            assert listed_ids == expected_ids, f"列表与 CSV 筛选结果不一致：{listed_ids}"
-
-            empty = client.get(
-                EXPORT_PATH,
-                params={
-                    "start_date": "2024-06-01",
-                    "end_date": "2024-06-02",
-                    "status": "active",
-                },
-                headers={"Authorization": f"Bearer {ACCESS_TOKEN}"},
-            )
-            assert empty.status_code == 404, f"无匹配会话应返回 404：{empty.status_code}"
-            assert "没有符合筛选条件的会话" in empty.json().get("detail", ""), (
-                f"无匹配响应应包含清晰提示：{empty.text}"
-            )
-
-            assert app.state.service_inbox._store.read() == before_export, (
-                "CSV 导出和筛选请求不应修改服务会话内容或状态。"
-            )
-
-        print("会话 CSV 导出冒烟验证通过：认证、日期与状态筛选、中文编码、附件、空结果提示及存储只读均正常。")
+        print("会话搜索 CLI 导出冒烟验证通过：隔离状态、关键词、默认五条前后文及 Markdown/JSON 回读均正常。")
     return 0
 
 
