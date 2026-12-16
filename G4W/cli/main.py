@@ -3,6 +3,7 @@ import json
 import os
 import signal
 import subprocess
+from datetime import datetime, timezone
 from pathlib import Path
 
 from ..core.config import Config
@@ -63,6 +64,32 @@ def _remove_own_pid(path: Path) -> None:
             pass
 
 
+def _format_search_time(value) -> str:
+    if value is None or value == "":
+        return "时间未知"
+    try:
+        if isinstance(value, (int, float)):
+            parsed = datetime.fromtimestamp(value, timezone.utc).astimezone()
+        else:
+            text = str(value).strip()
+            shanghai_suffix = " Asia/Shanghai"
+            is_shanghai_time = text.endswith(shanghai_suffix)
+            if is_shanghai_time:
+                text = text[:-len(shanghai_suffix)].strip()
+            parsed = datetime.fromisoformat(text.replace("Z", "+00:00"))
+            if parsed.tzinfo is not None and not is_shanghai_time:
+                parsed = parsed.astimezone()
+        return parsed.strftime("%Y-%m-%d %H:%M:%S")
+    except (OverflowError, OSError, TypeError, ValueError):
+        return str(value)
+
+
+def _format_search_sender(role, sender) -> str:
+    label = "客户" if role == "customer" else "客服"
+    identity = str(sender or "").strip()
+    return f"{label}（{identity}）" if identity else label
+
+
 def stop_service(config: Config) -> dict:
     pid = _read_pid(config.pid_file)
     if not pid:
@@ -100,6 +127,7 @@ def main():
             "再打开 http://127.0.0.1:8765。用户通过公众号发送活动关键词领取，\n"
             "店员可在控制台打开核销页扫描券码。\n"
             "搜索历史会话：`python -m G4W search --keyword 订单 --contact wxid --start-time 2026-12-01 --end-time 2026-12-16`。\n"
+            "也可省略 --keyword，仅按 --conversation、--sender 或时间范围筛选。\n"
             "将结果导出为 Markdown：`python -m G4W search --keyword 订单 --export 搜索结果.md`。\n"
             "将结果导出为 JSON：`python -m G4W search --keyword 订单 --export 搜索结果.json --export-format json`。\n"
             "导出格式默认为 Markdown；没有匹配结果时不会创建文件。时间支持 YYYY-MM-DD 或 ISO 日期时间；\n"
@@ -120,8 +148,9 @@ def main():
         default="start",
         help="要运行的命令；search 搜索历史会话消息（默认为 start）",
     )
-    parser.add_argument("--keyword", "--query", dest="keyword", default="", help="会话搜索关键词（search 必填）")
+    parser.add_argument("--keyword", "--query", dest="keyword", default="", help="会话搜索关键词（可省略，按其他条件筛选）")
     parser.add_argument("--contact", default="", help="仅搜索指定联系人微信标识或姓名")
+    parser.add_argument("--conversation", default="", help="仅搜索指定会话标识或名称")
     parser.add_argument("--start-time", default=None, help="消息起始时间，支持 YYYY-MM-DD 或 ISO 日期时间")
     parser.add_argument("--end-time", default=None, help="消息结束时间，支持 YYYY-MM-DD 或 ISO 日期时间")
     parser.add_argument("--context-window", type=int, default=5, help="命中消息前后各展示的上下文消息条数（默认 5，最多 100）")
@@ -135,7 +164,7 @@ def main():
     )
     parser.add_argument("--source", default="", help="迁移或导入时使用的来源目录")
     parser.add_argument("--target", default="", help="导出时使用的目标目录")
-    parser.add_argument("--sender", default="", help="当前微信用户标识")
+    parser.add_argument("--sender", default="", help="仅搜索指定发送者；bind-legacy 中表示当前微信用户标识")
     parser.add_argument("--legacy-sender", default="", help="旧数据中的微信用户标识")
     parser.add_argument("--host", default="localhost", help="控制台监听地址（默认 localhost）")
     parser.add_argument("--port", type=int, default=8765, help="控制台监听端口（默认 8765）")
@@ -182,8 +211,6 @@ def main():
         return
     config = Config.load()
     if args.command == "search":
-        if not args.keyword.strip():
-            parser.error("search 需要 --keyword 关键词")
         if not 1 <= args.limit <= 200:
             parser.error("--limit 必须在 1 到 200 之间")
         if not 0 <= args.context_window <= 100:
@@ -198,6 +225,8 @@ def main():
                 args.keyword,
                 args.limit,
                 contact=args.contact or None,
+                conversation=args.conversation or None,
+                sender=args.sender or None,
                 start_time=args.start_time,
                 end_time=args.end_time,
                 context_window=args.context_window,
@@ -205,7 +234,7 @@ def main():
         except ValueError as error:
             parser.error(str(error))
         if not results:
-            print("没有找到匹配消息。请检查联系人和时间范围，或尝试其他关键词。")
+            print("没有找到匹配消息。请检查关键词、会话、发送者和时间范围；也可省略关键词，仅按筛选条件搜索。")
             return
         if args.export:
             from generic_wechat_agent.conversation_search.export import serialize_search_results
@@ -218,23 +247,25 @@ def main():
         for position, result in enumerate(results, start=1):
             location = f"会话 {result.get('conversation_id', '')} · 消息第 {int(result.get('message_index', 0)) + 1} 条"
             contact = result.get("follower_id") or args.contact or "未知联系人"
-            sender = result.get("sender") or ("客户" if result.get("role") == "customer" else "客服")
-            print(f"[{position}] {location} · 联系人 {contact} · 发送人 {sender} · {result.get('created_at') or '时间未知'}")
+            sender = _format_search_sender(result.get("role"), result.get("sender"))
+            created_at = _format_search_time(result.get("created_at"))
+            print(f"[{position}] {location} · 联系人 {contact}")
+            print(f"  发送人：{sender} · 时间：{created_at}")
             for context_message in result.get("before", []):
-                context_sender = context_message.get("operator") if context_message.get("role") != "customer" else contact
-                context_sender = context_sender or ("客户" if context_message.get("role") == "customer" else "客服")
+                context_identity = context_message.get("operator") if context_message.get("role") != "customer" else contact
+                context_sender = _format_search_sender(context_message.get("role"), context_identity)
                 print(
                     f"  前文第 {int(context_message.get('message_index', 0)) + 1} 条 · {context_sender} · "
-                    f"{context_message.get('created_at') or '时间未知'}：{context_message.get('text') or '（无消息内容）'}"
+                    f"{_format_search_time(context_message.get('created_at'))}：{context_message.get('text') or '（无消息内容）'}"
                 )
             print(f"  命中摘要：{result.get('snippet') or result.get('text') or '（无消息内容）'}")
-            print(f"原文：{result.get('text') or '（无消息内容）'}")
+            print(f"  消息内容：{result.get('text') or '（无消息内容）'}")
             for context_message in result.get("after", []):
-                context_sender = context_message.get("operator") if context_message.get("role") != "customer" else contact
-                context_sender = context_sender or ("客户" if context_message.get("role") == "customer" else "客服")
+                context_identity = context_message.get("operator") if context_message.get("role") != "customer" else contact
+                context_sender = _format_search_sender(context_message.get("role"), context_identity)
                 print(
                     f"  后文第 {int(context_message.get('message_index', 0)) + 1} 条 · {context_sender} · "
-                    f"{context_message.get('created_at') or '时间未知'}：{context_message.get('text') or '（无消息内容）'}"
+                    f"{_format_search_time(context_message.get('created_at'))}：{context_message.get('text') or '（无消息内容）'}"
                 )
         return
     if args.command == "stop":

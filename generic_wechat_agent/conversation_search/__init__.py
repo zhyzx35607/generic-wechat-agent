@@ -83,6 +83,20 @@ def _contact_matches(conversation: Mapping[str, Any], contact: str) -> bool:
     )
 
 
+def _conversation_matches(conversation: Mapping[str, Any], term: str) -> bool:
+    return any(
+        term in str(conversation.get(field) or "").casefold()
+        for field in ("id", "conversation_id", *_CONTACT_FIELDS)
+    )
+
+
+def _sender_matches(role: str, message_sender: Any, sender_filter: str) -> bool:
+    role_filter = {"客户": "customer", "客服": "operator"}.get(sender_filter)
+    if role_filter is not None:
+        return role == role_filter
+    return sender_filter in str(message_sender or "").casefold()
+
+
 def _context_message(message: Mapping[str, Any], index: int) -> dict[str, Any]:
     return {**message, "message_index": index}
 
@@ -97,14 +111,25 @@ def _snippet(text: str, match_at: int, match_length: int, limit: int = 180) -> s
 
 
 def search_messages(
-    conversations: Iterable[Mapping[str, Any]], keyword: str, limit: int = 100,
+    conversations: Iterable[Mapping[str, Any]], keyword: str = "", limit: int = 100,
     *, contact: str | None = None, start_time: str | date | datetime | None = None,
-    end_time: str | date | datetime | None = None, context_window: int = 5,
+    end_time: str | date | datetime | None = None,
+    conversation: str | None = None, sender: str | None = None,
+    context_window: int = 5,
     context_before: int | None = None, context_after: int | None = None,
 ) -> list[dict[str, Any]]:
-    """Return matching messages newest first, with optional contact/time filters."""
+    """Return matching messages newest first, with optional conversation filters."""
     term = str(keyword or "").strip()
-    if not term or limit <= 0:
+    if limit <= 0:
+        return []
+    contact_filter = str(contact or "").strip().casefold()
+    conversation_filter = str(conversation or "").strip().casefold()
+    sender_filter = str(sender or "").strip().casefold()
+    has_time_filter = any(
+        value is not None and not (isinstance(value, str) and not value.strip())
+        for value in (start_time, end_time)
+    )
+    if not term and not any((contact_filter, conversation_filter, sender_filter, has_time_filter)):
         return []
     if isinstance(context_window, bool) or not isinstance(context_window, int) or not 0 <= context_window <= 100:
         raise ValueError("上下文消息数量必须是 0 至 100 的整数。")
@@ -122,12 +147,13 @@ def search_messages(
         raise ValueError("开始时间不能晚于结束时间。")
 
     folded_term = term.casefold()
-    contact_filter = str(contact or "").strip().casefold()
     matches: list[dict[str, Any]] = []
     for conversation in conversations:
         if not isinstance(conversation, Mapping):
             continue
         if contact_filter and not _contact_matches(conversation, contact_filter):
+            continue
+        if conversation_filter and not _conversation_matches(conversation, conversation_filter):
             continue
         follower_id = conversation.get("follower_id", "")
         messages = conversation.get("messages", [])
@@ -137,8 +163,8 @@ def search_messages(
             if not isinstance(message, Mapping):
                 continue
             text = str(message.get("text") or "")
-            match_at = text.casefold().find(folded_term)
-            if match_at < 0:
+            match_at = text.casefold().find(folded_term) if folded_term else 0
+            if folded_term and match_at < 0:
                 continue
             created_at = message.get("created_at", "")
             if start is not None or end is not None:
@@ -154,13 +180,16 @@ def search_messages(
                     if not end[1] and message_time > end[0]:
                         continue
             role = str(message.get("role") or "")
+            message_sender = follower_id if role == "customer" else message.get("operator", "")
+            if sender_filter and not _sender_matches(role, message_sender, sender_filter):
+                continue
             matches.append({
                 "conversation_id": conversation.get("id", ""),
                 "follower_id": follower_id,
                 "platform": conversation.get("platform", ""),
                 "status": conversation.get("status", ""),
                 "message_index": index,
-                "sender": follower_id if role == "customer" else message.get("operator", ""),
+                "sender": message_sender,
                 "role": role,
                 "text": text,
                 "created_at": created_at,
