@@ -112,6 +112,9 @@ def test_export_applies_contact_date_and_limit_filters(tmp_path):
     assert response.status_code == 200
     payload = json.loads(response.text)
     assert payload["message"] == ""
+    assert payload["contact"] == "OPENID-ALICE"
+    assert payload["start_time"] == "2026-12-09"
+    assert payload["end_time"] == "2026-12-09"
     results = payload["results"]
     assert len(results) == 1
     assert results[0]["text"] == "needle second"
@@ -137,4 +140,13 @@ def test_empty_export_includes_chinese_message_in_both_formats(tmp_path):
     message = "没有找到匹配消息。请检查筛选条件，或尝试其他关键词。"
     assert markdown.status_code == json_response.status_code == 200
     assert message in markdown.text
-    assert json.loads(json_response.text) == {"results": [], "message": message}
+    assert json.loads(json_response.text) == {
+        "query": "missing",
+        "contact": "",
+        "conversation": "",
+        "sender": "",
+        "start_time": "",
+        "end_time": "",
+        "results": [],
+        "message": message,
+    }

@@ -16,7 +16,7 @@
   </header>
   <main class="layout">
     <header class="page-heading">
-      <div><p class="eyebrow">微信人工接待</p><h1>会话消息搜索</h1><p class="intro">按关键词查找已有咨询消息，查看发送人和时间，点击结果打开对应会话。</p></div>
+      <div><p class="eyebrow">微信人工接待</p><h1>会话消息搜索</h1><p class="intro">按关键词或筛选条件查找已有咨询消息，查看发送者、时间和内容，点击结果打开对应会话。</p></div>
     </header>
     <form id="auth-form" class="auth-box" hidden>
       <label for="auth-token">控制台访问令牌</label>
@@ -25,8 +25,10 @@
     </form>
     <form id="search-form" class="search-form">
       <div class="search-grid">
-        <label for="search-query">搜索关键词<input id="search-query" name="q" maxlength="200" placeholder="例如：我要人工客服" required></label>
+        <label for="search-query">搜索关键词（可选）<input id="search-query" name="q" maxlength="200" placeholder="例如：我要人工客服"></label>
         <label for="search-contact">联系人微信标识或姓名<input id="search-contact" name="contact" maxlength="200" placeholder="例如：openid-123"></label>
+        <label for="search-conversation">会话标识<input id="search-conversation" name="conversation" maxlength="200" placeholder="输入会话 ID"></label>
+        <label for="search-sender">发送者<input id="search-sender" name="sender" maxlength="200" placeholder="输入发送者姓名或标识"></label>
         <label for="search-start-time">开始日期<input id="search-start-time" name="start_time" type="date"></label>
         <label for="search-end-time">结束日期<input id="search-end-time" name="end_time" type="date"></label>
       </div>

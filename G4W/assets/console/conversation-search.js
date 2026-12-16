@@ -4,6 +4,8 @@
   const tokenKey = "g4w-console-token";
   const queryInput = $("search-query");
   const contactInput = $("search-contact");
+  const conversationInput = $("search-conversation");
+  const senderInput = $("search-sender");
   const startTimeInput = $("search-start-time");
   const endTimeInput = $("search-end-time");
 
@@ -70,25 +72,44 @@
       results.append(link);
     }
   };
+  const currentFilters = () => ({
+    contact: contactInput.value.trim(),
+    conversation: conversationInput.value.trim(),
+    sender: senderInput.value.trim(),
+    start_time: startTimeInput.value,
+    end_time: endTimeInput.value,
+  });
+  const searchSummary = (data) => {
+    const parts = [];
+    if (data.query) parts.push("关键词：“" + data.query + "”");
+    if (data.contact) parts.push("联系人：“" + data.contact + "”");
+    if (data.conversation) parts.push("会话：“" + data.conversation + "”");
+    if (data.sender) parts.push("发送者：“" + data.sender + "”");
+    if (data.start_time) parts.push("开始日期：" + data.start_time);
+    if (data.end_time) parts.push("结束日期：" + data.end_time);
+    return parts.join(" · ") || "按筛选条件搜索";
+  };
   const search = async (query) => {
     const term = query.trim();
-    if (!term) {
-      render([]);
-      $("results").textContent = "请输入要搜索的关键词。";
+    const filters = currentFilters();
+    if (!term && !Object.values(filters).some(Boolean)) {
+      render([], "请输入关键词，或至少填写一个筛选条件。");
       $("result-count").textContent = "";
+      $("notice").textContent = "";
       return;
     }
     $("notice").textContent = "正在搜索…";
     $("results").classList.add("empty");
     $("results").textContent = "正在搜索会话消息…";
     try {
-      const params = new URLSearchParams({q: term});
-      if (contactInput.value.trim()) params.set("contact", contactInput.value.trim());
-      if (startTimeInput.value) params.set("start_time", startTimeInput.value);
-      if (endTimeInput.value) params.set("end_time", endTimeInput.value);
+      const params = new URLSearchParams();
+      if (term) params.set("q", term);
+      for (const [key, value] of Object.entries(filters)) {
+        if (value) params.set(key, value);
+      }
       const data = await api("/api/conversation-search?" + params.toString());
       render(Array.isArray(data.results) ? data.results : [], data.message);
-      $("notice").textContent = data.message || "关键词：“" + term + "”";
+      $("notice").textContent = searchSummary(data);
     } catch (error) {
       $("results").classList.add("empty");
       $("results").textContent = "搜索未完成。";
@@ -100,12 +121,7 @@
     event.preventDefault();
     const term = queryInput.value.trim();
     const url = new URL(window.location.href);
-    const filters = {
-      q: term,
-      contact: contactInput.value.trim(),
-      start_time: startTimeInput.value,
-      end_time: endTimeInput.value,
-    };
+    const filters = {q: term, ...currentFilters()};
     for (const [key, value] of Object.entries(filters)) {
       if (value) url.searchParams.set(key, value);
       else url.searchParams.delete(key);
@@ -123,7 +139,11 @@
   const initialParams = new URLSearchParams(window.location.search);
   queryInput.value = initialQuery;
   contactInput.value = initialParams.get("contact") || "";
+  conversationInput.value = initialParams.get("conversation") || "";
+  senderInput.value = initialParams.get("sender") || "";
   startTimeInput.value = initialParams.get("start_time") || "";
   endTimeInput.value = initialParams.get("end_time") || "";
-  if (initialQuery) void search(initialQuery);
+  if (initialQuery || ["contact", "conversation", "sender", "start_time", "end_time"].some((key) => initialParams.get(key))) {
+    void search(initialQuery);
+  }
 })();

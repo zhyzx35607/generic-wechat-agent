@@ -1461,6 +1461,8 @@ def create_app(
     async def search_service_conversation_messages(
         q: str = Query(default="", max_length=200),
         contact: str | None = Query(default=None, max_length=200, description="联系人微信标识或姓名"),
+        conversation: str | None = Query(default=None, max_length=200, description="会话标识"),
+        sender: str | None = Query(default=None, max_length=200, description="发送者"),
         start_time: str | None = Query(default=None, max_length=64, description="起始时间：YYYY-MM-DD 或 ISO 日期时间"),
         end_time: str | None = Query(default=None, max_length=64, description="结束时间：YYYY-MM-DD 或 ISO 日期时间"),
         context_window: int = Query(default=5, ge=0, le=100),
@@ -1468,12 +1470,17 @@ def create_app(
         context_after: int | None = Query(default=None, ge=0, le=100),
         limit: int = Query(default=100, ge=1, le=200),
     ):
+        normalized_contact = contact.strip() if contact else ""
+        normalized_conversation = conversation.strip() if conversation else ""
+        normalized_sender = sender.strip() if sender else ""
         try:
             results = search_messages(
                 service_inbox.list_all_conversations(),
-                q,
+                q.strip(),
                 limit,
-                contact=contact,
+                contact=normalized_contact or None,
+                conversation=normalized_conversation or None,
+                sender=normalized_sender or None,
                 start_time=start_time,
                 end_time=end_time,
                 context_window=context_window,
@@ -1484,7 +1491,9 @@ def create_app(
             raise HTTPException(status_code=422, detail=str(error)) from error
         return {
             "query": q.strip(),
-            "contact": contact.strip() if contact else "",
+            "contact": normalized_contact,
+            "conversation": normalized_conversation,
+            "sender": normalized_sender,
             "start_time": start_time or "",
             "end_time": end_time or "",
             "results": results,
@@ -1495,6 +1504,8 @@ def create_app(
     async def export_service_conversation_search(
         q: str = Query(default="", max_length=200),
         contact: str | None = Query(default=None, max_length=200, description="联系人微信标识或姓名"),
+        conversation: str | None = Query(default=None, max_length=200, description="会话标识"),
+        sender: str | None = Query(default=None, max_length=200, description="发送者"),
         start_time: str | None = Query(default=None, max_length=64, description="起始时间：YYYY-MM-DD 或 ISO 日期时间"),
         end_time: str | None = Query(default=None, max_length=64, description="结束时间：YYYY-MM-DD 或 ISO 日期时间"),
         context_window: int = Query(default=5, ge=0, le=100),
@@ -1503,12 +1514,17 @@ def create_app(
         limit: int = Query(default=100, ge=1, le=200),
         output_format: Literal["markdown", "json"] = Query(default="markdown", alias="format"),
     ):
+        normalized_contact = contact.strip() if contact else ""
+        normalized_conversation = conversation.strip() if conversation else ""
+        normalized_sender = sender.strip() if sender else ""
         try:
             results = search_messages(
                 service_inbox.list_all_conversations(),
-                q,
+                q.strip(),
                 limit,
-                contact=contact,
+                contact=normalized_contact or None,
+                conversation=normalized_conversation or None,
+                sender=normalized_sender or None,
                 start_time=start_time,
                 end_time=end_time,
                 context_window=context_window,
@@ -1522,6 +1538,12 @@ def create_app(
         if output_format == "json":
             content = json.dumps(
                 {
+                    "query": q.strip(),
+                    "contact": normalized_contact,
+                    "conversation": normalized_conversation,
+                    "sender": normalized_sender,
+                    "start_time": start_time or "",
+                    "end_time": end_time or "",
                     "results": results,
                     "message": "" if results else "没有找到匹配消息。请检查筛选条件，或尝试其他关键词。",
                 },

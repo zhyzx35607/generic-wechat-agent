@@ -350,18 +350,18 @@ python -m pip install -e .
 python -m G4W web --host 127.0.0.1 --port 8765
 ```
 
-打开 <http://127.0.0.1:8765/conversation-search>，也可点击控制台顶部的「会话搜索」。也可在终端使用 `search` 子命令检索本地咨询收件箱中的会话消息：
+打开 <http://127.0.0.1:8765/conversation-search>，也可点击控制台顶部的「会话搜索」。也可在终端使用 `search` 子命令检索本地咨询收件箱中的会话消息，并按会话、发送人和日期范围筛选：
 
 ```bash
-python -m G4W search --keyword 订单 --contact openid-123 \
+python -m G4W search --keyword 订单 --conversation conv-example --sender openid-123 \
   --start-time 2026-12-01 --end-time 2026-12-16 --context-window 2
 ```
 
-运行 `python -m G4W --help` 查看 CLI 用法。
+`--keyword` 指定消息正文关键词，可以省略以仅按筛选条件查找；`--conversation` 按会话标识或联系人信息筛选，`--sender` 按消息发送者筛选，`--start-time`、`--end-time` 限定消息时间范围。运行 `python -m G4W --help` 查看 CLI 用法。没有匹配结果时，CLI 会提示「没有找到匹配消息。请检查关键词、会话、发送者和时间范围；也可省略关键词，仅按筛选条件搜索。」
 
 ### 搜索与筛选
 
-搜索的是咨询收件箱已经记录的消息正文，关键词按不区分大小写的连续文本匹配。结果按消息时间从新到旧排列；页面默认最多显示 100 条。页面和 API 支持按联系人微信标识或姓名，以及消息起止时间筛选；日期按北京时间的自然日计算，日期时间可使用带时区或不带时区的 ISO 格式（无时区时按北京时间解释）。接口不提供服务端的会话状态或平台筛选。结果会附带会话状态、平台和时间，若需按状态筛选，可在调用 API 的客户端中处理，例如使用 `jq` 只保留待处理会话：
+搜索范围是咨询收件箱已记录的消息正文；提供关键词时，按不区分大小写的连续文本匹配。也可以省略关键词，仅按联系人、会话、发送者或时间范围筛选；至少提供一项关键词或筛选条件。页面、CLI 和 API 均支持联系人微信标识或姓名、会话标识或联系人信息、发送者及消息起止时间筛选。会话筛选按不区分大小写的部分文本匹配会话标识，以及联系人的微信标识或姓名；发送者筛选可匹配客户的微信标识、客服操作人标识，也可填写「客户」或「客服」按角色筛选。日期按北京时间的自然日计算，日期时间可使用带时区或不带时区的 ISO 格式（无时区时按北京时间解释）。接口不提供服务端的会话状态或平台筛选。结果会附带会话状态、平台和时间，若需按状态筛选，可在调用 API 的客户端中处理，例如使用 `jq` 只保留待处理会话：
 
 ```bash
 curl --get 'http://127.0.0.1:8765/api/conversation-search' \
@@ -370,11 +370,11 @@ curl --get 'http://127.0.0.1:8765/api/conversation-search' \
   | jq '.results[] | select(.status == "pending")'
 ```
 
-`q` 最长为 200 个字符；`limit` 可设为 1 至 200，默认值为 100。页面空结果时会提示检查关键词和筛选条件。`snippet` 是命中消息的摘要，长消息会截取命中位置附近的片段；API 也会返回原消息正文。若控制台设置了 `G4W_WEB_TOKEN`，API 请求需添加 Bearer 令牌，例如在上述 `curl` 命令中加入 `-H "Authorization: Bearer ${G4W_WEB_TOKEN}"`；未设置令牌时无需此请求头。
+`q` 可省略，最长为 200 个字符；`limit` 可设为 1 至 200，默认值为 100。页面空结果时会提示检查筛选条件，API 的 `message` 字段也会提示检查筛选条件或尝试其他关键词。`snippet` 是命中消息的摘要，长消息会截取命中位置附近的片段；API 也会返回原消息正文。若控制台设置了 `G4W_WEB_TOKEN`，API 请求需添加 Bearer 令牌，例如在上述 `curl` 命令中加入 `-H "Authorization: Bearer ${G4W_WEB_TOKEN}"`；未设置令牌时无需此请求头。
 
 ### 导出搜索结果
 
-可将关键词搜索结果保存为本地 Markdown 或 JSON 文件。CLI 导出沿用搜索命令的关键词、联系人、时间范围、上下文和数量筛选；`--export` 指定输出路径，`--export-format` 可选 `markdown` 或 `json`，默认是 Markdown：
+可将搜索结果保存为本地 Markdown 或 JSON 文件。CLI 导出沿用搜索命令的关键词（可省略）、联系人、会话、发送者、时间范围、上下文和数量筛选；`--export` 指定输出路径，`--export-format` 可选 `markdown` 或 `json`，默认是 Markdown：
 
 ```bash
 python -m G4W search --keyword 订单 --contact openid-123 \
@@ -388,7 +388,7 @@ python -m G4W search --keyword 订单 --contact openid-123 \
 
 CLI 会把文件写到本机指定路径；相对路径以运行命令时的当前目录为基准，指定的上级目录需已存在。导出只读取本地咨询收件箱记录，不会将关键词、筛选条件或结果发送给外部服务；没有匹配结果时不会创建导出文件。
 
-也可通过 `GET /api/conversation-search/export` 下载导出文件。该接口沿用搜索 API 的筛选参数（如 `q`、`contact`、`start_time`、`end_time`、`context_window` 和 `limit`），并用 `format=markdown` 或 `format=json` 选择格式。例如：
+也可通过 `GET /api/conversation-search/export` 下载导出文件。该接口沿用搜索 API 的筛选参数（如可省略的 `q`、`contact`、`conversation`、`sender`、`start_time`、`end_time`、`context_window` 和 `limit`），并用 `format=markdown` 或 `format=json` 选择格式。例如：
 
 ```bash
 curl --get 'http://127.0.0.1:8765/api/conversation-search/export' \
@@ -405,11 +405,13 @@ API 响应由浏览器或调用客户端接收；浏览器通常保存到默认�
 
 ### API 与上下文
 
-直接调用的接口为 `GET /api/conversation-search`。例如 `q=订单号`、`contact=openid-123`、`start_time=2026-12-01`、`end_time=2026-12-16`、`context_window=2`、`limit=50` 会返回最多 50 条匹配消息，并为每条命中消息附上前后各两条上下文消息：
+直接调用的接口为 `GET /api/conversation-search`，筛选条件通过查询参数传入；`q` 为可选关键词，省略后可纯按筛选条件查询。`conversation` 按会话标识或联系人微信标识/姓名筛选，`sender` 按客户微信标识、客服操作人标识，或「客户」「客服」角色筛选；`contact` 单独按联系人微信标识或姓名筛选，`start_time`、`end_time` 限定消息时间范围。至少提供关键词或一项筛选条件。例如以下请求会返回最多 50 条匹配消息，并为每条命中消息附上前后各两条上下文消息：
 
 ```bash
 curl --get 'http://127.0.0.1:8765/api/conversation-search' \
   --data-urlencode 'q=订单号' \
+  --data-urlencode 'conversation=conv-example' \
+  --data-urlencode 'sender=openid-123' \
   --data-urlencode 'contact=openid-123' \
   --data-urlencode 'start_time=2026-12-01' \
   --data-urlencode 'end_time=2026-12-16' \
@@ -417,7 +419,7 @@ curl --get 'http://127.0.0.1:8765/api/conversation-search' \
   --data-urlencode 'limit=50'
 ```
 
-时间范围可使用 `YYYY-MM-DD` 或 ISO 日期时间，日期结束值包含整天。`context_window` 可设为 0 至 100，默认值为 5，设为 0 时不附带上下文；也可分别指定 `context_before` 和 `context_after` 控制命中消息前后的条数。响应包含 `query`、筛选条件、`results` 和空结果时的 `message`。每条结果带有 `conversation_id`、`message_index`、`sender`、`role`、`platform`、`status`、`created_at`、`snippet`、`text`、`before` 和 `after` 等字段。点击控制台中的搜索结果后，会返回「咨询收件箱」，选中该会话并滚动到命中消息；也可用结果里的会话标识和消息序号构造链接，直接定位示例会话中的第 2 条消息：
+时间范围可使用 `YYYY-MM-DD` 或 ISO 日期时间，日期结束值包含整天。`context_window` 可设为 0 至 100，默认值为 5，设为 0 时不附带上下文；也可分别指定 `context_before` 和 `context_after` 控制命中消息前后的条数。响应包含 `query`、筛选条件、`results` 和空结果时的 `message`；没有匹配时 `results` 为空，`message` 会提示检查筛选条件或尝试其他关键词。每条结果带有 `conversation_id`、`message_index`、`sender`、`role`、`platform`、`status`、`created_at`、`snippet`、`text`、`before` 和 `after` 等字段。点击控制台中的搜索结果后，会返回「咨询收件箱」，选中该会话并滚动到命中消息；也可用结果里的会话标识和消息序号构造链接，直接定位示例会话中的第 2 条消息：
 
 ```text
 http://127.0.0.1:8765/?conversation=conv-example&message_index=1
