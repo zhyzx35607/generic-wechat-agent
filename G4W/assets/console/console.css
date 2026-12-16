@@ -360,6 +360,7 @@ button.service-inbox-label-chip:hover { background: color-mix(in srgb, var(--lab
   border-radius: 9px;
   background: #f5f5fa;
 }
+.service-followup-due-filters { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .service-followup-filter {
   min-height: 29px;
   padding: 0 3px;
@@ -588,6 +589,19 @@ button.service-inbox-label-chip:hover { background: color-mix(in srgb, var(--lab
   font-size: 10px;
   font-weight: 600;
 }
+.service-inbox-followup-due-field {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: end;
+  gap: 5px;
+  min-width: 0;
+}
+.service-inbox-followup-due-field label {
+  grid-column: 1 / -1;
+}
+.service-inbox-followup-due-field input { min-width: 0; }
+.service-inbox-followup-clear-due { min-height: 34px; padding: 0 8px; font-size: 9px; }
 .service-inbox-followup-fields .service-inbox-followup-note-field { grid-column: 1 / -1; }
 .service-inbox-followup-fields input,
 .service-inbox-followup-fields select,
@@ -794,6 +808,8 @@ button.service-inbox-label-chip:hover { background: color-mix(in srgb, var(--lab
   .service-followup-filters { gap: 2px; }
   .service-followup-filter { font-size: 8px; }
   .service-inbox-followup-fields { grid-template-columns: 1fr; }
+  .service-inbox-followup-due-field { grid-template-columns: minmax(0, 1fr) auto; }
+  .service-inbox-followup-due-field label { grid-column: 1 / -1; }
   .service-inbox-followup-fields .service-inbox-followup-note-field { grid-column: 1; }
   .service-inbox-reply-form { grid-template-columns: 1fr; }
   .service-inbox-reply-form label { grid-column: 1; }

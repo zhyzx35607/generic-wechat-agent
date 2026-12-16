@@ -1847,6 +1847,7 @@
   let serviceConversationLabels = [];
   let serviceInboxEditingLabelId = "";
   let serviceFollowUpStatus = "";
+  let serviceFollowUpDue = "due";
   let serviceFollowUpConversations = [];
   let serviceInboxCapability = {available: false, reason: "正在检查微信客服消息权限。"};
   let serviceInboxDetailSignature = "";
@@ -1873,6 +1874,7 @@
   const serviceInboxLabels = {pending: "待处理", active: "接待中", closed: "已结束"};
   const serviceInboxReadLabels = {all: "全部", unread: "未读", read: "已读"};
   const serviceFollowUpLabels = {todo: "待跟进", in_progress: "跟进中", done: "已完成"};
+  const serviceFollowUpDueLabels = {due: "已到期", scheduled: "尚未到期"};
   const setServiceInboxSelectedId = (conversationId, operator = serviceInboxOperator) => {
     if (operator !== serviceInboxOperator) return;
     if (serviceInboxSelectedId !== (conversationId || "")) {
@@ -2371,6 +2373,13 @@
     const date = new Date(value);
     return Number.isNaN(date.getTime()) ? String(value) : date.toLocaleString("zh-CN");
   };
+  const localDateTimeInputValue = (value) => {
+    if (!value) return "";
+    const date = new Date(value);
+    if (Number.isNaN(date.getTime())) return "";
+    const local = new Date(date.getTime() - date.getTimezoneOffset() * 60000);
+    return local.toISOString().slice(0, 16);
+  };
   const scheduledMessageDate = (value) => {
     if (!value) return null;
     const numeric = typeof value === "number" || (typeof value === "string" && /^\d+(?:\.\d+)?$/.test(value));
@@ -2527,9 +2536,11 @@
     const list = $("service-followup-list");
     list.replaceChildren();
     list.classList.toggle("empty", conversations.length === 0);
-    $("service-followup-status").textContent = conversations.length + " 条" + (serviceFollowUpLabels[serviceFollowUpStatus] || "跟进");
+    $("service-followup-status").textContent = conversations.length + " 条" + (serviceFollowUpLabels[serviceFollowUpStatus] || "跟进") + serviceFollowUpDueLabels[serviceFollowUpDue];
     if (!conversations.length) {
-      list.textContent = serviceFollowUpStatus ? "此状态下暂无会话" : "暂无跟进会话";
+      list.textContent = serviceFollowUpStatus
+        ? "此跟进状态下暂无" + serviceFollowUpDueLabels[serviceFollowUpDue] + "会话"
+        : "暂无" + serviceFollowUpDueLabels[serviceFollowUpDue] + "的跟进会话";
       return;
     }
     for (const conversation of conversations) {
@@ -2550,6 +2561,7 @@
       metadata.className = "service-followup-card-meta";
       metadata.textContent = [
         conversation.follow_up_assignee ? "负责人：" + conversation.follow_up_assignee : "未分配负责人",
+        conversation.follow_up_due_at ? "计划跟进：" + inboxDate(conversation.follow_up_due_at) : "",
         inboxDate(conversation.last_customer_message_at || conversation.last_message_at || conversation.updated_at),
       ].filter(Boolean).join(" · ");
       button.append(heading, metadata);
@@ -2592,6 +2604,7 @@
       follow_up_status: conversation.follow_up_status,
       follow_up_assignee: conversation.follow_up_assignee,
       follow_up_note: conversation.follow_up_note,
+      follow_up_due_at: conversation.follow_up_due_at,
       scheduled_messages: scheduledItems,
     });
     if (signature === serviceInboxDetailSignature) return;
@@ -2613,6 +2626,7 @@
     const previousFollowUpValues = keepFollowUpInput ? {
       status: $("service-inbox-followup-status")?.value,
       assignee: $("service-inbox-followup-assignee")?.value,
+      dueAt: $("service-inbox-followup-due-at")?.value,
       note: $("service-inbox-followup-note")?.value,
     } : null;
     const previousExportForm = detail.querySelector(".service-inbox-export-form");
@@ -3087,6 +3101,26 @@
     followUpAssignee.placeholder = "填写负责人";
     followUpAssignee.value = previousFollowUpValues?.assignee ?? conversation.follow_up_assignee ?? "";
     followUpAssigneeLabel.append(followUpAssignee);
+    const followUpDueField = document.createElement("div");
+    followUpDueField.className = "service-inbox-followup-due-field";
+    const followUpDueLabel = document.createElement("label");
+    followUpDueLabel.htmlFor = "service-inbox-followup-due-at";
+    followUpDueLabel.textContent = "计划跟进时间（本地时间）";
+    const followUpDueAt = document.createElement("input");
+    followUpDueAt.id = "service-inbox-followup-due-at";
+    followUpDueAt.name = "due_at";
+    followUpDueAt.type = "datetime-local";
+    followUpDueAt.value = previousFollowUpValues?.dueAt ?? localDateTimeInputValue(conversation.follow_up_due_at);
+    const clearFollowUpDue = document.createElement("button");
+    clearFollowUpDue.type = "button";
+    clearFollowUpDue.className = "secondary service-inbox-followup-clear-due";
+    clearFollowUpDue.textContent = "清除时间";
+    clearFollowUpDue.setAttribute("aria-label", "清除计划跟进时间");
+    clearFollowUpDue.addEventListener("click", () => {
+      followUpDueAt.value = "";
+      followUpDueAt.focus();
+    });
+    followUpDueField.append(followUpDueLabel, followUpDueAt, clearFollowUpDue);
     const followUpNoteLabel = document.createElement("label");
     followUpNoteLabel.className = "service-inbox-followup-note-field";
     followUpNoteLabel.textContent = "备注";
@@ -3098,7 +3132,7 @@
     followUpNote.placeholder = "记录联系情况或下一步处理事项";
     followUpNote.value = previousFollowUpValues?.note ?? conversation.follow_up_note ?? "";
     followUpNoteLabel.append(followUpNote);
-    followUpFields.append(followUpStatusLabel, followUpAssigneeLabel, followUpNoteLabel);
+    followUpFields.append(followUpStatusLabel, followUpAssigneeLabel, followUpDueField, followUpNoteLabel);
     const saveFollowUp = document.createElement("button");
     saveFollowUp.type = "submit";
     saveFollowUp.className = "primary";
@@ -3113,6 +3147,7 @@
           body: JSON.stringify({
             status: followUpStatus.value,
             assignee: followUpAssignee.value.trim(),
+            follow_up_due_at: followUpDueAt.value ? new Date(followUpDueAt.value).toISOString() : null,
             note: followUpNote.value.trim(),
           }),
         });
@@ -3129,7 +3164,7 @@
     if (previousFollowUpControl) {
       const control = $(previousFollowUpControl.id);
       control?.focus();
-      if (control && followUpSelectionStart !== undefined && followUpSelectionEnd !== undefined) {
+      if (control && Number.isInteger(followUpSelectionStart) && Number.isInteger(followUpSelectionEnd)) {
         control.setSelectionRange(followUpSelectionStart, followUpSelectionEnd);
       }
     }
@@ -3859,8 +3894,9 @@
     }
   };
   const loadServiceFollowUps = async () => {
-    const query = serviceFollowUpStatus ? "?follow_up_status=" + encodeURIComponent(serviceFollowUpStatus) : "";
-    const result = await api("/api/service-inbox" + query);
+    const params = new URLSearchParams({follow_up_due: serviceFollowUpDue});
+    if (serviceFollowUpStatus) params.set("follow_up_status", serviceFollowUpStatus);
+    const result = await api("/api/service-inbox?" + params.toString());
     const conversations = Array.isArray(result) ? result : result.conversations || [];
     renderServiceFollowUpList(conversations);
   };
@@ -3892,8 +3928,19 @@
     loadServiceInbox().catch(showError);
   }));
   document.querySelectorAll(".service-followup-filter").forEach((button) => button.addEventListener("click", () => {
-    serviceFollowUpStatus = button.dataset.followupStatus;
-    document.querySelectorAll(".service-followup-filter").forEach((filter) => {
+    if (button.hasAttribute("data-followup-status")) {
+      serviceFollowUpStatus = button.dataset.followupStatus;
+      document.querySelectorAll("[data-followup-status]").forEach((filter) => {
+        const selected = filter === button;
+        filter.classList.toggle("active", selected);
+        filter.setAttribute("aria-pressed", String(selected));
+      });
+      loadServiceFollowUps().catch(showError);
+    }
+  }));
+  document.querySelectorAll("[data-followup-due]").forEach((button) => button.addEventListener("click", () => {
+    serviceFollowUpDue = button.dataset.followupDue;
+    document.querySelectorAll("[data-followup-due]").forEach((filter) => {
       const selected = filter === button;
       filter.classList.toggle("active", selected);
       filter.setAttribute("aria-pressed", String(selected));

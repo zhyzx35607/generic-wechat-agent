@@ -14,6 +14,7 @@ _STATUSES = {"pending", "active", "closed"}
 _OPEN_STATUSES = {"pending", "active"}
 _FOLLOW_UP_STATUSES = {"todo", "in_progress", "done"}
 _SHANGHAI = ZoneInfo("Asia/Shanghai")
+_UNSET = object()
 
 
 def _export_boundary(value, *, end: bool = False) -> tuple[datetime, bool] | None:
@@ -80,6 +81,24 @@ def _timestamp(value: str | float | int | None = None) -> str:
     return datetime.now(timezone.utc).isoformat(timespec="seconds")
 
 
+def _follow_up_due_timestamp(value: str | datetime | None) -> str | None:
+    if value is None:
+        return None
+    if isinstance(value, datetime):
+        parsed = value
+    elif isinstance(value, str):
+        normalized = value.strip()
+        try:
+            parsed = datetime.fromisoformat(normalized.replace("Z", "+00:00"))
+        except ValueError as error:
+            raise ValueError("跟进截止时间必须是带时区的 ISO 日期时间，传入 None 可取消。") from error
+    else:
+        raise ValueError("跟进截止时间必须是带时区的 ISO 日期时间，传入 None 可取消。")
+    if parsed.tzinfo is None or parsed.utcoffset() is None:
+        raise ValueError("跟进截止时间必须包含时区，传入 None 可取消。")
+    return parsed.astimezone(timezone.utc).isoformat()
+
+
 def _text(value: str, label: str, limit: int) -> str:
     if not isinstance(value, str):
         raise ValueError(f"{label}必须是文本。")
@@ -139,6 +158,7 @@ class ServiceInboxStore:
         unread: bool | None = None,
         sort_by: str = "activity",
         unanswered_over_hours: int | None = None,
+        follow_up_due: str | None = None,
     ) -> list[dict]:
         if status is not None and status not in _STATUSES:
             raise ValueError("状态必须是 pending、active 或 closed。")
@@ -158,9 +178,12 @@ class ServiceInboxStore:
             or unanswered_over_hours <= 0
         ):
             raise ValueError("未回复时长阈值必须是正整数小时。")
+        if follow_up_due is not None and follow_up_due not in {"due", "scheduled"}:
+            raise ValueError("跟进时间筛选必须是 None、due 或 scheduled。")
         return self._list_conversations(
             status, follow_up_status, limit, pinned, unread,
             sort_by=sort_by, unanswered_over_hours=unanswered_over_hours,
+            follow_up_due=follow_up_due,
         )
 
     def list_all_conversations(self) -> list[dict]:
@@ -177,6 +200,7 @@ class ServiceInboxStore:
         *,
         sort_by: str = "activity",
         unanswered_over_hours: int | None = None,
+        follow_up_due: str | None = None,
     ) -> list[dict]:
         conversations = self._store.read().get("conversations", [])
         now = datetime.now(timezone.utc)
@@ -193,6 +217,22 @@ class ServiceInboxStore:
                 continue
 
             conversation = self._with_follow_up_defaults(item)
+            due_at_value = conversation.get("follow_up_due_at")
+            due_at = (
+                _follow_up_due_timestamp(due_at_value)
+                if due_at_value is not None else None
+            )
+            due_time = (
+                datetime.fromisoformat(due_at.replace("Z", "+00:00"))
+                if due_at is not None else None
+            )
+            if follow_up_due == "due" and (due_time is None or due_time > now):
+                continue
+            if follow_up_due == "scheduled" and (due_time is None or due_time <= now):
+                continue
+            if (follow_up_due is None and status == "pending"
+                    and due_time is not None and due_time > now):
+                continue
             unanswered_since, unanswered_seconds = self._unanswered_wait(conversation, now)
             conversation["unanswered_since"] = unanswered_since
             conversation["unanswered_seconds"] = unanswered_seconds
@@ -461,11 +501,16 @@ class ServiceInboxStore:
         status: str | None = None,
         assignee: str | None = None,
         note: str | None = None,
+        follow_up_due_at: str | datetime | None | object = _UNSET,
     ) -> dict:
         if status is not None and status not in _FOLLOW_UP_STATUSES:
             raise ValueError("跟进状态必须是 todo、in_progress 或 done。")
         normalized_assignee = self._optional_text(assignee, "跟进负责人", 120)
         normalized_note = self._optional_text(note, "跟进备注", 2000)
+        normalized_due_at = (
+            _follow_up_due_timestamp(follow_up_due_at)
+            if follow_up_due_at is not _UNSET else _UNSET
+        )
 
         def update(item: dict) -> None:
             item.setdefault("follow_up_status", "todo")
@@ -477,6 +522,8 @@ class ServiceInboxStore:
                 item["follow_up_assignee"] = normalized_assignee
             if normalized_note is not None:
                 item["follow_up_note"] = normalized_note
+            if normalized_due_at is not _UNSET:
+                item["follow_up_due_at"] = normalized_due_at
 
         return self._update_conversation(conversation_id, update)
 
@@ -578,6 +625,7 @@ class ServiceInboxStore:
                     "follow_up_status": "todo",
                     "follow_up_assignee": "",
                     "follow_up_note": "",
+                    "follow_up_due_at": None,
                     "pinned": False,
                     "unread": True,
                     "messages": [],
@@ -599,6 +647,7 @@ class ServiceInboxStore:
             conversation.setdefault("follow_up_status", "todo")
             conversation.setdefault("follow_up_assignee", "")
             conversation.setdefault("follow_up_note", "")
+            conversation.setdefault("follow_up_due_at", None)
             conversation.setdefault("pinned", False)
             conversation["unread"] = True
 
@@ -651,6 +700,7 @@ class ServiceInboxStore:
             item.setdefault("follow_up_status", "todo")
             item.setdefault("follow_up_assignee", "")
             item.setdefault("follow_up_note", "")
+            item.setdefault("follow_up_due_at", None)
             item.setdefault("pinned", False)
             item.setdefault("unread", False)
             update(item)
@@ -670,6 +720,7 @@ class ServiceInboxStore:
         conversation.setdefault("follow_up_status", "todo")
         conversation.setdefault("follow_up_assignee", "")
         conversation.setdefault("follow_up_note", "")
+        conversation.setdefault("follow_up_due_at", None)
         return with_status_defaults(conversation)
 
     @staticmethod

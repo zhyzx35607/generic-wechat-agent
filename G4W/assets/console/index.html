@@ -261,6 +261,10 @@
             <button type="button" class="service-followup-filter" data-followup-status="in_progress" aria-pressed="false">跟进中</button>
             <button type="button" class="service-followup-filter" data-followup-status="done" aria-pressed="false">已完成</button>
           </div>
+          <div class="service-followup-filters service-followup-due-filters" role="group" aria-label="按跟进时间筛选">
+            <button type="button" class="service-followup-filter active" data-followup-due="due" aria-pressed="true">已到期</button>
+            <button type="button" class="service-followup-filter" data-followup-due="scheduled" aria-pressed="false">尚未到期</button>
+          </div>
           <div id="service-followup-list" class="service-followup-list empty" aria-live="polite">正在加载跟进待办…</div>
         </section>
       </section>
