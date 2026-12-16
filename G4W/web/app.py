@@ -1205,6 +1205,8 @@ def create_app(
         label_id: list[str] = Query(default=[]),
         pinned: bool | None = Query(default=None),
         read_status: Literal["all", "read", "unread"] | None = Query(default=None),
+        sort_by: Literal["activity", "unanswered"] = "activity",
+        unanswered_over_hours: int | None = Query(default=None, ge=1),
         has_draft: bool | None = Query(default=None),
         operator: str = Query(default="控制台客服", min_length=1, max_length=120),
     ):
@@ -1213,6 +1215,8 @@ def create_app(
             follow_up_status=follow_up_status,
             pinned=pinned,
             unread=True if read_status == "unread" else False if read_status == "read" else None,
+            sort_by=sort_by,
+            unanswered_over_hours=unanswered_over_hours,
         )
         conversations = conversation_labels.filter_conversations(conversations, label_id)
         pinned_conversations = conversation_labels.filter_conversations(
@@ -1221,6 +1225,8 @@ def create_app(
                 follow_up_status=follow_up_status,
                 pinned=True,
                 unread=True if read_status == "unread" else False if read_status == "read" else None,
+                sort_by=sort_by,
+                unanswered_over_hours=unanswered_over_hours,
             ),
             label_id,
         )

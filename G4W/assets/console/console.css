@@ -96,6 +96,45 @@
   color: var(--accent);
   font-weight: 700;
 }
+.service-inbox-wait-tools {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 7px 9px;
+  margin: 0 0 12px;
+}
+.service-inbox-wait-tools label {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+  color: var(--muted);
+  font-size: 9px;
+  font-weight: 600;
+}
+.service-inbox-wait-tools select,
+.service-inbox-wait-tools input {
+  width: 100%;
+  min-width: 0;
+  height: 32px;
+  padding: 0 8px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  background: #fff;
+  color: var(--ink);
+  font: inherit;
+  font-size: 10px;
+}
+.service-inbox-wait-tools small {
+  grid-column: 1 / -1;
+  color: var(--muted);
+  font-size: 9px;
+  line-height: 1.4;
+}
+.service-inbox-wait-tools select:focus,
+.service-inbox-wait-tools input:focus {
+  outline: 0;
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px #635bff17;
+}
 .service-inbox-label-tools {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr) auto;
@@ -291,6 +330,11 @@ button.service-inbox-label-chip:hover { background: color-mix(in srgb, var(--lab
   font-size: 9px;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+.service-inbox-card-wait {
+  color: #a34e36;
+  font-size: 9px;
+  font-weight: 700;
 }
 .service-followups {
   margin-top: 18px;
@@ -738,6 +782,7 @@ button.service-inbox-label-chip:hover { background: color-mix(in srgb, var(--lab
   .service-inbox-unread-count { padding: 4px 7px; font-size: 9px; }
   .service-inbox-read-filters { gap: 2px; }
   .service-inbox-read-filter { padding: 0 8px; font-size: 9px; }
+  .service-inbox-wait-tools { gap: 6px; }
   .service-inbox-pinned { padding: 9px; }
   .service-inbox-card { padding: 9px; }
   .service-inbox-card-actions button { flex: 1; padding: 0 6px; }
