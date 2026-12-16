@@ -448,6 +448,26 @@ button.service-inbox-label-chip:hover { background: color-mix(in srgb, var(--lab
 }
 .service-inbox-export-form input:focus { outline: 0; border-color: var(--accent); box-shadow: 0 0 0 3px #635bff17; }
 .service-inbox-export-form button { min-height: 32px; padding: 0 11px; font-size: 9px; }
+.service-inbox-handoff {
+  display: grid;
+  gap: 8px;
+  margin-top: 10px;
+  padding: 11px;
+  border: 1px solid #d8d6f6;
+  border-radius: 9px;
+  background: #faf9ff;
+}
+.service-inbox-handoff-title { color: var(--ink); font-size: 11px; }
+.service-inbox-handoff-description { margin: -4px 0 0; color: var(--muted); font-size: 9px; line-height: 1.45; }
+.service-inbox-handoff-redact { display: flex; align-items: center; gap: 7px; width: fit-content; color: var(--ink); font-size: 10px; cursor: pointer; }
+.service-inbox-handoff-redact input { margin: 0; accent-color: var(--accent); }
+.service-inbox-handoff-actions { display: flex; justify-content: flex-end; gap: 7px; flex-wrap: wrap; }
+.service-inbox-handoff-actions button { min-height: 32px; padding: 0 11px; font-size: 9px; }
+.service-inbox-handoff-actions button:disabled { opacity: .55; cursor: not-allowed; }
+.service-inbox-handoff-status { margin: 0; color: var(--muted); font-size: 9px; line-height: 1.45; }
+.service-inbox-handoff-status.error { color: #b13f37; }
+.service-inbox-handoff-preview { max-height: 420px; overflow: auto; margin: 0; padding: 10px; border: 1px solid #e4e4ef; border-radius: 7px; background: #fff; color: var(--ink); font: inherit; font-size: 10px; line-height: 1.55; white-space: pre-wrap; overflow-wrap: anywhere; }
+.service-inbox-handoff-preview[hidden] { display: none; }
 .service-inbox-todos {
   display: grid;
   gap: 8px;

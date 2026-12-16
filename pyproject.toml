@@ -12,7 +12,7 @@ requires-python = ">=3.11"
 dependencies = [
     "numpy>=1.26",
     "requests>=2.31",
-    "fastapi>=0.115",
+    "fastapi>=0.115,<0.116",
     "uvicorn[standard]>=0.30",
     "cryptography>=41",
     "qrcode>=7.4",
