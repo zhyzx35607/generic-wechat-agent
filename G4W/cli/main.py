@@ -99,6 +99,8 @@ def main():
             "优惠券活动在本地控制台创建和管理：先运行 `python -m G4W web`，\n"
             "再打开 http://127.0.0.1:8765。用户通过公众号发送活动关键词领取，\n"
             "店员可在控制台打开核销页扫描券码。\n"
+            "搜索历史会话：`python -m G4W search --keyword 订单 --contact wxid --start-time 2026-12-01 --end-time 2026-12-16`。\n"
+            "时间支持 YYYY-MM-DD 或 ISO 日期时间；可用 --context-window 设置命中消息前后的上下文条数。\n"
             "会话置顶与未读：运行 `python -m G4W web --host 127.0.0.1 --port 8765`，\n"
             "打开控制台的「咨询收件箱」，使用会话卡片上的「置顶／取消置顶」和\n"
             "「标记未读／标记已读」操作；置顶和未读状态刷新后仍会保留，列表顶部显示未读数量。\n"
@@ -110,11 +112,17 @@ def main():
     parser.add_argument("-h", "--help", action="help", help="显示此帮助信息并退出")
     parser.add_argument(
         "command",
-        choices=("start", "stop", "monitor", "login", "accounts", "doctor", "prepare", "key", "init-env", "sync-runtime-paths", "migrate", "bind-legacy", "export-public-sops", "web", "cli"),
+        choices=("start", "stop", "monitor", "login", "accounts", "doctor", "prepare", "key", "init-env", "sync-runtime-paths", "migrate", "bind-legacy", "export-public-sops", "web", "cli", "search"),
         nargs="?",
         default="start",
-        help="要运行的命令；web 启动控制台以管理咨询会话置顶和未读状态（默认为 start）",
+        help="要运行的命令；search 搜索历史会话消息（默认为 start）",
     )
+    parser.add_argument("--keyword", "--query", dest="keyword", default="", help="会话搜索关键词（search 必填）")
+    parser.add_argument("--contact", default="", help="仅搜索指定联系人微信标识或姓名")
+    parser.add_argument("--start-time", default=None, help="消息起始时间，支持 YYYY-MM-DD 或 ISO 日期时间")
+    parser.add_argument("--end-time", default=None, help="消息结束时间，支持 YYYY-MM-DD 或 ISO 日期时间")
+    parser.add_argument("--context-window", type=int, default=5, help="命中消息前后各展示的上下文消息条数（默认 5，最多 100）")
+    parser.add_argument("--limit", type=int, default=100, help="最多显示的匹配消息数（默认 100）")
     parser.add_argument("--source", default="", help="迁移或导入时使用的来源目录")
     parser.add_argument("--target", default="", help="导出时使用的目标目录")
     parser.add_argument("--sender", default="", help="当前微信用户标识")
@@ -163,6 +171,54 @@ def main():
         print(json.dumps(result, ensure_ascii=False, indent=2))
         return
     config = Config.load()
+    if args.command == "search":
+        if not args.keyword.strip():
+            parser.error("search 需要 --keyword 关键词")
+        if not 1 <= args.limit <= 200:
+            parser.error("--limit 必须在 1 到 200 之间")
+        if not 0 <= args.context_window <= 100:
+            parser.error("--context-window 必须在 0 到 100 之间")
+
+        from generic_wechat_agent.conversation_search import search_messages
+        from generic_wechat_agent.service_inbox import ServiceInboxStore
+
+        try:
+            results = search_messages(
+                ServiceInboxStore(config.state_dir).list_all_conversations(),
+                args.keyword,
+                args.limit,
+                contact=args.contact or None,
+                start_time=args.start_time,
+                end_time=args.end_time,
+                context_window=args.context_window,
+            )
+        except ValueError as error:
+            parser.error(str(error))
+        if not results:
+            print("没有找到匹配消息。请检查联系人和时间范围，或尝试其他关键词。")
+            return
+        for position, result in enumerate(results, start=1):
+            location = f"会话 {result.get('conversation_id', '')} · 消息第 {int(result.get('message_index', 0)) + 1} 条"
+            contact = result.get("follower_id") or args.contact or "未知联系人"
+            sender = result.get("sender") or ("客户" if result.get("role") == "customer" else "客服")
+            print(f"[{position}] {location} · 联系人 {contact} · 发送人 {sender} · {result.get('created_at') or '时间未知'}")
+            for context_message in result.get("before", []):
+                context_sender = context_message.get("operator") if context_message.get("role") != "customer" else contact
+                context_sender = context_sender or ("客户" if context_message.get("role") == "customer" else "客服")
+                print(
+                    f"  前文第 {int(context_message.get('message_index', 0)) + 1} 条 · {context_sender} · "
+                    f"{context_message.get('created_at') or '时间未知'}：{context_message.get('text') or '（无消息内容）'}"
+                )
+            print(f"  命中摘要：{result.get('snippet') or result.get('text') or '（无消息内容）'}")
+            print(f"原文：{result.get('text') or '（无消息内容）'}")
+            for context_message in result.get("after", []):
+                context_sender = context_message.get("operator") if context_message.get("role") != "customer" else contact
+                context_sender = context_sender or ("客户" if context_message.get("role") == "customer" else "客服")
+                print(
+                    f"  后文第 {int(context_message.get('message_index', 0)) + 1} 条 · {context_sender} · "
+                    f"{context_message.get('created_at') or '时间未知'}：{context_message.get('text') or '（无消息内容）'}"
+                )
+        return
     if args.command == "stop":
         print(json.dumps(stop_service(config), ensure_ascii=False, indent=2))
         return
