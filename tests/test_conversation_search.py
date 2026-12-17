@@ -1,3 +1,5 @@
+from datetime import datetime, timezone
+
 from generic_wechat_agent.conversation_search import search_messages
 
 
@@ -91,7 +93,7 @@ def test_search_sorts_mixed_timestamp_values_and_keeps_malformed_values_last():
         ],
     }]
 
-    results = search_messages(conversations, "")
+    results = search_messages(conversations, "", conversation="conversation-1")
 
     assert [row["text"] for row in results] == [
         "numeric", "numeric string", "datetime", "malformed",
