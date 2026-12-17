@@ -523,6 +523,22 @@ curl --get 'http://127.0.0.1:8765/api/conversation-activity/export.csv' \
 
 无消息时，CLI 和 API 会明确提示该日期范围内没有消息。
 
+## 生成会话每日简报
+
+使用 `daily-digest` 按上海时区的自然日汇总有活动的会话，列出各会话的消息数量和内容摘录。将日期替换为要查看的日期：
+
+```bash
+python -m G4W daily-digest --date 2026-12-16
+```
+
+可用 `--output` 将简报另存为 Markdown 文件：
+
+```bash
+python -m G4W daily-digest --date 2026-12-16 --output 每日简报.md
+```
+
+若该上海自然日没有活跃会话，CLI 会显示明确的空日期提示。该命令只读取本地咨询收件箱，不会修改会话数据或发送消息；仅在指定 `--output` 时写入简报文件。
+
 ## 收藏咨询消息
 
 先按上文「安装与快速启动」安装依赖。CLI 和控制台 API 都直接读取咨询收件箱中的会话消息，收藏会保存消息快照和简短备注，数据写入状态目录的 `message-bookmarks.json`，应用重启后仍可查询。
