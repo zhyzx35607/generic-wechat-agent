@@ -18,7 +18,7 @@ G4W 是一套可自行部署的微信智能助手，包含微信公众号消息�
 - **客户服务**：配置关键词常见问题，管理待跟进工单，并通过控制台接待和回复转人工咨询；可为微信咨询会话设置跟进状态、负责人和备注，在待办列表集中处理；也可从选中的会话提取待办并核对对应消息证据，提取结果按会话隔离。微信用户也可在聊天中发送「重置上下文」重置后续回复的模型上下文。
 - **会话分类标签**：自定义标签并分配给会话，列表和详情显示保持一致；可同时选择多个标签筛选出全部匹配的会话，刷新后仍保留。
 - **会话置顶与未读**：在咨询收件箱置顶重要微信会话、手动标记已读或未读，按未读状态筛选并查看未读数量；状态刷新后保留，可从会话列表快速取消置顶或清除未读。
-- **会话消息搜索**：按关键词查找已有咨询消息，查看发送人、时间和摘要；点击结果可直接打开对应会话并定位到命中消息。
+- **会话消息搜索与导出**：按关键词、联系人、会话、发送者和时间范围查找已有咨询消息，查看发送人、时间和摘要；点击结果可直接打开对应会话并定位到命中消息，也可通过 CLI 或 API 将命中消息及上下文导出为 Markdown 或 JSON。
 - **会话活动统计**：按会话和日期范围查看逐日消息总量及客户、客服发送者计数，可通过 CLI 或 API 查询并导出 CSV。
 - **消息收藏**：收藏咨询会话中的特定消息并添加分类标签，可按标签回看收藏，也可调整标签或取消收藏。
 - **微信会话记录导出**：在咨询收件箱中选择会话和日期范围，将该会话的消息导出为 Markdown。
@@ -28,16 +28,26 @@ G4W 是一套可自行部署的微信智能助手，包含微信公众号消息�
 
 ## 安装与快速启动
 
-需要 Python 3.11 或更新版本。以下命令会把虚拟环境放在临时目录：
+需要 Python 3.11 或更新版本，并在仓库根目录执行以下命令。推荐使用虚拟环境；运行应用只需安装基础依赖，开发和测试可安装 `dev` 依赖：
 
 ```bash
 python3 -m venv "${TMPDIR:-/tmp}/venv/g4w"
 source "${TMPDIR:-/tmp}/venv/g4w/bin/activate"
-python -m pip install -e '.[dev]'
-python3 -m G4W web --host 127.0.0.1 --port 8765
+
+# 运行应用
+python -m pip install -e .
+
+# 如需运行测试或 lint，改用：
+# python -m pip install -e '.[dev]'
 ```
 
-打开 <http://127.0.0.1:8765> 使用管理控制台。应用默认以离线模式运行。配置模型后，可用 `python -m G4W web --use-model` 启用模型；也可运行 `python -m G4W cli` 进入终端对话。运行 `python -m G4W --help` 查看命令，`python -m G4W doctor` 检查配置。
+启动本地管理控制台：
+
+```bash
+python -m G4W web --host 127.0.0.1 --port 8765
+```
+
+打开 <http://127.0.0.1:8765> 使用管理控制台。应用默认以离线模式运行；会话搜索和导出不需要模型，但需要本地咨询收件箱中已有消息。配置模型后，可用 `python -m G4W web --use-model` 启用模型；也可在另一个已激活虚拟环境的终端运行 `python -m G4W cli` 进入终端对话。运行 `python -m G4W --help` 查看命令，`python -m G4W doctor` 检查配置。
 
 使用微信机器人通道前，运行 `python -m G4W login` 扫码登录，再运行 `python -m G4W start` 启动服务。
 
@@ -346,21 +356,21 @@ python3 -m pytest -q tests/test_conversation_pins_store.py
 
 ### 安装与启动
 
-会话搜索随管理控制台提供。先按上文「安装与快速启动」安装项目依赖，再从仓库根目录运行：
+会话搜索随管理控制台提供。先按上文「安装与快速启动」创建并激活虚拟环境；如果尚未安装项目，再从仓库根目录运行：
 
 ```bash
 python -m pip install -e .
 python -m G4W web --host 127.0.0.1 --port 8765
 ```
 
-打开 <http://127.0.0.1:8765/conversation-search>，也可点击控制台顶部的「会话搜索」。也可在终端使用 `search` 子命令检索本地咨询收件箱中的会话消息，并按会话、发送人和日期范围筛选：
+打开 <http://127.0.0.1:8765/conversation-search>，也可点击控制台顶部的「会话搜索」。会话搜索页面、CLI 和 API 都只读取本地咨询收件箱，不会把搜索内容发送给模型或外部服务。也可在另一个终端使用 `search` 子命令检索，并按会话、发送人和日期范围筛选：
 
 ```bash
 python -m G4W search --keyword 订单 --conversation conv-example --sender openid-123 \
   --start-time 2026-12-01 --end-time 2026-12-16 --context-window 2
 ```
 
-`--keyword` 指定消息正文关键词，可以省略以仅按筛选条件查找；`--conversation` 按会话标识或联系人信息筛选，`--sender` 按消息发送者筛选，`--start-time`、`--end-time` 限定消息时间范围。运行 `python -m G4W --help` 查看 CLI 用法。没有匹配结果时，CLI 会提示「没有找到匹配消息。请检查关键词、会话、发送者和时间范围；也可省略关键词，仅按筛选条件搜索。」
+`--keyword`（也可写作 `--query`）指定消息正文关键词，可以省略以仅按筛选条件查找；`--conversation` 按会话标识或联系人信息筛选，`--sender` 按消息发送者筛选，`--start-time`、`--end-time` 限定消息时间范围。运行 `python -m G4W --help` 查看 CLI 用法。没有匹配结果时，CLI 会提示「没有找到匹配消息。请检查关键词、会话、发送者和时间范围；也可省略关键词，仅按筛选条件搜索。」
 
 ### 搜索与筛选
 
@@ -377,7 +387,16 @@ curl --get 'http://127.0.0.1:8765/api/conversation-search' \
 
 ### 导出搜索结果
 
-可将搜索结果保存为本地 Markdown 或 JSON 文件。CLI 导出沿用搜索命令的关键词（可省略）、联系人、会话、发送者、时间范围、上下文和数量筛选；`--export` 指定输出路径，`--export-format` 可选 `markdown` 或 `json`，默认是 Markdown：
+可将搜索结果保存为本地 Markdown 或 JSON 文件。CLI 导出沿用搜索命令的关键词（可省略）、联系人、会话、发送者、时间范围、上下文和数量筛选：
+
+| 参数 | 说明 |
+| --- | --- |
+| `--export PATH` | 写入导出文件；相对路径以当前工作目录为基准 |
+| `--export-format` | 导出格式，可选 `markdown` 或 `json`，默认是 `markdown` |
+| `--context-window N` | 命中消息前后各附带 `N` 条上下文，范围为 0–100，默认 5 |
+| `--limit N` | 最多导出的命中消息数，范围为 1–200，默认 100 |
+
+Markdown 报告会列出命中消息及其前后文；JSON 文件是结果对象数组，适合交给脚本继续处理。例如（`conv-example` 和 `openid-123` 是占位值，请替换为实际会话或微信标识）：
 
 ```bash
 python -m G4W search --conversation conv-example --sender openid-123 \
@@ -392,7 +411,7 @@ python -m G4W search --keyword 订单 --contact openid-123 \
 CLI 会把文件写到本机指定路径；相对路径以运行命令时的当前目录为基准，指定的上级目录需已存在。导出只读取本地咨询收件箱记录，不会将关键词、筛选条件或结果发送给外部服务；没有匹配结果时不会创建导出文件。
 `--context-window` 默认值为 5，会在命中消息前后附带上下文；上下文消息可能不符合发送者或日期筛选。设为 `0` 可只导出满足筛选条件的命中消息。
 
-也可通过 `GET /api/conversation-search/export` 下载导出文件。该接口沿用搜索 API 的筛选参数（如可省略的 `q`、`contact`、`conversation`、`sender`、`start_time`、`end_time`、`context_window` 和 `limit`），并用 `format=markdown` 或 `format=json` 选择格式。例如：
+也可通过 `GET /api/conversation-search/export` 下载导出文件。该接口沿用搜索 API 的筛选参数：`q`（可省略）、`contact`、`conversation`、`sender`、`start_time`、`end_time`、`context_window`、`context_before`、`context_after` 和 `limit`，并用 `format=markdown` 或 `format=json` 选择格式。以下请求导出 Markdown：
 
 ```bash
 curl --get 'http://127.0.0.1:8765/api/conversation-search/export' \
@@ -405,7 +424,32 @@ curl --get 'http://127.0.0.1:8765/api/conversation-search/export' \
   --output 搜索结果.md
 ```
 
-省略 `q` 即可只按会话、发送者和日期筛选。API 默认导出 Markdown，也可传入 `format=json` 导出 JSON；无匹配时 Markdown 文件会包含提示，JSON 的 `results` 为空且 `message` 会说明没有匹配消息。上下文规则与 CLI 相同，设 `context_window=0` 可只导出命中消息。API 响应由浏览器或调用客户端接收；浏览器通常保存到默认下载目录或按下载设置提示选择位置，`curl` 示例则通过 `--output` 指定本地文件名。API 使用运行中的 G4W 控制台，不会把搜索结果转发给外部服务；启用了 `G4W_WEB_TOKEN` 时，请按上文方式提供 Bearer 令牌。
+省略 `q` 即可只按会话、发送者和日期筛选；`context_before`、`context_after` 可分别覆盖前后文条数。API 默认导出 Markdown，也可传入 `format=json` 导出 JSON：API 的 JSON 会额外包含 `query`、筛选条件、`results` 和 `message` 字段。无匹配时，Markdown 文件会包含中文提示，JSON 的 `results` 为空且 `message` 会说明没有匹配消息。浏览器通常保存到默认下载目录或按下载设置提示选择位置，`curl` 示例则通过 `--output` 指定本地文件名。
+
+例如导出 JSON：
+
+```bash
+curl --get 'http://127.0.0.1:8765/api/conversation-search/export' \
+  --data-urlencode 'q=订单' \
+  --data-urlencode 'contact=openid-123' \
+  --data-urlencode 'context_before=2' \
+  --data-urlencode 'context_after=2' \
+  --data-urlencode 'limit=100' \
+  --data-urlencode 'format=json' \
+  --output 搜索结果.json
+```
+
+如果启动控制台时设置了 `G4W_WEB_TOKEN`，CLI 无需额外参数；API 请求需要添加 Bearer 令牌：
+
+```bash
+curl --get 'http://127.0.0.1:8765/api/conversation-search/export' \
+  -H "Authorization: Bearer ${G4W_WEB_TOKEN}" \
+  --data-urlencode 'q=订单' \
+  --data-urlencode 'format=markdown' \
+  --output 搜索结果.md
+```
+
+未设置 `G4W_WEB_TOKEN` 时省略 `-H` 请求头即可。API 使用运行中的 G4W 控制台，不会把搜索结果转发给外部服务。
 
 ### API 与上下文
 

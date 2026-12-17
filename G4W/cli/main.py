@@ -130,6 +130,7 @@ def main():
             "搜索历史会话：`python -m G4W search --keyword 订单 --contact wxid --start-time 2026-12-01 --end-time 2026-12-16`。\n"
             "统计会话每日活动：`python -m G4W activity --conversation conv-id --start-date 2026-12-01 --end-date 2026-12-16`。\n"
             "将活动统计导出为 CSV：`python -m G4W activity --conversation conv-id --start-date 2026-12-01 --end-date 2026-12-16 --export-csv 活动统计.csv`。\n"
+            "导出会话记录：`python -m G4W export --conversation conv-id --start 2026-12-01 --end 2026-12-16 --output 会话记录.md`。\n"
             "也可省略 --keyword，仅按 --conversation、--sender 或时间范围筛选。\n"
             "将结果导出为 Markdown：`python -m G4W search --keyword 订单 --export 搜索结果.md`。\n"
             "将结果导出为 JSON：`python -m G4W search --keyword 订单 --export 搜索结果.json --export-format json`。\n"
@@ -150,19 +151,20 @@ def main():
     parser.add_argument("-h", "--help", action="help", help="显示此帮助信息并退出")
     parser.add_argument(
         "command",
-        choices=("start", "stop", "monitor", "login", "accounts", "doctor", "prepare", "key", "init-env", "sync-runtime-paths", "migrate", "bind-legacy", "export-public-sops", "web", "cli", "search", "activity", "bookmark", "bookmarks", "bookmark-note", "unbookmark"),
+        choices=("start", "stop", "monitor", "login", "accounts", "doctor", "prepare", "key", "init-env", "sync-runtime-paths", "migrate", "bind-legacy", "export-public-sops", "web", "cli", "search", "activity", "export", "conversation-export", "export-conversation", "bookmark", "bookmarks", "bookmark-note", "unbookmark"),
         nargs="?",
         default="start",
-        help="要运行的命令；search 搜索会话消息，activity 统计会话活动，bookmark 管理消息收藏（默认为 start）",
+        help="要运行的命令；search 搜索会话消息，activity 统计会话活动，export 导出会话记录，bookmark 管理消息收藏（默认为 start）",
     )
     parser.add_argument("--keyword", "--query", dest="keyword", default="", help="会话搜索关键词（可省略，按其他条件筛选）")
     parser.add_argument("--contact", default="", help="仅搜索指定联系人微信标识或姓名")
     parser.add_argument("--conversation", default="", help="仅搜索指定会话标识或名称")
-    parser.add_argument("--start-time", default=None, help="消息起始时间，支持 YYYY-MM-DD 或 ISO 日期时间")
-    parser.add_argument("--end-time", default=None, help="消息结束时间，支持 YYYY-MM-DD 或 ISO 日期时间")
+    parser.add_argument("--start-time", "--start", dest="start_time", default=None, help="消息起始时间，支持 YYYY-MM-DD 或 ISO 日期时间")
+    parser.add_argument("--end-time", "--end", dest="end_time", default=None, help="消息结束时间，支持 YYYY-MM-DD 或 ISO 日期时间")
     parser.add_argument("--context-window", type=int, default=5, help="命中消息前后各展示的上下文消息条数（默认 5，最多 100）")
     parser.add_argument("--limit", type=int, default=100, help="最多显示的匹配消息或收藏数（默认 100）")
     parser.add_argument("--export", metavar="PATH", default="", help="将搜索结果导出到本地文件")
+    parser.add_argument("--output", metavar="PATH", default="", help="将会话记录导出到本地文件")
     parser.add_argument("--start-date", default=None, help="活动统计起始日期，格式为 YYYY-MM-DD")
     parser.add_argument("--end-date", default=None, help="活动统计结束日期，格式为 YYYY-MM-DD")
     parser.add_argument("--export-csv", metavar="PATH", default="", help="将会话活动统计导出为 CSV")
@@ -306,6 +308,37 @@ def main():
                 print(f"已取消收藏：{result.get('id', args.bookmark_id)}")
         except (KeyError, ValueError) as error:
             parser.error(str(error))
+        return
+
+    if args.command in ("export", "conversation-export", "export-conversation"):
+        if not args.conversation or not args.conversation.strip():
+            parser.error("会话导出命令需要提供 --conversation。")
+        output = (args.output or args.export or "").strip()
+        if not output:
+            parser.error("会话导出命令需要提供 --output（或 --export）。")
+
+        from generic_wechat_agent.service_inbox import ServiceInboxStore
+
+        conversation_id = args.conversation.strip()
+        start_time = args.start_time if args.start_time is not None else args.start_date
+        end_time = args.end_time if args.end_time is not None else args.end_date
+        try:
+            markdown = ServiceInboxStore(config.state_dir).export_markdown(
+                conversation_id,
+                start_time,
+                end_time,
+            )
+        except KeyError as error:
+            detail = error.args[0] if error.args else str(error)
+            parser.error(str(detail))
+        except ValueError as error:
+            parser.error(str(error))
+
+        try:
+            Path(output).write_text(markdown, encoding="utf-8")
+        except OSError as error:
+            parser.error(f"无法写入导出文件：{error}")
+        print(f"会话记录已导出到：{output}")
         return
 
     if args.command == "search":
