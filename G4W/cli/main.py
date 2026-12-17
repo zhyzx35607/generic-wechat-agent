@@ -144,6 +144,9 @@ def main():
             "使用 `python -m G4W bookmarks --conversation 会话ID --sender 客服甲 --start-time 2026-12-01 --end-time 2026-12-16` 筛选收藏，\n"
             "使用 `python -m G4W bookmark-note --bookmark-id 收藏ID --note 新备注` 修改备注，\n"
             "使用 `python -m G4W unbookmark --bookmark-id 收藏ID` 取消收藏。\n"
+            "设置或修改会话个人备注：`python -m G4W conversation-note --conversation 会话ID --note '联系人背景或项目名称'`；\n"
+            "查看备注时省略 --note，删除使用 `python -m G4W delete-conversation-note --conversation 会话ID`，\n"
+            "按备注内容查找会话：`python -m G4W search-conversation-notes --keyword 项目名称`。\n"
             "优惠券详情见 docs/coupon-redemption.md。"
         ),
         formatter_class=argparse.RawDescriptionHelpFormatter,
@@ -152,14 +155,23 @@ def main():
     parser.add_argument("-h", "--help", action="help", help="显示此帮助信息并退出")
     parser.add_argument(
         "command",
-        choices=("start", "stop", "monitor", "login", "accounts", "doctor", "prepare", "key", "init-env", "sync-runtime-paths", "migrate", "bind-legacy", "export-public-sops", "web", "cli", "search", "activity", "daily-digest", "export", "conversation-export", "export-conversation", "bookmark", "bookmarks", "bookmark-note", "unbookmark"),
+        choices=(
+            "start", "stop", "monitor", "login", "accounts", "doctor", "prepare", "key",
+            "init-env", "sync-runtime-paths", "migrate", "bind-legacy", "export-public-sops",
+            "web", "cli", "search", "activity", "daily-digest", "export", "conversation-export",
+            "export-conversation", "bookmark", "bookmarks", "bookmark-note", "unbookmark",
+            "conversation-note", "delete-conversation-note", "search-conversation-notes",
+        ),
         nargs="?",
         default="start",
-        help="要运行的命令；search 搜索会话消息，activity 统计会话活动，daily-digest 生成每日摘要，export 导出会话记录，bookmark 管理消息收藏（默认为 start）",
+        help=(
+            "要运行的命令；search 搜索会话消息，search-conversation-notes 按备注查找会话，"
+            "bookmark 管理消息收藏（默认为 start）"
+        ),
     )
     parser.add_argument("--keyword", "--query", dest="keyword", default="", help="会话搜索关键词（可省略，按其他条件筛选）")
     parser.add_argument("--contact", default="", help="仅搜索指定联系人微信标识或姓名")
-    parser.add_argument("--conversation", default="", help="仅搜索指定会话标识或名称")
+    parser.add_argument("--conversation", default="", help="会话标识；搜索命令中可筛选指定会话")
     parser.add_argument("--start-time", "--start", dest="start_time", default=None, help="消息起始时间，支持 YYYY-MM-DD 或 ISO 日期时间")
     parser.add_argument("--end-time", "--end", dest="end_time", default=None, help="消息结束时间，支持 YYYY-MM-DD 或 ISO 日期时间")
     parser.add_argument("--context-window", type=int, default=5, help="命中消息前后各展示的上下文消息条数（默认 5，最多 100）")
@@ -183,7 +195,10 @@ def main():
     parser.add_argument("--sender", default="", help="仅搜索指定发送者；bind-legacy 中表示当前微信用户标识")
     parser.add_argument("--message-index", type=int, default=None, help="收藏消息在会话中的序号，从 0 开始")
     parser.add_argument("--bookmark-id", default="", help="收藏标识，用于修改备注或取消收藏")
-    parser.add_argument("--note", default=None, help="收藏备注")
+    parser.add_argument(
+        "--note", default=None,
+        help="收藏备注；conversation-note 中提供以新增或修改会话个人备注，省略则查看",
+    )
     parser.add_argument("--tag", action="append", default=[], help="收藏标签，可重复提供")
     parser.add_argument("--legacy-sender", default="", help="旧数据中的微信用户标识")
     parser.add_argument("--host", default="localhost", help="控制台监听地址（默认 localhost）")
@@ -230,6 +245,47 @@ def main():
         print(json.dumps(result, ensure_ascii=False, indent=2))
         return
     config = Config.load()
+    if args.command in ("conversation-note", "delete-conversation-note", "search-conversation-notes"):
+        from generic_wechat_agent.conversation_notes import ConversationNoteStore
+
+        notes = ConversationNoteStore(config.state_dir)
+        if args.command == "search-conversation-notes":
+            if not args.keyword.strip():
+                parser.error("search-conversation-notes 命令需要提供 --keyword。")
+            if not 1 <= args.limit <= 200:
+                parser.error("--limit 必须在 1 到 200 之间")
+            try:
+                results = notes.search(args.keyword)[:args.limit]
+            except ValueError as error:
+                parser.error(str(error))
+            if not results:
+                print("没有找到匹配的会话备注。")
+                return
+            for position, result in enumerate(results, start=1):
+                print(f"[{position}] 会话 {result['conversation_id']}")
+                print(f"  备注：{result['note']}")
+            return
+
+        if not args.conversation:
+            parser.error(f"{args.command} 命令需要提供 --conversation。")
+        try:
+            from generic_wechat_agent.service_inbox import ServiceInboxStore
+
+            if ServiceInboxStore(config.state_dir).get_conversation(args.conversation) is None:
+                parser.error(f"未找到咨询会话：{args.conversation}")
+            if args.command == "delete-conversation-note":
+                result = notes.delete(args.conversation)
+                print(f"已删除会话 {result['conversation_id']} 的个人备注。")
+            elif args.note is not None:
+                result = notes.set(args.conversation, args.note)
+                print(f"会话 {result['conversation_id']} 的个人备注已保存：\n{result['note']}")
+            else:
+                result = notes.get(args.conversation)
+                print(f"会话 {result['conversation_id']} 的个人备注：\n{result['note']}")
+        except (KeyError, ValueError) as error:
+            parser.error(str(error))
+        return
+
     if args.command == "daily-digest":
         if not args.digest_date:
             parser.error("daily-digest 命令需要提供 --date。")

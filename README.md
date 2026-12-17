@@ -634,6 +634,32 @@ curl --request DELETE 'http://127.0.0.1:8765/api/message-bookmarks/bookmark-exam
 
 请从真实搜索结果读取 `conversation_id`、`message_index` 和 `sender`，替换收藏及筛选示例里的占位值，再用收藏响应的 `id` 替换 `bookmark-example`。若控制台设置了 `G4W_WEB_TOKEN`，调用这些接口时需添加 `Authorization: Bearer ${G4W_WEB_TOKEN}` 请求头。
 
+## 会话个人备注
+
+可为咨询会话单独保存联系人背景、项目名称等内部备注。备注独立保存在状态目录的 `conversation-notes.json` 中，不会改动会话消息或消息收藏；使用会话标识进行新增、修改、查看和删除，也可按备注内容搜索会话。
+
+```bash
+# 新增或修改备注
+python -m G4W conversation-note --conversation 会话ID --note '联系人背景或项目名称'
+
+# 查看备注：省略 --note
+python -m G4W conversation-note --conversation 会话ID
+
+# 按备注内容搜索
+python -m G4W search-conversation-notes --keyword 项目名称
+
+# 删除个人备注
+python -m G4W delete-conversation-note --conversation 会话ID
+```
+
+这些命令要求 `--conversation` 使用本地已有的咨询会话标识，可从现有会话搜索或导出结果中获取。要在隔离的临时数据中验证完整 CLI 流程（包含创建合成会话），运行：
+
+```bash
+python scripts/smoke_conversation_notes.py
+```
+
+烟测使用合成会话标识，不需要微信账号或 API 密钥，结束后会清理临时数据。
+
 ## 其他指南
 
 - [微信聊天问卷](docs/conversation-surveys.md)
