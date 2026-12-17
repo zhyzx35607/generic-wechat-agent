@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""通过真实 CLI 子进程和本地 HTTP 服务验证会话搜索导出。"""
+"""通过真实 CLI 子进程和本地 HTTP 服务验证会话导出与搜索导出。"""
 
 from __future__ import annotations
 
@@ -165,6 +165,38 @@ def run_cli(
     )
 
 
+def run_conversation_export_cli(
+    state_dir: Path,
+    export_path: Path,
+    conversation_id: str,
+    *,
+    start: str = START_DATE,
+    end: str = END_DATE,
+) -> subprocess.CompletedProcess[str]:
+    return subprocess.run(
+        [
+            sys.executable,
+            "-m",
+            "G4W",
+            "export",
+            "--conversation",
+            conversation_id,
+            "--start",
+            start,
+            "--end",
+            end,
+            "--output",
+            str(export_path),
+        ],
+        cwd=ROOT,
+        env=_subprocess_environment(state_dir),
+        capture_output=True,
+        text=True,
+        timeout=20,
+        check=False,
+    )
+
+
 def assert_cli_succeeded(result: subprocess.CompletedProcess[str], export_path: Path) -> None:
     assert result.returncode == 0, (
         f"CLI 搜索导出失败（exit={result.returncode}）：\n{result.stderr}\n{result.stdout}"
@@ -207,7 +239,25 @@ def assert_filtered_texts(content: str, conversation_id: str) -> None:
         assert text not in content, f"导出内容泄漏了被筛除的消息：{text}"
     for timestamp in expected_result_times():
         assert timestamp in content, f"导出内容缺少边界时间：{timestamp}"
+    assert f"发送者：{CONTACT}" in content, f"导出内容缺少发送者：{CONTACT}"
     assert conversation_id in content, f"导出内容缺少会话 ID：{conversation_id}"
+
+
+def assert_conversation_export_content(content: str, conversation_id: str) -> None:
+    assert "# 客服会话记录" in content, f"会话导出缺少 Markdown 标题：{content}"
+    assert f"会话 ID：`{conversation_id}`" in content
+    assert f"微信用户：`{CONTACT}`" in content
+    for text in expected_result_texts():
+        assert text in content, f"会话导出缺少范围内消息：{text}"
+    for timestamp in (
+        "2026-12-01 00:00:00",
+        "2026-12-01 09:05:00",
+        "2026-12-01 23:59:59",
+    ):
+        assert timestamp in content, f"会话导出缺少消息时间：{timestamp}"
+    assert content.count("· 客户") == 3, f"会话导出的发送者信息不完整：{content}"
+    for text in (BEFORE_TEXT, AFTER_TEXT, OTHER_CONTACT_TEXT, OTHER_CONVERSATION_TEXT):
+        assert text not in content, f"会话导出包含被筛除消息：{text}"
 
 
 def reserve_port() -> int:
@@ -279,6 +329,34 @@ def wait_for_server(process: subprocess.Popen, base: str, scratch: Path) -> None
 
 
 def assert_cli_exports(scratch: Path, state_dir: Path, conversation_id: str) -> None:
+    conversation_markdown_path = scratch / "conversation-results.md"
+    conversation_cli = run_conversation_export_cli(
+        state_dir, conversation_markdown_path, conversation_id,
+    )
+    assert conversation_cli.returncode == 0, (
+        f"CLI 会话导出失败（exit={conversation_cli.returncode}）："
+        f"\n{conversation_cli.stderr}\n{conversation_cli.stdout}"
+    )
+    assert conversation_markdown_path.is_file(), "CLI 会话导出未创建 Markdown 文件。"
+    assert "会话记录已导出到" in conversation_cli.stdout
+    assert_conversation_export_content(
+        conversation_markdown_path.read_text(encoding="utf-8"), conversation_id,
+    )
+
+    empty_markdown_path = scratch / "conversation-no-match.md"
+    empty_cli = run_conversation_export_cli(
+        state_dir,
+        empty_markdown_path,
+        conversation_id,
+        start="2026-12-03",
+        end="2026-12-03",
+    )
+    assert empty_cli.returncode == 0, (
+        f"CLI 会话无匹配导出失败（exit={empty_cli.returncode}）："
+        f"\n{empty_cli.stderr}\n{empty_cli.stdout}"
+    )
+    assert empty_markdown_path.read_text(encoding="utf-8") == "所选会话在指定时间范围内没有消息。"
+
     markdown_path = scratch / "cli-results.md"
     markdown_cli = run_cli(
         state_dir, markdown_path, "markdown", conversation=conversation_id,
@@ -316,6 +394,37 @@ def assert_cli_exports(scratch: Path, state_dir: Path, conversation_id: str) -> 
 
 
 def assert_api_exports(base: str, conversation_id: str) -> None:
+    direct_export_path = f"/api/service-inbox/{conversation_id}/export.md"
+    direct_export_params = {"start": START_DATE, "end": END_DATE}
+    status, _, body = request(
+        base,
+        request_path(direct_export_path, **direct_export_params),
+        authenticated=False,
+    )
+    assert status == 401, f"未认证的会话导出 API 应返回 HTTP 401，实际为 {status}：{body}"
+
+    status, headers, markdown = request(
+        base,
+        request_path(direct_export_path, **direct_export_params),
+    )
+    assert status == 200, f"API 会话 Markdown 导出失败：HTTP {status} {markdown}"
+    assert headers.get_content_type() == "text/markdown"
+    assert f'attachment; filename="service-conversation-{conversation_id}.md"' in headers.get(
+        "Content-Disposition", ""
+    )
+    assert_conversation_export_content(markdown, conversation_id)
+
+    status, _, empty_markdown = request(
+        base,
+        request_path(
+            direct_export_path,
+            start="2026-12-03",
+            end="2026-12-03",
+        ),
+    )
+    assert status == 200, f"API 会话无匹配导出失败：HTTP {status} {empty_markdown}"
+    assert empty_markdown == "所选会话在指定时间范围内没有消息。"
+
     filters = {
         "q": SEARCH_TERM,
         "contact": CONTACT,
@@ -325,6 +434,32 @@ def assert_api_exports(base: str, conversation_id: str) -> None:
         "context_window": 0,
         "limit": 100,
     }
+    status, _, body = request(
+        base,
+        request_path("/api/conversation-search", **filters),
+    )
+    assert status == 200, f"API 筛选查询失败：HTTP {status} {body}"
+    search_payload = json.loads(body)
+    assert search_payload["query"] == SEARCH_TERM
+    assert search_payload["contact"] == CONTACT
+    assert search_payload["conversation"] == conversation_id
+    assert search_payload["start_time"] == START_DATE
+    assert search_payload["end_time"] == END_DATE
+    assert search_payload["message"] == ""
+    assert_result_content(search_payload["results"], conversation_id)
+
+    status, _, body = request(
+        base,
+        request_path(
+            "/api/conversation-search",
+            **{**filters, "q": NO_MATCH_TERM},
+        ),
+    )
+    assert status == 200, f"API 无匹配查询失败：HTTP {status} {body}"
+    search_payload = json.loads(body)
+    assert search_payload["results"] == []
+    assert search_payload["message"] == API_NO_MATCH_MESSAGE
+
     status, _, body = request(
         base,
         request_path("/api/conversation-search/export", **filters, format="markdown"),
@@ -412,8 +547,8 @@ def main() -> int:
             stop_server(process, log)
 
     print(
-        "会话搜索导出冒烟验证通过：真实 CLI/API、日期边界、联系人和会话隔离、"
-        "Markdown/JSON 附件及无匹配提示均正常。"
+        "会话导出冒烟验证通过：真实 CLI/API、直接会话 Markdown 导出、日期边界、"
+        "联系人和会话隔离、搜索导出及无匹配提示均正常。"
     )
     return 0
 
