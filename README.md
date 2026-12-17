@@ -319,6 +319,16 @@ python -m G4W export --conversation conv-example \
   --start 2026-12-01 --end 2026-12-16 --output 会话记录.md
 ```
 
+单会话导出默认使用 Markdown。若需逐条处理消息，可将格式设为 JSONL；每行是一个 JSON 对象，包含记录类型、版本、会话与消息标识、消息时间、角色、正文及发送状态等字段。`--format` 与 `--export-format` 是等价选项：
+
+```bash
+python -m G4W export --conversation conv-example \
+  --start 2026-12-01 --end 2026-12-16 \
+  --output 会话记录.jsonl --format jsonl
+```
+
+JSONL 格式仅适用于此处的单会话 `export` 命令；下文「导出搜索结果」的 `search --export-format` 仅支持 Markdown 或 JSON。指定的会话和日期范围内没有消息时，CLI 会提示「所选会话在指定日期范围内没有消息，未创建导出文件。」且不会创建文件。
+
 此处适合按单个会话和日期范围导出；如需再按发送者筛选，或一次搜索多个会话，请使用下文的「导出搜索结果」。
 
 ## 导出筛选后的会话清单 CSV
