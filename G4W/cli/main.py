@@ -4,7 +4,7 @@ import json
 import os
 import signal
 import subprocess
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
 from pathlib import Path
 
 from ..core.config import Config
@@ -151,10 +151,10 @@ def main():
     parser.add_argument("-h", "--help", action="help", help="显示此帮助信息并退出")
     parser.add_argument(
         "command",
-        choices=("start", "stop", "monitor", "login", "accounts", "doctor", "prepare", "key", "init-env", "sync-runtime-paths", "migrate", "bind-legacy", "export-public-sops", "web", "cli", "search", "activity", "export", "conversation-export", "export-conversation", "bookmark", "bookmarks", "bookmark-note", "unbookmark"),
+        choices=("start", "stop", "monitor", "login", "accounts", "doctor", "prepare", "key", "init-env", "sync-runtime-paths", "migrate", "bind-legacy", "export-public-sops", "web", "cli", "search", "activity", "daily-digest", "export", "conversation-export", "export-conversation", "bookmark", "bookmarks", "bookmark-note", "unbookmark"),
         nargs="?",
         default="start",
-        help="要运行的命令；search 搜索会话消息，activity 统计会话活动，export 导出会话记录，bookmark 管理消息收藏（默认为 start）",
+        help="要运行的命令；search 搜索会话消息，activity 统计会话活动，daily-digest 生成每日摘要，export 导出会话记录，bookmark 管理消息收藏（默认为 start）",
     )
     parser.add_argument("--keyword", "--query", dest="keyword", default="", help="会话搜索关键词（可省略，按其他条件筛选）")
     parser.add_argument("--contact", default="", help="仅搜索指定联系人微信标识或姓名")
@@ -164,7 +164,8 @@ def main():
     parser.add_argument("--context-window", type=int, default=5, help="命中消息前后各展示的上下文消息条数（默认 5，最多 100）")
     parser.add_argument("--limit", type=int, default=100, help="最多显示的匹配消息或收藏数（默认 100）")
     parser.add_argument("--export", metavar="PATH", default="", help="将搜索结果导出到本地文件")
-    parser.add_argument("--output", metavar="PATH", default="", help="将会话记录导出到本地文件")
+    parser.add_argument("--output", metavar="PATH", default="", help="将导出内容保存到本地文件")
+    parser.add_argument("--date", dest="digest_date", default=None, help="每日摘要日期，格式为 YYYY-MM-DD")
     parser.add_argument("--start-date", default=None, help="活动统计起始日期，格式为 YYYY-MM-DD")
     parser.add_argument("--end-date", default=None, help="活动统计结束日期，格式为 YYYY-MM-DD")
     parser.add_argument("--export-csv", metavar="PATH", default="", help="将会话活动统计导出为 CSV")
@@ -226,6 +227,44 @@ def main():
         print(json.dumps(result, ensure_ascii=False, indent=2))
         return
     config = Config.load()
+    if args.command == "daily-digest":
+        if not args.digest_date:
+            parser.error("daily-digest 命令需要提供 --date。")
+        try:
+            digest_date = date.fromisoformat(args.digest_date)
+        except ValueError:
+            parser.error("--date 必须使用 YYYY-MM-DD 格式。")
+        if digest_date.isoformat() != args.digest_date:
+            parser.error("--date 必须使用 YYYY-MM-DD 格式。")
+
+        from generic_wechat_agent.conversation_daily_digest import (
+            generate_daily_digest,
+            render_daily_digest_markdown,
+        )
+        from generic_wechat_agent.service_inbox import ServiceInboxStore
+
+        try:
+            digest = generate_daily_digest(
+                ServiceInboxStore(config.state_dir).list_all_conversations(),
+                args.digest_date,
+            )
+        except ValueError as error:
+            parser.error(str(error))
+        if digest.get("total_messages", 0) == 0 and not args.output:
+            print(f"{args.digest_date} 没有会话消息。")
+            return
+
+        markdown = render_daily_digest_markdown(digest)
+        if args.output:
+            try:
+                Path(args.output).write_text(markdown, encoding="utf-8")
+            except OSError as error:
+                parser.error(f"无法写入每日摘要文件：{error}")
+            print(f"每日摘要已导出到：{args.output}")
+        else:
+            print(markdown)
+        return
+
     if args.command in ("bookmark", "bookmarks", "bookmark-note", "unbookmark"):
         from generic_wechat_agent.message_bookmarks import BookmarkStore
 
