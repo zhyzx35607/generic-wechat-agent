@@ -171,6 +171,7 @@ def main() -> int:
         stored_by_contact = {row["follower_id"]: row for row in stored_conversations}
         primary = stored_by_contact["synthetic-search-primary"]
         secondary = stored_by_contact["synthetic-search-secondary"]
+        archived = stored_by_contact["synthetic-search-archived"]
 
         status, _ = request(
             base, request_path("/api/conversation-search", q=SEARCH_TERM),
@@ -271,6 +272,55 @@ def main() -> int:
         assert "命中之后的上下文消息一。" in cli.stdout
         assert "消息第 3 条" in cli.stdout
 
+        markdown_path = scratch / "conversation-search-results.md"
+        markdown_cli = subprocess.run(
+            [
+                sys.executable, "-m", "G4W", "search",
+                "--keyword", SEARCH_TERM,
+                "--context-window", "0",
+                "--export", str(markdown_path),
+            ],
+            cwd=ROOT,
+            env=cli_environment,
+            capture_output=True,
+            text=True,
+            timeout=20,
+            check=False,
+        )
+        assert markdown_cli.returncode == 0, (
+            f"真实 CLI 跨会话搜索导出失败：{markdown_cli.stderr}\n{markdown_cli.stdout}"
+        )
+        assert f"搜索结果已导出到：{markdown_path}" in markdown_cli.stdout
+        markdown = markdown_path.read_text(encoding="utf-8")
+        assert markdown.startswith("# 微信会话搜索结果")
+        assert markdown.count("## 命中 ") == 4, (
+            f"跨会话导出应包含四条命中消息：{markdown}"
+        )
+        for conversation in (primary, secondary, archived):
+            assert conversation["id"] in markdown, (
+                f"跨会话 Markdown 缺少会话 ID：{conversation['id']}"
+            )
+        for message_text in (
+            "请查询 SEARCH-SMOKE-ALPHA-42 的订单编号。",
+            "再次提到 SEARCH-SMOKE-ALPHA-42 的后续记录。",
+            "另一个联系人提到 SEARCH-SMOKE-ALPHA-42。",
+            "已结束会话也记录 SEARCH-SMOKE-ALPHA-42。",
+        ):
+            assert message_text in markdown, f"Markdown 导出缺少命中内容：{message_text}"
+        for sender in (
+            "synthetic-search-primary",
+            "synthetic-search-secondary",
+            "synthetic-search-archived",
+        ):
+            assert f"- 发送者：{sender}" in markdown, f"Markdown 导出缺少发送者：{sender}"
+        for timestamp in (
+            "2026-12-01T09:02:00+00:00",
+            "2026-12-01T09:04:00+00:00",
+            "2026-12-01T09:05:00+00:00",
+            "2026-12-01T08:59:00+00:00",
+        ):
+            assert f"- 时间：{timestamp}" in markdown, f"Markdown 导出缺少时间：{timestamp}"
+
         status, empty = request(
             base,
             request_path("/api/conversation-search", q="NO-SUCH-SEARCH-SMOKE-TERM"),
@@ -286,12 +336,35 @@ def main() -> int:
             "搜索页面应呈现清晰的中文空结果提示。"
         )
 
+        no_match_export_path = scratch / "conversation-search-no-match.md"
+        no_match_cli = subprocess.run(
+            [
+                sys.executable, "-m", "G4W", "search",
+                "--keyword", "NO-SUCH-SEARCH-SMOKE-TERM",
+                "--export", str(no_match_export_path),
+            ],
+            cwd=ROOT,
+            env=cli_environment,
+            capture_output=True,
+            text=True,
+            timeout=20,
+            check=False,
+        )
+        assert no_match_cli.returncode == 0, (
+            f"真实 CLI 无匹配搜索失败：{no_match_cli.stderr}\n{no_match_cli.stdout}"
+        )
+        assert (
+            "没有找到匹配消息。请检查关键词、会话、发送者和时间范围；也可省略关键词，仅按筛选条件搜索。"
+            in no_match_cli.stdout
+        ), f"CLI 无结果时应给出中文提示：{no_match_cli.stdout}"
+        assert not no_match_export_path.exists(), "CLI 无匹配时不应创建 Markdown 导出文件。"
+
         assert state_path.read_bytes() == original_state, (
             "搜索、命中详情回读和空结果检查不应修改 service-inbox.json。"
         )
         print(
-            "会话搜索 HTTP 冒烟验证通过：认证、时间/联系人筛选、limit、前后文与详情一致、"
-            "中文空结果提示及 store 字节只读均正常。"
+            "会话搜索冒烟验证通过：API 与真实 CLI 搜索、跨会话 Markdown 导出、"
+            "时间/联系人筛选、前后文、中文无结果提示及 store 字节只读均正常。"
         )
         return 0
     finally:
