@@ -370,9 +370,11 @@ python -m pip install -e .
 python -m G4W web --host 127.0.0.1 --port 8765
 ```
 
-打开 <http://127.0.0.1:8765/conversation-search>，也可点击控制台顶部的「会话搜索」。会话搜索页面、CLI 和 API 都只读取本地咨询收件箱，不会把搜索内容发送给模型或外部服务。也可在另一个终端使用 `search` 子命令检索，并按会话、发送人和日期范围筛选：
+打开 <http://127.0.0.1:8765/conversation-search>，也可点击控制台顶部的「会话搜索」。会话搜索页面、CLI 和 API 都只读取本地咨询收件箱，不会把搜索内容发送给模型或外部服务。也可在另一个终端使用 `search` 子命令；省略会话条件即可跨已记录的多个会话搜索，需要缩小范围时再按会话、发送人和日期筛选：
 
 ```bash
+python -m G4W search --keyword 订单号
+
 python -m G4W search --keyword 订单 --conversation conv-example --sender openid-123 \
   --start-time 2026-12-01 --end-time 2026-12-16 --context-window 2
 ```
@@ -403,7 +405,7 @@ curl --get 'http://127.0.0.1:8765/api/conversation-search' \
 | `--context-window N` | 命中消息前后各附带 `N` 条上下文，范围为 0–100，默认 5 |
 | `--limit N` | 最多导出的命中消息数，范围为 1–200，默认 100 |
 
-Markdown 报告会列出命中消息及其前后文；JSON 文件是结果对象数组，适合交给脚本继续处理。例如（`conv-example` 和 `openid-123` 是占位值，请替换为实际会话或微信标识）：
+Markdown 报告会列出命中消息及其所属会话、发送者、时间和前后文；JSON 文件是结果对象数组，适合交给脚本继续处理。省略 `--conversation` 可导出跨会话结果；需要缩小范围时再添加会话、发送者或时间筛选。例如（`conv-example` 和 `openid-123` 是占位值，请替换为实际会话或微信标识）：
 
 ```bash
 python -m G4W search --conversation conv-example --sender openid-123 \
