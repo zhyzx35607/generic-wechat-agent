@@ -28,6 +28,7 @@ jobs:
       - run: python scripts/smoke_conversation_search.py
       - run: python scripts/smoke_conversation_message_search.py
       - run: python scripts/smoke_message_bookmarks.py
+      - run: python scripts/smoke_conversation_message_bookmarks.py
       - run: python scripts/smoke_handoff_export.py
       - run: python scripts/smoke_unanswered_triage.py
       - run: pytest -v

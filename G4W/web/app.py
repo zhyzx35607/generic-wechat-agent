@@ -99,11 +99,13 @@ class ChatInput(BaseModel):
 class MessageBookmarkInput(BaseModel):
     conversation_id: str = Field(min_length=1, max_length=128)
     message_index: int = Field(ge=0)
-    tags: list[str] = Field(default_factory=list, max_length=20)
+    tags: list[str] | None = Field(default=None, max_length=20)
+    note: str = Field(default="", max_length=2_000)
 
 
 class MessageBookmarkTagsInput(BaseModel):
-    tags: list[str] = Field(max_length=20)
+    tags: list[str] | None = Field(default=None, max_length=20)
+    note: str | None = Field(default=None, max_length=2_000)
 
 
 class WebhookInput(ChatInput):
@@ -1183,7 +1185,9 @@ def create_app(
     @app.post("/api/message-bookmarks", status_code=201, dependencies=web_access)
     async def create_message_bookmark(body: MessageBookmarkInput):
         try:
-            return message_bookmarks.create(body.conversation_id, body.message_index, body.tags)
+            return message_bookmarks.create(
+                body.conversation_id, body.message_index, body.tags, note=body.note,
+            )
         except KeyError as exc:
             raise HTTPException(status_code=404, detail=str(exc)) from exc
         except ValueError as exc:
@@ -1193,26 +1197,44 @@ def create_app(
     async def list_message_bookmarks(
         tag: list[str] = Query(default=[]),
         tags: list[str] = Query(default=[]),
+        conversation_id: str | None = Query(default=None, max_length=200),
+        sender: str | None = Query(default=None, max_length=200),
+        start_time: str | None = Query(default=None, max_length=64),
+        end_time: str | None = Query(default=None, max_length=64),
     ):
-        required_tags = {
-            value.strip().casefold()
-            for value in [*tag, *tags]
-            if value.strip()
+        try:
+            bookmarks = message_bookmarks.list(
+                tags=[*tag, *tags],
+                conversation_id=conversation_id,
+                sender=sender,
+                start_time=start_time,
+                end_time=end_time,
+            )
+        except ValueError as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
+        return {
+            "bookmarks": bookmarks,
+            "message": "" if bookmarks else "没有找到匹配收藏。请检查会话、发送者和时间范围。",
         }
-        bookmarks = message_bookmarks.list()
-        if required_tags:
-            bookmarks = [
-                bookmark for bookmark in bookmarks
-                if required_tags.issubset(
-                    {value.casefold() for value in bookmark.get("tags", [])}
-                )
-            ]
-        return {"bookmarks": bookmarks}
+
+    @app.get("/api/message-bookmarks/{bookmark_id}/context", dependencies=web_access)
+    async def get_message_bookmark_context(
+        bookmark_id: str,
+        window: int = Query(default=5, ge=0, le=100),
+    ):
+        try:
+            return message_bookmarks.context(bookmark_id, window=window)
+        except KeyError as exc:
+            raise HTTPException(status_code=404, detail=str(exc)) from exc
+        except ValueError as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
 
     @app.put("/api/message-bookmarks/{bookmark_id}", dependencies=web_access)
     async def update_message_bookmark_tags(bookmark_id: str, body: MessageBookmarkTagsInput):
         try:
-            return message_bookmarks.update_tags(bookmark_id, body.tags)
+            return message_bookmarks.update(
+                bookmark_id, tags=body.tags, note=body.note,
+            )
         except KeyError as exc:
             raise HTTPException(status_code=404, detail=str(exc)) from exc
         except ValueError as exc:
