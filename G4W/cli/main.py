@@ -138,6 +138,10 @@ def main():
             "会话置顶与未读：运行 `python -m G4W web --host 127.0.0.1 --port 8765`，\n"
             "打开控制台的「咨询收件箱」，使用会话卡片上的「置顶／取消置顶」和\n"
             "「标记未读／标记已读」操作；置顶和未读状态刷新后仍会保留，列表顶部显示未读数量。\n"
+            "收藏服务消息：`python -m G4W bookmark --conversation 会话ID --message-index 0 --note 备注`；\n"
+            "使用 `python -m G4W bookmarks --conversation 会话ID --sender 客服甲 --start-time 2026-12-01 --end-time 2026-12-16` 筛选收藏，\n"
+            "使用 `python -m G4W bookmark-note --bookmark-id 收藏ID --note 新备注` 修改备注，\n"
+            "使用 `python -m G4W unbookmark --bookmark-id 收藏ID` 取消收藏。\n"
             "优惠券详情见 docs/coupon-redemption.md。"
         ),
         formatter_class=argparse.RawDescriptionHelpFormatter,
@@ -146,10 +150,10 @@ def main():
     parser.add_argument("-h", "--help", action="help", help="显示此帮助信息并退出")
     parser.add_argument(
         "command",
-        choices=("start", "stop", "monitor", "login", "accounts", "doctor", "prepare", "key", "init-env", "sync-runtime-paths", "migrate", "bind-legacy", "export-public-sops", "web", "cli", "search", "activity"),
+        choices=("start", "stop", "monitor", "login", "accounts", "doctor", "prepare", "key", "init-env", "sync-runtime-paths", "migrate", "bind-legacy", "export-public-sops", "web", "cli", "search", "activity", "bookmark", "bookmarks", "bookmark-note", "unbookmark"),
         nargs="?",
         default="start",
-        help="要运行的命令；search 搜索历史会话消息，activity 统计会话每日消息（默认为 start）",
+        help="要运行的命令；search 搜索会话消息，activity 统计会话活动，bookmark 管理消息收藏（默认为 start）",
     )
     parser.add_argument("--keyword", "--query", dest="keyword", default="", help="会话搜索关键词（可省略，按其他条件筛选）")
     parser.add_argument("--contact", default="", help="仅搜索指定联系人微信标识或姓名")
@@ -157,7 +161,7 @@ def main():
     parser.add_argument("--start-time", default=None, help="消息起始时间，支持 YYYY-MM-DD 或 ISO 日期时间")
     parser.add_argument("--end-time", default=None, help="消息结束时间，支持 YYYY-MM-DD 或 ISO 日期时间")
     parser.add_argument("--context-window", type=int, default=5, help="命中消息前后各展示的上下文消息条数（默认 5，最多 100）")
-    parser.add_argument("--limit", type=int, default=100, help="最多显示的匹配消息数（默认 100）")
+    parser.add_argument("--limit", type=int, default=100, help="最多显示的匹配消息或收藏数（默认 100）")
     parser.add_argument("--export", metavar="PATH", default="", help="将搜索结果导出到本地文件")
     parser.add_argument("--start-date", default=None, help="活动统计起始日期，格式为 YYYY-MM-DD")
     parser.add_argument("--end-date", default=None, help="活动统计结束日期，格式为 YYYY-MM-DD")
@@ -171,6 +175,10 @@ def main():
     parser.add_argument("--source", default="", help="迁移或导入时使用的来源目录")
     parser.add_argument("--target", default="", help="导出时使用的目标目录")
     parser.add_argument("--sender", default="", help="仅搜索指定发送者；bind-legacy 中表示当前微信用户标识")
+    parser.add_argument("--message-index", type=int, default=None, help="收藏消息在会话中的序号，从 0 开始")
+    parser.add_argument("--bookmark-id", default="", help="收藏标识，用于修改备注或取消收藏")
+    parser.add_argument("--note", default=None, help="收藏备注")
+    parser.add_argument("--tag", action="append", default=[], help="收藏标签，可重复提供")
     parser.add_argument("--legacy-sender", default="", help="旧数据中的微信用户标识")
     parser.add_argument("--host", default="localhost", help="控制台监听地址（默认 localhost）")
     parser.add_argument("--port", type=int, default=8765, help="控制台监听端口（默认 8765）")
@@ -216,6 +224,90 @@ def main():
         print(json.dumps(result, ensure_ascii=False, indent=2))
         return
     config = Config.load()
+    if args.command in ("bookmark", "bookmarks", "bookmark-note", "unbookmark"):
+        from generic_wechat_agent.message_bookmarks import BookmarkStore
+
+        bookmarks = BookmarkStore(config.state_dir)
+        if args.command == "bookmark":
+            if not args.conversation:
+                parser.error("bookmark 命令需要提供 --conversation。")
+            if args.message_index is None:
+                parser.error("bookmark 命令需要提供 --message-index。")
+            try:
+                result = bookmarks.create(
+                    args.conversation,
+                    args.message_index,
+                    args.tag,
+                    note=args.note or "",
+                )
+            except (KeyError, ValueError) as error:
+                parser.error(str(error))
+            print(json.dumps(result, ensure_ascii=False, indent=2))
+            return
+
+        if args.command == "bookmarks":
+            if not 1 <= args.limit <= 200:
+                parser.error("--limit 必须在 1 到 200 之间")
+            if not 0 <= args.context_window <= 100:
+                parser.error("--context-window 必须在 0 到 100 之间")
+            try:
+                results = bookmarks.list(
+                    tags=args.tag,
+                    conversation_id=args.conversation or None,
+                    sender=args.sender or None,
+                    start_time=args.start_time,
+                    end_time=args.end_time,
+                )
+            except ValueError as error:
+                parser.error(str(error))
+            results = results[:args.limit]
+            if not results:
+                print("没有找到匹配收藏。请检查会话、发送者和时间范围。")
+                return
+            for position, bookmark in enumerate(results, start=1):
+                sender_role = "客户" if bookmark.get("role") == "customer" else "客服"
+                print(
+                    f"[{position}] 会话 {bookmark.get('conversation_id', '')} · "
+                    f"消息第 {int(bookmark.get('message_index', 0)) + 1} 条 · "
+                    f"{sender_role}（{bookmark.get('sender') or '未知发送者'}） · "
+                    f"{bookmark.get('message_created_at') or '时间未知'}"
+                )
+                print(f"  收藏ID：{bookmark['id']}")
+                print(f"  内容：{bookmark.get('text') or '（无消息内容）'}")
+                print(f"  备注：{bookmark.get('note') or '（无）'}")
+                try:
+                    context = bookmarks.context(bookmark["id"], window=args.context_window)
+                except KeyError:
+                    print("  上下文不可用。")
+                    continue
+                except ValueError as error:
+                    parser.error(str(error))
+                for message in context.get("messages", []):
+                    label = "收藏消息" if message.get("is_source") else f"第 {int(message.get('index', 0)) + 1} 条"
+                    role = "客户" if message.get("role") == "customer" else "客服"
+                    identity = f"（{message['sender']}）" if message.get("sender") else ""
+                    print(
+                        f"  {label} · {role}{identity} · "
+                        f"{message.get('created_at') or '时间未知'}："
+                        f"{message.get('text') or '（无消息内容）'}"
+                    )
+            return
+
+        if not args.bookmark_id:
+            parser.error(f"{args.command} 命令需要提供 --bookmark-id。")
+        try:
+            if args.command == "bookmark-note":
+                if args.note is None:
+                    parser.error("bookmark-note 命令需要提供 --note。")
+                result = bookmarks.update(args.bookmark_id, note=args.note)
+                print(f"收藏备注已更新：{result.get('id', args.bookmark_id)}")
+            else:
+                result = bookmarks.delete(args.bookmark_id)
+                print(f"已取消收藏：{result.get('id', args.bookmark_id)}")
+        except (KeyError, ValueError) as error:
+            parser.error(str(error))
+        return
+
     if args.command == "search":
         if not 1 <= args.limit <= 200:
             parser.error("--limit 必须在 1 到 200 之间")
