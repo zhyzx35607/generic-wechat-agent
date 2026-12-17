@@ -1,3 +1,4 @@
+import json
 from datetime import datetime, timedelta, timezone
 from types import MappingProxyType
 
@@ -334,3 +335,102 @@ def test_export_markdown_accepts_mapping_messages_and_mixed_timestamp_types(tmp_
     assert "numeric timestamp" in exported
     assert "invalid timestamp" not in exported
     assert exported.index("123") < exported.index("numeric timestamp")
+
+
+def test_export_jsonl_filters_message_times_and_emits_stable_records(tmp_path):
+    inbox = ServiceInboxStore(tmp_path)
+    inbox._store.write({
+        "conversations": [
+            {
+                "id": "conversation-1",
+                "follower_id": "openid-1",
+                "platform": "gh-demo",
+                "status": "closed",
+                "messages": [
+                    {
+                        "role": "customer",
+                        "text": "范围外前一条",
+                        "created_at": "2026-03-31T15:59:59+00:00",
+                    },
+                    {
+                        "role": "customer",
+                        "text": "边界消息",
+                        "created_at": "2026-04-01T00:00:00+08:00",
+                        "message_id": "message-1",
+                    },
+                    {
+                        "role": "operator",
+                        "text": "客服回复",
+                        "operator": "小李",
+                        "created_at": "2026-04-02T10:00:00+08:00",
+                        "platform_message_id": "platform-1",
+                        "platform": "wechat-work",
+                        "delivery_status": "sent",
+                    },
+                    {
+                        "role": "customer",
+                        "text": "范围外后一条",
+                        "created_at": "2026-04-02T16:00:00+00:00",
+                    },
+                ],
+            },
+            {
+                "id": "conversation-2",
+                "follower_id": "openid-2",
+                "status": "closed",
+                "messages": [{
+                    "role": "customer",
+                    "text": "其他会话内容",
+                    "created_at": "2026-04-02T03:00:00+00:00",
+                }],
+            },
+        ],
+        "message_ids": {},
+    })
+
+    exported = inbox.export_jsonl("conversation-1", "2026-04-01", "2026-04-02")
+    records = [json.loads(line) for line in exported.splitlines()]
+
+    assert [record["text"] for record in records] == ["边界消息", "客服回复"]
+    assert set(records[-1]) == {
+        "record_type", "schema_version", "conversation_id", "message_index", "follower_id",
+        "platform", "created_at", "role", "sender", "text", "operator", "message_id",
+        "platform_message_id", "delivery_status",
+    }
+    assert records[0]["record_type"] == "service_message"
+    assert records[0]["schema_version"] == 1
+    assert records[0]["conversation_id"] == "conversation-1"
+    assert records[0]["follower_id"] == "openid-1"
+    assert records[0]["created_at"] == "2026-03-31T16:00:00Z"
+    assert records[0]["role"] == "customer"
+    assert records[0]["sender"] == "openid-1"
+    assert records[0]["message_id"] == "message-1"
+    assert records[1]["operator"] == "小李"
+    assert records[1]["sender"] == "小李"
+    assert records[1]["platform_message_id"] == "platform-1"
+    assert records[1]["platform"] == "wechat-work"
+    assert records[1]["delivery_status"] == "sent"
+
+
+def test_export_jsonl_returns_empty_string_and_rejects_invalid_ranges(tmp_path):
+    inbox = ServiceInboxStore(tmp_path)
+    inbox._store.write({
+        "conversations": [{
+            "id": "existing",
+            "status": "closed",
+            "messages": [{
+                "role": "customer",
+                "text": "较早消息",
+                "created_at": "2026-04-01T00:00:00+08:00",
+            }],
+        }],
+        "message_ids": {},
+    })
+
+    assert inbox.export_jsonl("existing", "2026-04-02", "2026-04-02") == ""
+    with pytest.raises(ValueError, match="开始时间不能晚于结束时间"):
+        inbox.export_jsonl("existing", "2026-04-03", "2026-04-02")
+    with pytest.raises(ValueError, match="时间范围必须使用"):
+        inbox.export_jsonl("existing", "not-a-time")
+    with pytest.raises(KeyError, match="未找到咨询"):
+        inbox.export_jsonl("missing")

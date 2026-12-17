@@ -131,6 +131,7 @@ def main():
             "统计会话每日活动：`python -m G4W activity --conversation conv-id --start-date 2026-12-01 --end-date 2026-12-16`。\n"
             "将活动统计导出为 CSV：`python -m G4W activity --conversation conv-id --start-date 2026-12-01 --end-date 2026-12-16 --export-csv 活动统计.csv`。\n"
             "导出会话记录：`python -m G4W export --conversation conv-id --start 2026-12-01 --end 2026-12-16 --output 会话记录.md`。\n"
+            "导出会话消息为 JSONL：`python -m G4W export --conversation conv-id --start 2026-12-01 --end 2026-12-16 --output 会话记录.jsonl --format jsonl`。\n"
             "也可省略 --keyword，仅按 --conversation、--sender 或时间范围筛选。\n"
             "将结果导出为 Markdown：`python -m G4W search --keyword 订单 --export 搜索结果.md`。\n"
             "将结果导出为 JSON：`python -m G4W search --keyword 订单 --export 搜索结果.json --export-format json`。\n"
@@ -171,9 +172,11 @@ def main():
     parser.add_argument("--export-csv", metavar="PATH", default="", help="将会话活动统计导出为 CSV")
     parser.add_argument(
         "--export-format",
-        choices=("markdown", "json"),
+        "--format",
+        dest="export_format",
+        choices=("markdown", "json", "jsonl"),
         default="markdown",
-        help="导出格式：markdown 或 json（默认 markdown）",
+        help="导出格式：markdown、json 或 jsonl（默认 markdown；会话导出支持 markdown 或 jsonl）",
     )
     parser.add_argument("--source", default="", help="迁移或导入时使用的来源目录")
     parser.add_argument("--target", default="", help="导出时使用的目标目录")
@@ -361,26 +364,32 @@ def main():
         conversation_id = args.conversation.strip()
         start_time = args.start_time if args.start_time is not None else args.start_date
         end_time = args.end_time if args.end_time is not None else args.end_date
+        inbox = ServiceInboxStore(config.state_dir)
         try:
-            markdown = ServiceInboxStore(config.state_dir).export_markdown(
-                conversation_id,
-                start_time,
-                end_time,
-            )
+            if args.export_format == "jsonl":
+                content = inbox.export_jsonl(conversation_id, start_time, end_time)
+            else:
+                content = inbox.export_markdown(conversation_id, start_time, end_time)
         except KeyError as error:
             detail = error.args[0] if error.args else str(error)
             parser.error(str(detail))
         except ValueError as error:
             parser.error(str(error))
 
+        if args.export_format == "jsonl" and not content:
+            print("所选会话在指定日期范围内没有消息，未创建导出文件。")
+            return
+
         try:
-            Path(output).write_text(markdown, encoding="utf-8")
+            Path(output).write_text(content, encoding="utf-8")
         except OSError as error:
             parser.error(f"无法写入导出文件：{error}")
         print(f"会话记录已导出到：{output}")
         return
 
     if args.command == "search":
+        if args.export_format == "jsonl":
+            parser.error("search 命令的 --format 仅支持 markdown 或 json。")
         if not 1 <= args.limit <= 200:
             parser.error("--limit 必须在 1 到 200 之间")
         if not 0 <= args.context_window <= 100:

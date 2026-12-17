@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from collections.abc import Mapping
+import json
 import threading
 import uuid
 from datetime import date, datetime, time, timedelta, timezone
@@ -460,6 +461,69 @@ class ServiceInboxStore:
             "has_more_before": start > 0,
             "has_more_after": end < len(messages),
         }
+
+    def export_jsonl(
+        self,
+        conversation_id: str,
+        start_time: str | date | datetime | None = None,
+        end_time: str | date | datetime | None = None,
+    ) -> str:
+        """Export one service conversation as one stable JSON record per message."""
+        conversation = self.get_conversation(conversation_id)
+        if conversation is None:
+            target = str(conversation_id or "").strip()
+            raise KeyError(f"未找到咨询：{target}")
+
+        start, end = _created_at_range(start_time, end_time)
+        records = []
+        messages = conversation.get("messages", [])
+        if not isinstance(messages, list):
+            messages = []
+        selected_messages = []
+        for position, message in enumerate(messages):
+            if not isinstance(message, Mapping) or message.get("text") is None:
+                continue
+            try:
+                message_time = _message_timestamp(message.get("created_at"))
+            except (ValueError, TypeError, OverflowError):
+                continue
+            if start is not None and message_time < start[0]:
+                continue
+            if end is not None:
+                if end[1] and message_time >= end[0]:
+                    continue
+                if not end[1] and message_time > end[0]:
+                    continue
+            selected_messages.append((message_time, position, message))
+
+        selected_messages.sort(key=lambda item: (item[0], item[1]))
+        for message_time, position, message in selected_messages:
+            role = str(message.get("role", "")).strip().lower()
+            sender = (
+                conversation.get("follower_id", "")
+                if role == "customer"
+                else message.get("operator", "")
+            )
+            records.append({
+                "record_type": "service_message",
+                "schema_version": 1,
+                "conversation_id": conversation.get("id", conversation_id),
+                "message_index": position,
+                "follower_id": conversation.get("follower_id", ""),
+                "platform": message.get("platform", conversation.get("platform", "")),
+                "created_at": message_time.isoformat().replace("+00:00", "Z"),
+                "role": role,
+                "sender": str(sender),
+                "text": str(message.get("text", "")),
+                "operator": str(message.get("operator", "")),
+                "message_id": str(message.get("message_id", "")),
+                "platform_message_id": str(message.get("platform_message_id", "")),
+                "delivery_status": str(message.get("delivery_status", "")),
+            })
+        return "".join(
+            json.dumps(record, ensure_ascii=False, separators=(",", ":")) + "\n"
+            for record in records
+        )
 
     def export_markdown(
         self,
