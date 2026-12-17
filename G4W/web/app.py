@@ -1763,6 +1763,9 @@ def create_app(
     ):
         try:
             markdown = service_inbox.export_markdown(conversation_id, start, end)
+        except KeyError as exc:
+            detail = exc.args[0] if exc.args else str(exc)
+            raise HTTPException(status_code=404, detail=str(detail)) from exc
         except ValueError as exc:
             raise HTTPException(status_code=422, detail=str(exc)) from exc
         safe_conversation_id = re.sub(r"[^A-Za-z0-9._-]", "_", conversation_id)[:80] or "conversation"

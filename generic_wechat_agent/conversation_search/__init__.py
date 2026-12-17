@@ -14,12 +14,14 @@ _CONTACT_FIELDS = (
 
 
 def _created_at_key(value: Any) -> tuple[int, float, str]:
-    if isinstance(value, (int, float)):
-        return (1, float(value), "")
-    text = str(value or "")
     try:
-        timestamp = _message_time(text).timestamp()
-    except (ValueError, OverflowError):
+        text = str(value or "")
+        timestamp = _message_time(value).timestamp()
+    except Exception:
+        try:
+            text = str(value or "")
+        except Exception:
+            text = ""
         return (0, 0.0, text)
     return (1, timestamp, "")
 
@@ -33,9 +35,17 @@ def _message_time(value: Any) -> datetime:
         text = str(value or "").strip()
         if text.endswith(" Asia/Shanghai"):
             parsed = datetime.fromisoformat(text[:-len(" Asia/Shanghai")].strip())
-            parsed = parsed.replace(tzinfo=_SHANGHAI)
         else:
-            parsed = datetime.fromisoformat(text.replace("Z", "+00:00"))
+            try:
+                timestamp = float(text)
+            except (TypeError, ValueError):
+                parsed = datetime.fromisoformat(text.replace("Z", "+00:00"))
+            else:
+                parsed = datetime.fromtimestamp(timestamp, timezone.utc)
+        if parsed.tzinfo is None or parsed.utcoffset() is None:
+            parsed = parsed.replace(
+                tzinfo=_SHANGHAI if text.endswith(" Asia/Shanghai") else timezone.utc,
+            )
     if parsed.tzinfo is None or parsed.utcoffset() is None:
         parsed = parsed.replace(tzinfo=timezone.utc)
     return parsed.astimezone(timezone.utc)
@@ -84,9 +94,14 @@ def _contact_matches(conversation: Mapping[str, Any], contact: str) -> bool:
 
 
 def _conversation_matches(conversation: Mapping[str, Any], term: str) -> bool:
+    if any(
+        str(conversation.get(field) or "").casefold() == term
+        for field in ("id", "conversation_id")
+    ):
+        return True
     return any(
         term in str(conversation.get(field) or "").casefold()
-        for field in ("id", "conversation_id", *_CONTACT_FIELDS)
+        for field in _CONTACT_FIELDS
     )
 
 
@@ -183,8 +198,11 @@ def search_messages(
             message_sender = follower_id if role == "customer" else message.get("operator", "")
             if sender_filter and not _sender_matches(role, message_sender, sender_filter):
                 continue
+            conversation_id = (
+                conversation.get("id") or conversation.get("conversation_id") or ""
+            )
             matches.append({
-                "conversation_id": conversation.get("id", ""),
+                "conversation_id": conversation_id,
                 "follower_id": follower_id,
                 "platform": conversation.get("platform", ""),
                 "status": conversation.get("status", ""),

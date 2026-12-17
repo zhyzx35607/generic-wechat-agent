@@ -24,6 +24,7 @@ jobs:
       - run: python tools/check_public_tree.py
       - run: python scripts/smoke_reply_quote_context.py
       - run: python scripts/smoke_conversation_followup.py
+      - run: python scripts/smoke_conversation_export.py
       - run: python scripts/smoke_conversation_markdown_export.py
       - run: python scripts/smoke_conversation_search.py
       - run: python scripts/smoke_conversation_message_search.py

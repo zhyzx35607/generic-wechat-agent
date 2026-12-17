@@ -1,4 +1,5 @@
 from datetime import datetime, timedelta, timezone
+from types import MappingProxyType
 
 import pytest
 
@@ -300,3 +301,36 @@ def test_export_markdown_rejects_reversed_dates(tmp_path):
 
     with pytest.raises(ValueError, match="开始时间不能晚于结束时间"):
         inbox.export_markdown("conversation-1", "2026-04-03", "2026-04-02")
+
+
+def test_export_markdown_accepts_mapping_messages_and_mixed_timestamp_types(tmp_path):
+    inbox = ServiceInboxStore(tmp_path)
+    inbox.get_conversation = lambda _conversation_id: {
+        "id": "conversation-1",
+        "follower_id": "openid-1",
+        "messages": [
+            MappingProxyType({
+                "role": "customer",
+                "text": 123,
+                "created_at": datetime(2026, 4, 2, 2, tzinfo=timezone.utc),
+            }),
+            MappingProxyType({
+                "role": "operator",
+                "operator": "小李",
+                "text": " numeric timestamp ",
+                "created_at": "1775095200",
+            }),
+            MappingProxyType({
+                "role": "customer",
+                "text": "invalid timestamp",
+                "created_at": "not-a-time",
+            }),
+        ],
+    }
+
+    exported = inbox.export_markdown("conversation-1")
+
+    assert "123" in exported
+    assert "numeric timestamp" in exported
+    assert "invalid timestamp" not in exported
+    assert exported.index("123") < exported.index("numeric timestamp")

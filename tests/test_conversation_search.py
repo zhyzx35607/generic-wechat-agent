@@ -1,3 +1,5 @@
+from datetime import datetime, timezone
+
 from generic_wechat_agent.conversation_search import search_messages
 
 
@@ -50,3 +52,49 @@ def test_search_returns_no_results_for_blank_or_unmatched_query_and_honors_limit
     assert search_messages(conversations, "  ") == []
     assert search_messages(conversations, "不存在") == []
     assert len(search_messages(conversations, "关键词", limit=1)) == 1
+
+
+def test_conversation_filter_matches_full_ids_and_returns_legacy_id_fallback():
+    conversations = [
+        {
+            "id": "conversation-1",
+            "messages": [{"role": "customer", "text": "first"}],
+        },
+        {
+            "id": "conversation-10",
+            "messages": [{"role": "customer", "text": "second"}],
+        },
+        {
+            "id": "",
+            "conversation_id": "legacy-conversation",
+            "messages": [{"role": "customer", "text": "legacy"}],
+        },
+    ]
+
+    exact_match = search_messages(conversations, conversation="CONVERSATION-1")
+    legacy_match = search_messages(conversations, conversation="legacy-conversation")
+
+    assert [row["conversation_id"] for row in exact_match] == ["conversation-1"]
+    assert [row["conversation_id"] for row in legacy_match] == ["legacy-conversation"]
+
+
+def test_search_sorts_mixed_timestamp_values_and_keeps_malformed_values_last():
+    conversations = [{
+        "id": "conversation-1",
+        "messages": [
+            {"role": "customer", "text": "numeric", "created_at": 3},
+            {"role": "customer", "text": "numeric string", "created_at": "2"},
+            {
+                "role": "customer",
+                "text": "datetime",
+                "created_at": datetime.fromtimestamp(1, timezone.utc),
+            },
+            {"role": "customer", "text": "malformed", "created_at": "not-a-time"},
+        ],
+    }]
+
+    results = search_messages(conversations, "", conversation="conversation-1")
+
+    assert [row["text"] for row in results] == [
+        "numeric", "numeric string", "datetime", "malformed",
+    ]

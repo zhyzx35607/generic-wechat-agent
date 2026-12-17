@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from collections.abc import Mapping
 import threading
 import uuid
 from datetime import date, datetime, time, timedelta, timezone
@@ -64,14 +65,31 @@ def _created_at_range(
     return start, end
 
 
-def _message_timestamp(value: str) -> datetime:
-    normalized = value.strip()
-    legacy_zone_suffix = " Asia/Shanghai"
-    if normalized.endswith(legacy_zone_suffix):
-        parsed = datetime.fromisoformat(normalized[:-len(legacy_zone_suffix)].strip())
-        return parsed.replace(tzinfo=_SHANGHAI).astimezone(timezone.utc)
+def _message_timestamp(value) -> datetime:
+    if isinstance(value, datetime):
+        parsed = value
+    elif isinstance(value, (int, float)):
+        parsed = datetime.fromtimestamp(value, timezone.utc)
+    else:
+        normalized = str(value).strip()
+        try:
+            timestamp = float(normalized)
+        except (TypeError, ValueError):
+            timestamp = None
+        if timestamp is not None:
+            parsed = datetime.fromtimestamp(timestamp, timezone.utc)
+        else:
+            legacy_zone_suffix = " Asia/Shanghai"
+            if normalized.endswith(legacy_zone_suffix):
+                parsed = datetime.fromisoformat(
+                    normalized[:-len(legacy_zone_suffix)].strip()
+                )
+                if parsed.tzinfo is None or parsed.utcoffset() is None:
+                    parsed = parsed.replace(tzinfo=_SHANGHAI)
+                return parsed.astimezone(timezone.utc)
 
-    parsed = datetime.fromisoformat(normalized.replace("Z", "+00:00"))
+            parsed = datetime.fromisoformat(normalized.replace("Z", "+00:00"))
+
     if parsed.tzinfo is None or parsed.utcoffset() is None:
         parsed = parsed.replace(tzinfo=timezone.utc)
     return parsed.astimezone(timezone.utc)
@@ -464,15 +482,16 @@ class ServiceInboxStore:
 
         selected_messages = []
         for position, message in enumerate(conversation.get("messages", [])):
-            if not isinstance(message, dict):
+            if not isinstance(message, Mapping):
                 continue
             text = message.get("text")
             created_at = message.get("created_at")
-            if not isinstance(text, str) or not isinstance(created_at, str):
+            if text is None:
                 continue
+            text = str(text)
             try:
                 message_time = _message_timestamp(created_at)
-            except ValueError:
+            except Exception:
                 continue
             if start is not None and message_time < start[0]:
                 continue
