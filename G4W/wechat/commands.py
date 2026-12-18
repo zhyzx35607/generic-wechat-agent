@@ -32,6 +32,7 @@ COMMAND_GROUPS = [
     ]),
     ("👥", "群聊配置", [
         ("🔔", "/群唤醒 status|mention|reply|keyword <词1,词2>|always|off", "查看或设置当前群的唤醒方式（请由群管理员使用）"),
+        ("🗳️", "/投票 <问题> <选项一>｜<选项二> | /投票 <编号> [选项]", "创建群投票、投票或查看结果"),
         ("📝", "/群摘要 YYYY-MM-DD [YYYY-MM-DD]", "导出当前群指定日期范围内已记录的消息摘要"),
         ("🔎", "/群搜 <关键词> YYYY-MM-DD [YYYY-MM-DD]", "搜索当前群指定日期范围内已记录的消息"),
     ]),
@@ -62,6 +63,76 @@ def help_text() -> str:
     for group_emoji, group_name, commands in COMMAND_GROUPS:
         lines.extend(["", f"{group_emoji} 【{group_name}】"])
         lines.extend(f"  {emoji} {command} - {summary}" for emoji, command, summary in commands)
+    return "\n".join(lines)
+
+
+_GROUP_POLL_USAGE = (
+    "用法：/投票 <问题> <选项一>｜<选项二> 创建投票；"
+    "/投票 <编号> <选项编号或选项内容> 投票；/投票 <编号> 查看结果。"
+)
+
+
+def _execute_group_poll(service, binding: dict, arguments: str) -> str:
+    account_id = str(binding.get("accountId") or "").strip()
+    group_id = str(binding.get("groupId") or "").strip()
+    sender_id = str(binding.get("senderId") or "").strip()
+    if not account_id or not group_id:
+        return "⚠️ 此命令仅群聊可用；当前消息未携带群 ID。"
+
+    poll_store = getattr(service, "group_polls", None)
+    if poll_store is None:
+        return "⚠️ 群投票功能暂不可用。"
+
+    separator = re.search(r"[｜|]", arguments)
+    if separator:
+        left = arguments[:separator.start()].rsplit(maxsplit=1)
+        if len(left) != 2:
+            return _GROUP_POLL_USAGE
+        question, first_option = left
+        options = [first_option, *re.split(r"[｜|]", arguments[separator.end():])]
+        try:
+            poll = poll_store.create(account_id, group_id, sender_id, question, options)
+        except ValueError as error:
+            return f"⚠️ {error}"
+        option_lines = "\n".join(
+            f"{index}. {option}" for index, option in enumerate(poll["options"], start=1)
+        )
+        return (
+            f"✅ 已创建群投票 #{poll['id']}：{poll['question']}\n{option_lines}\n"
+            f"投票：/投票 {poll['id']} <选项编号或选项内容>\n"
+            f"查看结果：/投票 {poll['id']}"
+        )
+
+    parts = arguments.split(maxsplit=1)
+    if not parts or not parts[0].isdecimal():
+        return _GROUP_POLL_USAGE
+    poll_id = int(parts[0])
+    poll = poll_store.get(account_id, group_id, poll_id)
+    if poll is None:
+        return f"⚠️ 当前群找不到投票 #{poll_id}。"
+    if len(parts) == 1:
+        return _format_group_poll_results(poll_store.results(account_id, group_id, poll_id))
+
+    status, _ = poll_store.cast_vote(account_id, group_id, poll_id, sender_id, parts[1])
+    if status == "duplicate":
+        return "⚠️ 你已投过此投票；每位成员每项投票只能投一票。"
+    if status == "invalid_option":
+        option_lines = "\n".join(
+            f"{index}. {option}" for index, option in enumerate(poll["options"], start=1)
+        )
+        return f"⚠️ 选项无效，请重新选择：\n{option_lines}"
+    if status != "voted":
+        return f"⚠️ 当前群找不到投票 #{poll_id}。"
+    return f"✅ 已记录你的投票。查看结果请发送 /投票 {poll_id}。"
+
+
+def _format_group_poll_results(poll: dict | None) -> str:
+    if poll is None:
+        return "⚠️ 当前群找不到该投票。"
+    tally = poll.get("tally") or []
+    lines = [f"📊 投票 #{poll['id']}：{poll['question']}"]
+    lines.extend(f"{index}. {item['option']} — {item['count']} 票" for index, item in enumerate(tally, start=1))
+    lines.append(f"参与人数：{poll.get('participant_count', 0)}。")
     return "\n".join(lines)
 
 
@@ -385,6 +456,8 @@ class CommandRouter:
                 return create_group_search(messages, account_id, group_id, args)
             except ValueError as error:
                 return str(error)
+        if name == "投票":
+            return _execute_group_poll(self.service, binding, args)
         if name == "switch":
             return "Conductor版每个微信用户固定使用唯一主会话，不再切换到其他用户会话。"
         if name == "turn":

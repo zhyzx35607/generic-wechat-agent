@@ -28,6 +28,7 @@ from ..wechat.weixin_delivery import build_effective_reply_text, format_deferred
 from ..wechat.weixin import WeixinChannel
 from ..wechat.group_trigger_config import GroupTriggerStore
 from ..wechat.group_digest import GroupMessageStore
+from ..wechat.group_polls import GroupPollStore
 from ..agents.workers import WorkerManager
 from ..features.xiaoyi import XiaoyiService
 from generic_wechat_agent.resource_pickup.store import ResourcePickupStore
@@ -47,6 +48,7 @@ class G4WService:
         self.resource_pickup = ResourcePickupStore(config.state_dir)
         self.group_triggers = GroupTriggerStore(config.state_dir)
         self.group_messages = GroupMessageStore(config.state_dir / "group-messages.json")
+        self.group_polls = GroupPollStore(config.state_dir / "group-polls.json")
         self.delivery_lock = threading.RLock()
         self._file_delivery_slots = threading.BoundedSemaphore(2)
         self._outbox_thread_lock = threading.RLock()
@@ -726,9 +728,10 @@ class G4WService:
                     delivery_id=message["id"],
                 )
             else:
-                from ..agents.handlers import clean_visible_reply
                 outgoing = str(message.get("text") or "")
                 if str(message.get("source") or "").startswith("conductor"):
+                    from ..agents.handlers import clean_visible_reply
+
                     outgoing = clean_visible_reply(outgoing)
                 outgoing = build_effective_reply_text(message.get("deferredPrefix", ""), outgoing)
                 result = self.channel.send_text(
