@@ -27,6 +27,7 @@ from ..memory.sop_catalog import SopCatalog
 from ..wechat.weixin_delivery import build_effective_reply_text, format_deferred_reply_batch
 from ..wechat.weixin import WeixinChannel
 from ..wechat.group_trigger_config import GroupTriggerStore
+from ..wechat.group_digest import GroupMessageStore
 from ..agents.workers import WorkerManager
 from ..features.xiaoyi import XiaoyiService
 from generic_wechat_agent.resource_pickup.store import ResourcePickupStore
@@ -45,6 +46,7 @@ class G4WService:
         self.outbox = OutboxStore(config.state_dir / "outbox.json")
         self.resource_pickup = ResourcePickupStore(config.state_dir)
         self.group_triggers = GroupTriggerStore(config.state_dir)
+        self.group_messages = GroupMessageStore(config.state_dir / "group-messages.json")
         self.delivery_lock = threading.RLock()
         self._file_delivery_slots = threading.BoundedSemaphore(2)
         self._outbox_thread_lock = threading.RLock()
@@ -294,6 +296,17 @@ class G4WService:
 
     def _enqueue_inbound(self, message: dict):
         message_text = format_inbound_message(message)
+        command = parse_command(message_text)
+        group_id = _message_group_id(message)
+        if group_id and not command:
+            self.group_messages.record(
+                message.get("accountId", ""),
+                group_id,
+                message.get("messageId", ""),
+                message.get("senderId", ""),
+                message.get("receivedAt", ""),
+                message.get("text", ""),
+            )
         dedupe_key = f"wechat.user_message:{message['accountId']}:{message['messageId']}"
         existing_event = self.events.find_by_dedupe_key(dedupe_key)
         if existing_event:
@@ -307,7 +320,6 @@ class G4WService:
                 for item in self.outbox.store.read().get("messages", [])
             ):
                 return
-        command = parse_command(message_text)
         pickup = None
         if not message.get("savedAttachments") and not message.get("attachmentFailures"):
             pickup = self.resource_pickup.handle_message(
