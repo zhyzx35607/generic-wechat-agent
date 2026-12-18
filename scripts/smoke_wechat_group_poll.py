@@ -42,7 +42,7 @@ class IlinkFixtureHandler(BaseHTTPRequestHandler):
         return
 
 
-def _raw_message(message_id: str, account_id: str, group_id: str, sender_id: str, text: str) -> dict:
+def _raw_message(message_id: str, group_id: str, sender_id: str, text: str) -> dict:
     return {
         "from_user_id": sender_id,
         "message_id": message_id,
@@ -65,7 +65,7 @@ def _replay(
     text: str,
 ) -> str:
     previous_count = len(server.messages)
-    raw = _raw_message(message_id, account_id, group_id, sender_id, text)
+    raw = _raw_message(message_id, group_id, sender_id, text)
     message = channel.normalize(raw, account_id, persist=False)
     if message is None:
         raise AssertionError(f"iLink fixture did not normalize: {message_id}")
@@ -162,6 +162,24 @@ def main() -> None:
                     "/投票 1",
                 )
                 assert "当前群找不到投票 #1" in other_account
+
+                numeric_poll = _replay(
+                    service_a, channel_a, server, "numeric-create", ACCOUNT_A, GROUP_A, "poll-creator",
+                    "/投票 满意度 5｜4｜3｜2｜1",
+                )
+                assert "已创建群投票 #2：满意度" in numeric_poll
+                numeric_vote = _replay(
+                    service_a, channel_a, server, "numeric-vote", ACCOUNT_A, GROUP_A, "poll-member",
+                    "/投票 2 1",
+                )
+                assert "已记录你的投票" in numeric_vote
+                numeric_results = _replay(
+                    service_a, channel_a, server, "numeric-results", ACCOUNT_A, GROUP_A, "poll-creator",
+                    "/投票 2",
+                )
+                assert "1. 5 — 1 票" in numeric_results
+                assert "5. 1 — 0 票" in numeric_results
+                assert "参与人数：1" in numeric_results
             finally:
                 server.shutdown()
                 server_thread.join()

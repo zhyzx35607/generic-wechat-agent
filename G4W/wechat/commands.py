@@ -68,7 +68,7 @@ def help_text() -> str:
 
 _GROUP_POLL_USAGE = (
     "用法：/投票 <问题> <选项一>｜<选项二> 创建投票；"
-    "/投票 <编号> <选项编号或选项内容> 投票；/投票 <编号> 查看结果。"
+    "/投票 <编号> <选项编号或选项内容> 投票（纯数字按选项编号）；/投票 <编号> 查看结果。"
 )
 
 
@@ -99,7 +99,7 @@ def _execute_group_poll(service, binding: dict, arguments: str) -> str:
         )
         return (
             f"✅ 已创建群投票 #{poll['id']}：{poll['question']}\n{option_lines}\n"
-            f"投票：/投票 {poll['id']} <选项编号或选项内容>\n"
+            f"投票：/投票 {poll['id']} <选项编号或选项内容>（纯数字按选项编号）\n"
             f"查看结果：/投票 {poll['id']}"
         )
 

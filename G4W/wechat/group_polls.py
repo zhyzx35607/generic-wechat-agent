@@ -149,12 +149,12 @@ class GroupPollStore:
 
 def _option_index(option: Any, options: list[str]) -> int | None:
     if isinstance(option, str):
-        if option in options:
-            return options.index(option)
         text = option.strip()
         if text.isdecimal():
             number = int(text)
             return number - 1 if 1 <= number <= len(options) else None
+        if text in options:
+            return options.index(text)
         return None
     if isinstance(option, int) and not isinstance(option, bool):
         return option - 1 if 1 <= option <= len(options) else None
