@@ -5,6 +5,7 @@ from pathlib import Path
 
 from G4W.knowledge.commands import handle_kb_command
 from G4W.wechat.group_digest import create_group_digest
+from G4W.wechat.group_search import create_group_search
 
 
 SHANGHAI = timezone(timedelta(hours=8), name="Asia/Shanghai")
@@ -32,6 +33,7 @@ COMMAND_GROUPS = [
     ("👥", "群聊配置", [
         ("🔔", "/群唤醒 status|mention|reply|keyword <词1,词2>|always|off", "查看或设置当前群的唤醒方式（请由群管理员使用）"),
         ("📝", "/群摘要 YYYY-MM-DD [YYYY-MM-DD]", "导出当前群指定日期范围内已记录的消息摘要"),
+        ("🔎", "/群搜 <关键词> YYYY-MM-DD [YYYY-MM-DD]", "搜索当前群指定日期范围内已记录的消息"),
     ]),
     ("⚡️", "能力", [
         ("🤖", "/model", "查看当前模型"),
@@ -371,6 +373,16 @@ class CommandRouter:
                 return create_group_digest(
                     messages, account_id, group_id, args, self.service.config.state_dir,
                 )
+            except ValueError as error:
+                return str(error)
+        if name == "群搜":
+            account_id = str(binding.get("accountId") or "").strip()
+            group_id = str(binding.get("groupId") or "").strip()
+            if not account_id or not group_id:
+                return "⚠️ 此命令仅群聊可用；当前消息未携带群 ID。"
+            messages = self.service.group_messages.list_for_group(account_id, group_id)
+            try:
+                return create_group_search(messages, account_id, group_id, args)
             except ValueError as error:
                 return str(error)
         if name == "switch":
