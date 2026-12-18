@@ -35,6 +35,7 @@ COMMAND_GROUPS = [
         ("🗳️", "/投票 <问题> <选项一>｜<选项二> | /投票 <编号> [选项]", "创建群投票、投票或查看结果"),
         ("📝", "/群摘要 YYYY-MM-DD [YYYY-MM-DD]", "导出当前群指定日期范围内已记录的消息摘要"),
         ("🔎", "/群搜 <关键词> YYYY-MM-DD [YYYY-MM-DD]", "搜索当前群指定日期范围内已记录的消息"),
+        ("🌐", "/翻译 <目标语言> [原文]", "翻译明确提供的原文或当前引用正文"),
     ]),
     ("⚡️", "能力", [
         ("🤖", "/model", "查看当前模型"),
@@ -458,6 +459,30 @@ class CommandRouter:
                 return str(error)
         if name == "投票":
             return _execute_group_poll(self.service, binding, args)
+        if name == "翻译":
+            if not str(binding.get("groupId") or "").strip():
+                return "⚠️ 此命令仅群聊可用；当前消息未携带群 ID。"
+            parts = args.split(maxsplit=1)
+            if not parts:
+                return "用法：/翻译 <目标语言> [原文]；也可引用一条可读消息后只提供目标语言。"
+            target_language = parts[0].strip()
+            source_text = parts[1].strip() if len(parts) > 1 else ""
+            if not source_text:
+                quote = binding.get("quotedMessage")
+                source_text = str(quote.get("text") or "").strip() if isinstance(quote, dict) else ""
+            if not source_text:
+                quote = binding.get("quotedMessage")
+                if isinstance(quote, dict) and quote.get("contentType") == "non_text":
+                    return "当前引用内容不是文字消息，请引用一条文字消息，或直接粘贴要翻译的正文。"
+                if isinstance(quote, dict):
+                    return "无法读取当前引用消息的正文，请复制粘贴原文，或改为引用一条文字消息。"
+                return "没有可翻译的原文，请直接提供正文，或引用一条文字消息后发送 /翻译 <目标语言>。"
+            return self.service.controller.translate_text(
+                sender_id,
+                target_language,
+                source_text,
+                binding=binding,
+            )
         if name == "switch":
             return "Conductor版每个微信用户固定使用唯一主会话，不再切换到其他用户会话。"
         if name == "turn":

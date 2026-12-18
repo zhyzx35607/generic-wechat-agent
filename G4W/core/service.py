@@ -580,6 +580,7 @@ class G4WService:
                     command_binding = {
                         **binding,
                         "groupId": str(command_payload.get("groupId") or "").strip(),
+                        "quotedMessage": command_payload.get("quotedMessage"),
                     }
                     self.conversations.append(
                         binding["senderId"], "User", command_text,

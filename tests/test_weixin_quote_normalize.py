@@ -97,7 +97,9 @@ def test_normalize_keeps_unavailable_quote_empty_without_inventing_content(tmp_p
     )
 
     assert normalized["text"] == "My reply"
-    assert normalized["quotedMessage"] == {"text": "", "senderId": "", "messageId": "quoted-server-id", "title": ""}
+    assert normalized["quotedMessage"] == {
+        "text": "", "senderId": "", "messageId": "quoted-server-id", "title": "", "contentType": "unavailable",
+    }
 
 
 def test_normalize_does_not_mix_multiple_reference_candidates(tmp_path):
@@ -132,6 +134,7 @@ def test_normalize_does_not_mix_multiple_reference_candidates(tmp_path):
         "senderId": "",
         "messageId": "first-id",
         "title": "First title",
+        "contentType": "unavailable",
     }
 
 

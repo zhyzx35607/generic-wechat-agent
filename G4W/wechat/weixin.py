@@ -369,12 +369,24 @@ class WeixinChannel:
             quoted_text = str((referenced_item.get("text_item") or {}).get("text") or "").strip()
             if not quoted_text:
                 quoted_text = str((referenced_item.get("voice_item") or {}).get("text") or "").strip()
+            try:
+                referenced_type = int(referenced_item.get("type", 0) or 0)
+            except (TypeError, ValueError):
+                referenced_type = 0
+            if not quoted_text and referenced_type == 1:
+                quoted_content_type = "unreadable"
+            elif not quoted_text and referenced_type:
+                quoted_content_type = "non_text"
+            elif not quoted_text:
+                quoted_content_type = "unavailable"
             quoted_message = {
                 "text": quoted_text,
                 "senderId": _quoted_sender_id(reference, referenced_item),
                 "messageId": server_id or item_id,
                 "title": str(reference.get("title") or "").strip(),
             }
+            if not quoted_text:
+                quoted_message["contentType"] = quoted_content_type
             break
         attachments = extract_attachments(items)
         if not text and not attachments and quoted_message is None:

@@ -258,6 +258,7 @@ def test_normalize_does_not_borrow_author_or_mentions_from_later_reference(chann
 
     assert normalized["quotedMessage"] == {
         "text": "", "senderId": "", "messageId": "first-id", "title": "First title",
+        "contentType": "unavailable",
     }
     assert normalized["mentionedUserIds"] == []
     assert "botMentioned" not in normalized
