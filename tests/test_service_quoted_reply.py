@@ -225,6 +225,9 @@ def test_group_trigger_only_filters_configured_groups_and_keeps_bookkeeping(serv
     assert service.events.find_by_dedupe_key(
         "wechat.user_message:account-1:ignored-group-message"
     ) is None
+    assert [item["text"] for item in service.group_messages.list_for_group("account-1", "configured-room")] == [
+        "今天工作代码调试",
+    ]
 
     matching = inbound("matching-group-message", "I need HELP", None) | {
         "groupId": "configured-room",
@@ -268,6 +271,8 @@ def test_group_trigger_commands_use_event_group_without_persisting_it(service_ru
     assert service.group_triggers.get("room-a")["wake_words"] == ["猫"]
     assert service.group_triggers.get("room-b")["trigger_mode"] == "always"
     assert "groupId" not in service.conversations.get_binding(binding_key)
+    assert service.group_messages.list_for_group("account-1", "room-a") == []
+    assert service.group_messages.list_for_group("account-1", "room-b") == []
 
 
 def test_commands_attachments_and_resource_pickup_bypass_group_trigger_gate(service_runtime):
