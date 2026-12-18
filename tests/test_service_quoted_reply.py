@@ -135,6 +135,28 @@ def test_readable_quote_context_stays_with_its_message(service_runtime):
     assert [message["text"] for message in channel.sent] == ["模型答复", "模型答复"]
 
 
+def test_command_binding_forwards_quoted_message(service_runtime):
+    service, _, _ = service_runtime
+    captured = {}
+
+    def capture_command(binding, text):
+        captured["binding"] = binding
+        captured["text"] = text
+        return "翻译已处理"
+
+    service.commands.execute = capture_command
+    quote = {"text": "Quoted words", "title": "Quote summary", "messageId": "quoted-id"}
+    service._enqueue_inbound(
+        inbound("quoted-command", "/翻译 中文", quote) | {"groupId": "group-1"}
+    )
+
+    service.process_events()
+
+    assert captured["text"] == "/翻译 中文"
+    assert captured["binding"]["groupId"] == "group-1"
+    assert captured["binding"]["quotedMessage"] == quote
+
+
 def test_unreadable_quote_does_not_defer_a_busy_round_reply(service_runtime):
     service, channel, sessions = service_runtime
     session = service.controller.session("sender-1")

@@ -1,5 +1,9 @@
 import json
+import os
 import re
+import subprocess
+import sys
+import tempfile
 import threading
 import time
 from copy import deepcopy
@@ -943,6 +947,62 @@ class G4WController:
 
     def handle_user_message(self, binding: dict, text: str) -> str:
         return self.handle_events(binding, [{"type": "wechat.user_message", "payload": {"text": text}}])
+
+    def translate_text(self, sender_id: str, target_language: str, source_text: str, binding: dict | None = None) -> str:
+        try:
+            resolved_binding = self._binding_for_sender(sender_id)
+        except (AttributeError, KeyError):
+            resolved_binding = {}
+        requested_model = (
+            resolved_binding.get("conductorModel")
+            or (binding or {}).get("conductorModel")
+            or self.config.conductor_model
+        )
+        request = {
+            "modelName": requested_model,
+            "modelNo": int(self.config.model_no or 0),
+            "targetLanguage": str(target_language or "").strip(),
+            "sourceText": str(source_text or ""),
+        }
+        main_dir = Path(__file__).resolve().parents[2]
+        ga_app_dir = main_dir.parent / "app"
+        python_path = os.pathsep.join(filter(None, (
+            str(main_dir),
+            str(ga_app_dir),
+            os.environ.get("PYTHONPATH", ""),
+        )))
+        env = {**os.environ, "PYTHONPATH": python_path}
+        try:
+            with tempfile.TemporaryDirectory(prefix="G4W-translation-") as temp_dir:
+                temp_path = Path(temp_dir)
+                request_path = temp_path / "request.json"
+                result_path = temp_path / "result.json"
+                request_path.write_text(json.dumps(request, ensure_ascii=False), encoding="utf-8")
+                result = subprocess.run(
+                    [
+                        sys.executable,
+                        "-m",
+                        "G4W.agents.translation_runner",
+                        "--request",
+                        str(request_path),
+                        "--result",
+                        str(result_path),
+                    ],
+                    cwd=temp_dir,
+                    env=env,
+                    capture_output=True,
+                    text=True,
+                    timeout=180,
+                )
+                if result.returncode != 0:
+                    return "⚠️ 翻译暂时失败，请稍后重试。"
+                translated = json.loads(result_path.read_text(encoding="utf-8")).get("text")
+                translated = str(translated or "").strip()
+                if not translated:
+                    return "⚠️ 翻译暂时失败，请稍后重试。"
+                return f"🌐 {target_language}译文：\n{translated}"
+        except (OSError, subprocess.SubprocessError, ValueError):
+            return "⚠️ 翻译暂时失败，请稍后重试。"
 
     def handle_worker_result(self, binding: dict, worker_id: str, result: dict) -> str:
         return self.handle_events(binding, [{"type": "worker.completed", "payload": {"workerId": worker_id, "result": result}}])
