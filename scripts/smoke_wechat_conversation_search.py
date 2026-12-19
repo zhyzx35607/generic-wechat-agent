@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 from pathlib import Path
@@ -13,6 +14,7 @@ from datetime import datetime
 from zoneinfo import ZoneInfo
 
 import smoke_wechat_digest as replay_support
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 
 SENDER_A = "smoke-wechat-search-user-a"
@@ -70,6 +72,70 @@ def outbound_record(call: dict, message_by_context: dict[str, dict]) -> dict:
         "实际发送文本": "\n".join(text for text in sent_texts if text),
         "HTTP 状态": call.get("httpStatus"),
         "协议响应": call.get("response"),
+    }
+
+
+def verify_persisted_history(root: Path) -> dict:
+    from G4W.memory.conversation import ConversationStore
+
+    memory_root = root / "state" / "memory"
+    store = ConversationStore(memory_root / "conversations", memory_root)
+    histories = {
+        "A": store.chat_digest_messages(replay_support.ACCOUNT_ID, SENDER_A),
+        "B": store.chat_digest_messages(replay_support.ACCOUNT_ID, SENDER_B),
+    }
+    user_messages = {
+        session: [
+            item for item in history
+            if str(item.get("role") or "").casefold() == "user"
+        ]
+        for session, history in histories.items()
+    }
+    texts_a = [str(item.get("text") or "") for item in user_messages["A"]]
+    texts_b = [str(item.get("text") or "") for item in user_messages["B"]]
+    assert len(texts_a) == 2, texts_a
+    assert len(texts_b) == 1, texts_b
+    assert sum(SEARCH_TERM in text for text in texts_a) == 2, texts_a
+    assert sum(SEARCH_TERM in text for text in texts_b) == 1, texts_b
+    assert all(A_NEWER_MARKER not in text and A_OLDER_MARKER not in text for text in texts_b), texts_b
+    assert all(B_MARKER not in text for text in texts_a), texts_a
+    assert all(
+        not str(item.get("text") or "").startswith("/")
+        for history in histories.values()
+        for item in history
+    ), histories
+    assert all(
+        NO_MATCH_TERM not in str(item.get("text") or "")
+        for history in histories.values()
+        for item in history
+    ), histories
+
+    transcript_evidence = {}
+    for session, sender_id in (("A", SENDER_A), ("B", SENDER_B)):
+        transcript_path = store.transcript_path(sender_id)
+        transcript_bytes = transcript_path.read_bytes()
+        transcript = transcript_bytes.decode("utf-8")
+        assert transcript_bytes, transcript_path
+        if session == "A":
+            assert f"/查找 {SEARCH_TERM}" in transcript, transcript_path
+            assert f"/查找 {NO_MATCH_TERM}" in transcript, transcript_path
+        else:
+            assert f"/查找 {SEARCH_TERM}" in transcript, transcript_path
+        transcript_evidence[session] = {
+            "文件": str(transcript_path.relative_to(root)),
+            "字节数": len(transcript_bytes),
+            "SHA256": hashlib.sha256(transcript_bytes).hexdigest(),
+            "可检索用户消息数": len(user_messages[session]),
+            "原始记录含查找命令": True,
+            "检索结果排除命令": True,
+        }
+
+    return {
+        "存储来源": "真实 G4WService 写入的本地会话 transcript，服务退出后重新打开 ConversationStore 复读",
+        "会话A": transcript_evidence["A"],
+        "会话B": transcript_evidence["B"],
+        "跨会话隔离已复核": True,
+        "无结果关键词未出现在可检索记录": True,
     }
 
 
@@ -371,6 +437,7 @@ def replay(root: Path, *, include_context: bool = False) -> dict:
             process.send_signal(signal.SIGINT)
             assert process.wait(timeout=10) == 0
             assert (root / "stopped").exists()
+            storage_evidence = verify_persisted_history(root)
             return {
                 "command": f"/查找 {SEARCH_TERM}",
                 "searchScenarios": search_scenarios,
@@ -395,6 +462,7 @@ def replay(root: Path, *, include_context: bool = False) -> dict:
                     for message in all_messages
                 ],
                 "发送请求记录": send_records,
+                "本地存储复核": storage_evidence,
                 "assertions": {
                     "oneToOneSessionsIsolated": True,
                     "chineseKeywordLinksAndTimesReturned": True,
@@ -407,6 +475,9 @@ def replay(root: Path, *, include_context: bool = False) -> dict:
                     "searchCommandExcludedFromResults": True,
                     "repeatSearchDidNotIndexItsOwnCommand": True,
                     "crossSessionContentExcluded": True,
+                    "persistedTranscriptsReadBack": True,
+                    "storedSearchCommandsExcluded": True,
+                    "persistedNoMatchScenarioVerified": True,
                     "contextExpansion": include_context,
                     "contextSearchResultsAreSessionScoped": include_context,
                     "contextResultsInvalidatedByNewSearch": include_context,

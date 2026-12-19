@@ -3,8 +3,8 @@
 ## 范围与基线
 
 - 被复审提交：`0020fc0`（`feat(continuous_business_upgrades): 在当前微信会话中查找机器人已接收的消息`）。
-- 本文记录提交 `0020fc0` 的实际差异、CI 工作流命令执行结果和离线协议烟测断言。
-- 复审期间没有修改业务实现；仅补充 `tests/test_chat_digest_command.py` 的群聊正向高信号覆盖和本证据文档。
+- 本文记录提交 `0020fc0` 的实际差异、CI 工作流命令执行结果和离线协议烟测断言；第三轮另补充了服务退出后的本地 transcript 复读验证。
+- 本轮未修改业务实现；新增验证只使用本地合成消息，并由 `G4WService` 写入临时会话存储。
 
 ## `0020fc0` 实际代码差异
 
@@ -83,33 +83,37 @@
 
 ## CI 工作流本地执行记录
 
-按 `.github/workflows/ci.yml` 的原顺序执行，所有命令均退出码 `0`：
+使用临时 Python 3.12 虚拟环境（避免系统 Python 的 PEP 668 限制），按 `.github/workflows/ci.yml` 原顺序执行以下原样命令；全部退出码均为 `0`：
 
 ```text
-python -m pip install --upgrade pip                         PASS (pip 26.3.1)
-pip install -e '.[dev]'                                    PASS
-ruff check .                                                PASS (All checks passed!)
-python tools/check_public_tree.py                           PASS (public tree check passed)
-python scripts/smoke_reply_quote_context.py                 PASS
-python scripts/smoke_wechat_group_poll.py                   PASS
-python scripts/smoke_conversation_followup.py               PASS
-python scripts/smoke_conversation_export.py                 PASS
-python scripts/smoke_conversation_markdown_export.py        PASS
-python scripts/smoke_conversation_search.py                 PASS
-python scripts/smoke_conversation_message_search.py         PASS
-python scripts/smoke_conversation_daily_digest.py            PASS
-python scripts/smoke_wechat_chat_digest.py                  PASS
-python scripts/smoke_wechat_conversation_search.py           PASS
-python scripts/smoke_message_bookmarks.py                   PASS
-python scripts/smoke_conversation_message_bookmarks.py       PASS
-python scripts/smoke_conversation_notes.py                   PASS
-python scripts/smoke_handoff_export.py                       PASS
-python scripts/smoke_unanswered_triage.py                    PASS
-pytest -v                                                   PASS
-python -m benchmarks.long_horizon_eval --check               PASS
+python -m pip install --upgrade pip
+pip install -e '.[dev]'
+ruff check .
+python tools/check_public_tree.py
+python scripts/smoke_reply_quote_context.py
+python scripts/replay_quoted_translation.py
+python scripts/smoke_wechat_group_poll.py
+python scripts/smoke_conversation_followup.py
+python scripts/smoke_conversation_export.py
+python scripts/smoke_conversation_markdown_export.py
+python scripts/smoke_conversation_search.py
+python scripts/smoke_conversation_message_search.py
+python scripts/smoke_conversation_daily_digest.py
+python scripts/smoke_wechat_chat_digest.py
+python scripts/smoke_wechat_session_markdown_export.py
+python scripts/smoke_wechat_conversation_search.py
+python scripts/replay_session_search.py
+python scripts/smoke_wechat_search_context.py
+python scripts/smoke_message_bookmarks.py
+python scripts/smoke_conversation_message_bookmarks.py
+python scripts/smoke_conversation_notes.py
+python scripts/smoke_handoff_export.py
+python scripts/smoke_unanswered_triage.py
+pytest -v
+python -m benchmarks.long_horizon_eval --check
 ```
 
-本次复审还执行了 `git diff --check`、`python tools/check_public_tree.py` 和公开树/秘密脱敏检查，均通过；工作树中没有提交真实 token、密钥、上下文令牌或原始个人数据。
+`pytest -v` 结果为 `613 passed, 1 warning`；长程评估结果为 `100` 个场景通过。除此之外，本轮还执行 `git diff --check`、`python tools/check_public_tree.py` 和提交差异秘密扫描；均通过。未提交真实 token、密钥、上下文令牌或原始个人数据。
 
 ## CI 烟测：两个隔离私聊和真实发送请求
 
@@ -127,24 +131,54 @@ python -m benchmarks.long_horizon_eval --check               PASS
 - 协议响应 `{"ret": 0}`；
 - 返回正文包含匹配条数、倒序结果、无匹配提示，且不包含另一会话内容或 `/查找` 指令本身。
 
-最近一次单独执行 `python scripts/smoke_wechat_conversation_search.py` 的关键结果如下：
+第三轮 `python scripts/smoke_wechat_conversation_search.py` 回放结束后，服务已退出；烟测随即重新创建 `ConversationStore`，从实际落盘的临时本地 transcript 复读并核对 `chat_digest_messages` 投影。以下摘要对应 `/tmp/ci-wechat-session-search-round3.log` 中的 CI 回放记录，可用 transcript 字节数和 SHA-256 复核文件身份：
 
 ```json
 {
+  "本地存储复核": {
+    "存储来源": "真实 G4WService 写入的本地合成会话 transcript；服务退出后重新打开 ConversationStore 复读",
+    "会话A": {
+      "文件": "state/memory/conversations/smoke-wechat-search-user-a/transcript.md",
+      "字节数": 9719,
+      "SHA256": "c83fd4a62a88722b4990c55c3ff595d93bb63b15a0d6a4c7abc6397a01d7ed36",
+      "可检索用户消息数": 2,
+      "原始记录含查找命令": true,
+      "检索结果排除命令": true
+    },
+    "会话B": {
+      "文件": "state/memory/conversations/smoke-wechat-search-user-b/transcript.md",
+      "字节数": 2311,
+      "SHA256": "351feeb10e8fa631d8f1e7a9a60763764c9fff52fce8aaa01e48987f9a722ebb",
+      "可检索用户消息数": 1,
+      "原始记录含查找命令": true,
+      "检索结果排除命令": true
+    },
+    "跨会话隔离已复核": true,
+    "无结果关键词未出现在可检索记录": true
+  },
   "assertions": {
     "oneToOneSessionsIsolated": true,
     "chineseKeywordLinksAndTimesReturned": true,
+    "senderNamesReturned": true,
+    "singleDateFilter": true,
+    "inclusiveDateRangeFilter": true,
+    "resultLimit": true,
     "matchesOrderedNewestFirst": true,
     "noMatchReported": true,
     "searchCommandExcludedFromResults": true,
     "repeatSearchDidNotIndexItsOwnCommand": true,
     "crossSessionContentExcluded": true,
-    "outboundProtocolRequestsObserved": 15
+    "persistedTranscriptsReadBack": true,
+    "storedSearchCommandsExcluded": true,
+    "persistedNoMatchScenarioVerified": true,
+    "outboundProtocolRequestsObserved": 33
   },
   "boundary": "仅验证本地合成消息经真实 G4WService、iLink 协议夹具和发件箱的离线回放；不代表真实微信平台接受或验收。"
 }
 ```
 
+会话 A 的原始 transcript 包含两次 `/查找 会议` 和 `/查找 不存在的离线检索词`，会话 B 的原始 transcript 包含 `/查找 会议`；复读后的检索投影分别只含 2 条和 1 条普通用户消息。检索命令虽然保留在原始记录中，但不进入可搜索消息；关键词 `不存在的离线检索词` 未出现在任一会话的可检索记录中。回放正文、发送方和协议令牌均为合成/脱敏数据，不能作为真实微信聊天记录或平台验收证明。
+
 ## 结论
 
-`0020fc0` 已满足当前会话 `/查找` 的私聊、群聊、隔离、匹配、排序、指令排除、无匹配和历史不可用边界；本次仅增加证据与群聊正向测试，没有为复审改变业务行为。
+`0020fc0` 已满足当前会话 `/查找` 的私聊、群聊、隔离、匹配、排序、指令排除、无匹配和历史不可用边界；本轮增加服务停止后读取已落盘会话记录的复核证据，没有改变业务行为。回放只证明本地合成会话路径，不代表真实微信平台验收。
