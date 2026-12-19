@@ -3,7 +3,7 @@ from types import SimpleNamespace
 import pytest
 
 from G4W.memory.conversation import ConversationStore
-from G4W.wechat.commands import CommandRouter, help_text
+from G4W.wechat.commands import CommandRouter, SessionMarkdownExport, help_text
 
 
 def make_router(tmp_path):
@@ -85,6 +85,65 @@ def test_command_accepts_recent_count_arguments(tmp_path):
 
     assert "最近一条讨论" in reply
     assert "前一条讨论" not in reply
+
+
+def test_session_markdown_export_defaults_to_latest_fifty_messages(tmp_path):
+    router, conversations, binding = make_router(tmp_path)
+    for index in range(55):
+        append_message(
+            conversations,
+            f"导出消息 {index}。",
+            f"2026-12-17T00:{index // 60:02}:{index % 60:02}+08:00",
+        )
+
+    result = router.execute(binding, "/导出会话")
+
+    assert isinstance(result, SessionMarkdownExport)
+    assert "导出消息 4。" not in result.content
+    assert "导出消息 5。" in result.content
+    assert "导出消息 54。" in result.content
+    assert result.content.startswith("# 当前会话记录\n")
+
+
+def test_session_markdown_export_accepts_recent_count_and_isolates_scope(tmp_path):
+    router, conversations, binding = make_router(tmp_path)
+    group_binding = {**binding, "groupId": "group-a"}
+    append_message(conversations, "群内较早记录。", "2026-12-17T10:00:00+08:00", group_id="group-a")
+    append_message(
+        conversations,
+        "群内最近用户消息。",
+        "2026-12-17T10:01:00+08:00",
+        group_id="group-a",
+    )
+    append_message(
+        conversations,
+        "群内最近助手消息。",
+        "2026-12-17T10:02:00+08:00",
+        group_id="group-a",
+        role="Assistant",
+    )
+    append_message(conversations, "其他群记录。", group_id="group-b")
+    append_message(conversations, "私聊记录。")
+    append_message(conversations, "其他账号记录。", account_id="account-b", group_id="group-a")
+    append_message(conversations, "其他发送者记录。", sender_id="sender-b", group_id="group-a")
+
+    result = router.execute(group_binding, "/导出会话 最近2条")
+
+    assert isinstance(result, SessionMarkdownExport)
+    assert "群内较早记录" not in result.content
+    assert "群内最近用户消息" in result.content
+    assert "群内最近助手消息" in result.content
+    for excluded in ("其他群记录", "私聊记录", "其他账号记录", "其他发送者记录"):
+        assert excluded not in result.content
+
+
+@pytest.mark.parametrize("arguments", ["最近0条", "最近201条", "最近-1条", "最近abc条"])
+def test_session_markdown_export_rejects_out_of_bounds_or_malformed_count(tmp_path, arguments):
+    router, _, binding = make_router(tmp_path)
+
+    reply = router.execute(binding, f"/导出会话 {arguments}")
+
+    assert reply == "用法：/导出会话 [最近N条]（N 为 1～200，默认 50）"
 
 
 def test_command_filters_single_day_inclusive_of_shanghai_day_boundaries(tmp_path):

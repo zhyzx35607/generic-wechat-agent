@@ -1,6 +1,7 @@
 import hashlib
 import json
 import re
+from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
@@ -12,6 +13,11 @@ from G4W.wechat.group_search import create_group_search
 
 
 SHANGHAI = timezone(timedelta(hours=8), name="Asia/Shanghai")
+
+
+@dataclass(frozen=True)
+class SessionMarkdownExport:
+    content: str
 
 
 COMMAND_GROUPS = [
@@ -42,6 +48,7 @@ COMMAND_GROUPS = [
     ]),
     ("⚡️", "能力", [
         ("📝", "/对话整理 [最近N条 | YYYY-MM-DD [YYYY-MM-DD]]", "整理当前对话的摘要、待办与关键结论（默认最近50条）"),
+        ("📤", "/导出会话 [最近N条]", "将当前会话最近消息导出为 Markdown（默认最近50条）"),
         ("🔎", "/查找 <关键词>", "查找当前会话中用户发送的消息"),
         ("🧩", "/上下文 <编号>", "展开当前会话查找结果的前后消息"),
         ("🤖", "/model", "查看当前模型"),
@@ -183,6 +190,30 @@ _CONVERSATION_HISTORY_UNAVAILABLE = (
     "⚠️ 当前会话历史记录暂不可用，无法查找或展开上下文。仅能检索机器人已接收并仍保留的当前会话消息，"
     "不会读取其他会话或补取微信历史。"
 )
+_SESSION_EXPORT_USAGE = "用法：/导出会话 [最近N条]（N 为 1～200，默认 50）"
+_SESSION_EXPORT_RECENT_ARGUMENT = re.compile(r"(?:([0-9]{1,3})|最近\s*([0-9]{1,3})\s*条)\Z")
+
+
+def _session_export_timestamp(value: object) -> datetime | None:
+    if isinstance(value, datetime):
+        timestamp = value
+    elif isinstance(value, str) and value.strip():
+        try:
+            timestamp = datetime.fromisoformat(value.strip().replace("Z", "+00:00"))
+        except ValueError:
+            return None
+    else:
+        return None
+    if timestamp.tzinfo is None or timestamp.utcoffset() is None:
+        timestamp = timestamp.replace(tzinfo=SHANGHAI)
+    return timestamp.astimezone(SHANGHAI)
+
+
+def _render_session_markdown(messages: list[tuple[datetime, str, str]]) -> str:
+    lines = ["# 当前会话记录", ""]
+    for timestamp, sender, text in messages:
+        lines.extend([f"## {timestamp:%Y-%m-%d %H:%M:%S} · {sender}", "", text, ""])
+    return "\n".join(lines).rstrip() + "\n"
 
 
 def _format_conversation_context(
@@ -471,11 +502,48 @@ class CommandRouter:
         self.service = service
         self._conversation_search_results = {}
 
-    def execute(self, binding: dict, text: str) -> str:
+    def execute(self, binding: dict, text: str) -> str | SessionMarkdownExport:
         parsed = parse_command(text)
         if not parsed:
             return ""
         name, args = parsed
+        if name == "导出会话":
+            if not args:
+                count = 50
+            else:
+                match = _SESSION_EXPORT_RECENT_ARGUMENT.fullmatch(args)
+                if not match:
+                    return _SESSION_EXPORT_USAGE
+                count = int(match.group(1) or match.group(2))
+                if not 1 <= count <= 200:
+                    return _SESSION_EXPORT_USAGE
+
+            account_id = str(binding.get("accountId") or "").strip()
+            sender_id = str(binding.get("senderId") or "").strip()
+            group_id = str(binding.get("groupId") or "").strip()
+            if not account_id or not sender_id:
+                return "无法确定当前会话，请从微信会话重新发送 /导出会话。"
+            try:
+                history = self.service.conversations.chat_digest_messages(account_id, sender_id, group_id)
+            except Exception:
+                return "⚠️ 当前会话历史记录暂不可用，无法导出。"
+
+            messages = []
+            for message in history:
+                if not isinstance(message, dict):
+                    continue
+                role = str(message.get("role") or "").casefold()
+                text_value = message.get("text")
+                timestamp = _session_export_timestamp(message.get("timestamp"))
+                if role not in ("user", "assistant") or not isinstance(text_value, str) or timestamp is None:
+                    continue
+                messages.append((timestamp, "用户" if role == "user" else "助手", text_value))
+            messages.sort(key=lambda item: item[0])
+            messages = messages[-count:]
+            if not messages:
+                return "当前会话没有可导出的已记录消息，未生成文件。"
+
+            return SessionMarkdownExport(_render_session_markdown(messages))
         if name == "对话整理":
             account_id = str(binding.get("accountId") or "").strip()
             sender_id = str(binding.get("senderId") or "").strip()
