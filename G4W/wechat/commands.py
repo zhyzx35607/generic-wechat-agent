@@ -4,6 +4,7 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 from G4W.knowledge.commands import handle_kb_command
+from generic_wechat_agent.conversation_search import search_messages
 from G4W.wechat.chat_digest import create_chat_digest
 from G4W.wechat.group_digest import create_group_digest
 from G4W.wechat.group_search import create_group_search
@@ -40,6 +41,7 @@ COMMAND_GROUPS = [
     ]),
     ("⚡️", "能力", [
         ("📝", "/对话整理 [最近N条 | YYYY-MM-DD [YYYY-MM-DD]]", "整理当前对话的摘要、待办与关键结论（默认最近50条）"),
+        ("🔎", "/查找 <关键词>", "查找当前会话中用户发送的消息"),
         ("🤖", "/model", "查看当前模型"),
         ("🤖", "/model <id>", "切换到指定模型"),
         ("❓", "/help", "显示当前微信可用指令"),
@@ -136,6 +138,34 @@ def _format_group_poll_results(poll: dict | None) -> str:
     lines = [f"📊 投票 #{poll['id']}：{poll['question']}"]
     lines.extend(f"{index}. {item['option']} — {item['count']} 票" for index, item in enumerate(tally, start=1))
     lines.append(f"参与人数：{poll.get('participant_count', 0)}。")
+    return "\n".join(lines)
+
+
+def _format_conversation_search_results(keyword: str, sender_name: str, results: list[dict]) -> str:
+    safe_keyword = re.sub(r"[\r\n\t\x00-\x1f\x7f]+", " ", keyword).strip()
+    scope_note = "仅检索机器人已接收并仍保留的当前会话用户消息，不包含未留存或其他会话内容。"
+    if not results:
+        return f"当前会话没有找到包含关键词「{safe_keyword}」的用户消息。\n{scope_note}"
+
+    displayed_results = results[:10]
+    lines = ["🔎 当前会话查找结果（按时间倒序）：", scope_note]
+    for result in displayed_results:
+        created_at = str(result.get("created_at") or "")
+        try:
+            timestamp = datetime.fromisoformat(created_at.replace("Z", "+00:00"))
+            if timestamp.tzinfo is None or timestamp.utcoffset() is None:
+                timestamp = timestamp.replace(tzinfo=SHANGHAI)
+            created_at = timestamp.astimezone(SHANGHAI).strftime("%Y-%m-%d %H:%M:%S")
+        except ValueError:
+            pass
+        snippet = re.sub(r"[\r\n\t\x00-\x1f\x7f]+", " ", str(result.get("snippet") or "")).strip()
+        if len(snippet) > 140:
+            snippet = snippet[:139].rstrip() + "…"
+        lines.append(f"[{created_at}] {sender_name}：{snippet}")
+    if len(results) > len(displayed_results):
+        lines.append("仅显示最新 10 条，更多匹配消息已省略。")
+    else:
+        lines.insert(1, f"匹配消息：{len(displayed_results)} 条")
     return "\n".join(lines)
 
 
@@ -384,6 +414,44 @@ class CommandRouter:
                 return create_chat_digest(messages, args)
             except ValueError as error:
                 return f"无法整理当前对话：{error}"
+        if name == "查找":
+            if not args:
+                return "用法：/查找 <关键词>"
+            account_id = str(binding.get("accountId") or "").strip()
+            sender_id = str(binding.get("senderId") or "").strip()
+            group_id = str(binding.get("groupId") or "").strip()
+            if not account_id or not sender_id:
+                return "无法确定当前对话，请从微信会话重新发送 /查找 <关键词>。"
+            conversations = getattr(self.service, "conversations", None)
+            read_history = getattr(conversations, "chat_digest_messages", None)
+            if not callable(read_history):
+                return "⚠️ 当前会话历史记录暂不可用，无法查找。仅能检索机器人已接收并仍保留的当前会话消息，不会读取其他会话或补取微信历史。"
+            try:
+                history = read_history(account_id, sender_id, group_id)
+            except Exception:
+                return "⚠️ 当前会话历史记录暂不可用，无法查找。仅能检索机器人已接收并仍保留的当前会话消息，不会读取其他会话或补取微信历史。"
+            if not isinstance(history, list):
+                return "⚠️ 当前会话历史记录暂不可用，无法查找。仅能检索机器人已接收并仍保留的当前会话消息，不会读取其他会话或补取微信历史。"
+            messages = [
+                {
+                    "role": "customer",
+                    "text": message.get("text") or "",
+                    "created_at": message.get("timestamp") or "",
+                }
+                for message in history
+                if isinstance(message, dict)
+                and str(message.get("role") or "").casefold() == "user"
+            ]
+            results = search_messages(
+                [{"id": "current-session", "follower_id": "用户", "messages": messages}],
+                args,
+                limit=11,
+                context_window=0,
+            )
+            profile_reader = getattr(getattr(self.service, "controller", None), "identity_profile", None)
+            profile = profile_reader(sender_id) if callable(profile_reader) else {}
+            sender_name = str(profile.get("userName") or "你") if isinstance(profile, dict) else "你"
+            return _format_conversation_search_results(args, sender_name, results)
         sender_id = binding["senderId"]
         binding_key = self.service.conversations.binding_key(binding["accountId"], sender_id)
         if name == "help":
