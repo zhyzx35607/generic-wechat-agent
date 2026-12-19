@@ -880,6 +880,7 @@ python scripts/smoke_conversation_notes.py
   ruff check .
   python tools/check_public_tree.py
   python scripts/smoke_reply_quote_context.py
+  python scripts/replay_quoted_translation.py
   python scripts/smoke_wechat_group_poll.py
   python scripts/smoke_conversation_followup.py
   python scripts/smoke_conversation_export.py
@@ -888,6 +889,9 @@ python scripts/smoke_conversation_notes.py
   python scripts/smoke_conversation_message_search.py
   python scripts/smoke_conversation_daily_digest.py
   python scripts/smoke_wechat_chat_digest.py
+  python scripts/smoke_wechat_session_markdown_export.py
+  python scripts/smoke_wechat_conversation_search.py
+  python scripts/smoke_wechat_search_context.py
   python scripts/smoke_message_bookmarks.py
   python scripts/smoke_conversation_message_bookmarks.py
   python scripts/smoke_conversation_notes.py
