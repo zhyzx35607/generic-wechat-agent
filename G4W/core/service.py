@@ -392,6 +392,7 @@ class G4WService:
                 turn=1,
                 round_final=True,
                 source="resource_pickup",
+                group_id=group_id,
             )
             if pickup.get("kind") == "file":
                 self.outbox.prepare_file(
@@ -404,6 +405,7 @@ class G4WService:
                     turn=1,
                     round_final=True,
                     source="resource_pickup",
+                    group_id=group_id,
                 )
             return
         if command and command[0] == "stop" and not message.get("savedAttachments"):
@@ -423,6 +425,7 @@ class G4WService:
                 key, sender_id, message.get("contextToken", ""), result["message"],
                 dedupe_key=f"stop-reply:{message['accountId']}:{message['messageId']}",
                 round_id=f"stop:{message['messageId']}", turn=1, round_final=True, source="command",
+                message_subtype="command-reply", group_id=group_id,
             )
             return
         session = self.controller.sessions.get(sender_id)
@@ -462,8 +465,10 @@ class G4WService:
             {
                 "text": message_text,
                 "userText": raw_user_text,
+                "accountId": message["accountId"],
                 "senderId": sender_id,
-                "groupId": _message_group_id(message),
+                "groupId": group_id,
+                "contextToken": message.get("contextToken", ""),
                 "quotedMessage": quoted_message,
                 "mentionedUserIds": _message_mentioned_user_ids(message),
                 **{
@@ -491,13 +496,20 @@ class G4WService:
                 subtype="user-intervention" if arrived_while_busy else "",
                 message_id=str(message.get("messageId") or ""),
                 parent_round_id=parent_round_id,
+                account_id=message["accountId"],
+                group_id=group_id,
             )
 
         intervention = (
             self.controller.try_intervene(
                 sender_id,
                 event,
-                binding={"bindingKey": key, **(self.conversations.get_binding(key) or {})},
+                binding={
+                    "bindingKey": key,
+                    **(self.conversations.get_binding(key) or {}),
+                    "groupId": group_id,
+                    "contextToken": message.get("contextToken", ""),
+                },
             )
             if event_type == "wechat.user_message" and arrived_while_busy and not quote_unreadable
             else {"accepted": False}
@@ -559,9 +571,21 @@ class G4WService:
                 binding = self.conversations.get_binding(first["bindingKey"])
                 if not binding:
                     raise RuntimeError(f"binding missing: {first['bindingKey']}")
+                first_payload = first.get("payload") or {}
+                binding = {
+                    **binding,
+                    "bindingKey": first["bindingKey"],
+                    "groupId": str(first_payload.get("groupId") or "").strip(),
+                    "contextToken": first_payload.get("contextToken") or binding.get("contextToken", ""),
+                }
                 if first.get("type") == "wechat.user_message" and (first.get("payload") or {}).get("arrivedWhileBusy"):
                     queued = self.events.pending_for_binding(first["bindingKey"], limit=20)
-                    batch = [event for event in queued if event.get("type") == "wechat.user_message" and (event.get("payload") or {}).get("arrivedWhileBusy")]
+                    batch = [
+                        event for event in queued
+                        if event.get("type") == "wechat.user_message"
+                        and (event.get("payload") or {}).get("arrivedWhileBusy")
+                        and str((event.get("payload") or {}).get("groupId") or "").strip() == binding["groupId"]
+                    ]
                     batch.sort(key=lambda event: (str((event.get("payload") or {}).get("receivedAt") or ""), event.get("createdAt", 0)))
                 elif first.get("type") not in ("wechat.user_message", "wechat.command"):
                     queued = [
@@ -584,7 +608,10 @@ class G4WService:
                     }
                     self.conversations.append(
                         binding["senderId"], "User", command_text,
-                        timestamp=command_payload.get("receivedAt", ""), message_id=str(event["id"]),
+                        timestamp=command_payload.get("receivedAt", ""),
+                        subtype="command-request",
+                        message_id=str(command_payload.get("messageId") or event["id"]),
+                        account_id=binding["accountId"], group_id=command_binding["groupId"],
                     )
                     command_reply = self.commands.execute(command_binding, command_text)
                     prefix = format_deferred_reply_batch(command_payload.get("deferredReplies") or []) if command_payload.get("deferredReplies") else ""
@@ -595,14 +622,16 @@ class G4WService:
                             round_final=True, source="command", deferred_prefix=prefix,
                             message_subtype=(
                                 "context-reset-confirmation"
-                                if parsed_command == ("重置上下文", "") else ""
+                                if parsed_command == ("重置上下文", "") else "command-reply"
                             ),
+                            group_id=command_binding["groupId"],
                         )
                     elif prefix:
                         self.outbox.prepare(
                             first["bindingKey"], binding["senderId"], binding.get("contextToken", ""), "",
                             dedupe_key=f"command-deferred:{event['id']}", round_id=event["id"], turn=1,
                             round_final=True, source="command", deferred_prefix=prefix,
+                            message_subtype="command-reply", group_id=command_binding["groupId"],
                         )
                     self.events.mark(event["id"], "done")
                     self.checkins.touch_after_round(first["bindingKey"])
@@ -620,6 +649,7 @@ class G4WService:
                         dedupe_key=f"quote-unavailable:{event['id']}", round_id=event["id"], turn=1,
                         round_final=True, source="quote_unavailable",
                         deferred_prefix=format_deferred_reply_batch(deferred_items) if deferred_items else "",
+                        group_id=str(payload.get("groupId") or "").strip(),
                     )
                     self.events.mark(event["id"], "done")
                     self.checkins.touch_after_round(first["bindingKey"])
@@ -659,6 +689,7 @@ class G4WService:
                             cancel_on_user_activity=(delivery_kind == "checkin"),
                             expires_after_seconds=600 if delivery_kind == "checkin" else 0,
                             message_subtype=message_subtype,
+                            group_id=binding["groupId"],
                         )
                         # A file created in the final Turn has no later Turn
                         # boundary to release it. Queue the final text first,
@@ -718,11 +749,8 @@ class G4WService:
                     f"id={message.get('id', '')} sender={message.get('senderId', '')} reason={stale_reason}"
                 )
                 return True
-            try:
-                latest_binding = self.controller._binding_for_sender(message.get("senderId", ""))
-            except (KeyError, AttributeError):
-                latest_binding = self.conversations.get_binding(message["bindingKey"]) or {}
-            latest_context_token = latest_binding.get("contextToken", "") or message.get("contextToken", "")
+            delivery_binding = self.conversations.get_binding(message["bindingKey"]) or {}
+            latest_context_token = message.get("contextToken", "") or delivery_binding.get("contextToken", "")
             if message.get("kind", "text") == "file":
                 result = self.channel.send_file(
                     message["senderId"], Path(message["filePath"]), latest_context_token,
@@ -753,11 +781,22 @@ class G4WService:
                 if delivered_text:
                     delivered_chunks = result.get("deliveredChunks") or []
                     delivered_at = (delivered_chunks[-1].get("sentAt") if delivered_chunks else time.time())
+                    source = str(message.get("source") or "conductor")
+                    message_subtype = str(message.get("messageSubtype") or "")
+                    if not message_subtype:
+                        if source == "command":
+                            message_subtype = "command-reply"
+                        elif source not in ("conductor", "conductor-intermediate"):
+                            message_subtype = source.replace("_", "-")
+                        elif message.get("deferredKind", "plain_reply") != "plain_reply":
+                            message_subtype = str(message["deferredKind"]).replace("_", "-")
                     try:
                         self.conversations.append(
                             message["senderId"], "Assistant", delivered_text,
-                            timestamp=delivered_at, subtype=message.get("messageSubtype", ""),
+                            timestamp=delivered_at, subtype=message_subtype,
                             message_id=str(message["id"]), parent_round_id=str(message.get("roundId") or ""),
+                            account_id=str(delivery_binding.get("accountId") or ""),
+                            group_id=str(message.get("groupId") or "").strip(),
                         )
                     except Exception as transcript_error:
                         print(f"[G4W] transcript append error after successful delivery: {transcript_error}")
@@ -835,6 +874,7 @@ class G4WService:
             cancel_on_user_activity=(delivery_kind == "checkin"),
             expires_after_seconds=600 if delivery_kind == "checkin" else 0,
             message_subtype=("checkin" if delivery_kind == "checkin" else "worker-progress" if delivery_kind == "proactive_report" else ""),
+            group_id=str(binding.get("groupId") or "").strip(),
         )
 
     def _take_round_deferred_prefix(self, round_id: str) -> str:

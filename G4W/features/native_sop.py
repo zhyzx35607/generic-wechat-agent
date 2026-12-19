@@ -52,6 +52,7 @@ def _file_delivery(context: dict, file_path: str, dedupe_key: str = "") -> dict:
         turn=max(1, int(context.get("turn", 1) or 1)),
         round_final=not held,
         source="sop-script",
+        group_id=str(context.get("groupId") or "").strip(),
         held=held,
     )
     return {

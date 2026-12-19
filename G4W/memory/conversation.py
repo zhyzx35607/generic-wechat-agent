@@ -13,6 +13,7 @@ ASSISTANT_REPLY_MARKER = "G4W:assistant_reply_path="
 MESSAGE_SUBTYPE_MARKER = "G4W:message_subtype="
 MESSAGE_ID_MARKER = "G4W:message_id="
 PARENT_ROUND_MARKER = "G4W:parent_round_id="
+CHAT_SCOPE_MARKER = "G4W:chat_scope="
 SHANGHAI = timezone(timedelta(hours=8), name="Asia/Shanghai")
 LEGACY_ARCHIVE_ENVELOPE = re.compile(
     r"^\s*长回复已归档[：:]\s*(?P<path>[^\r\n]+)"
@@ -257,6 +258,8 @@ class ConversationStore:
         subtype: str = "",
         message_id: str = "",
         parent_round_id: str = "",
+        account_id: str = "",
+        group_id: str = "",
     ) -> bool:
         body = str(text or "").strip()
         if role not in ("User", "Assistant") or not body:
@@ -286,6 +289,13 @@ class ConversationStore:
                 markers.append(message_marker)
             if str(parent_round_id or "").strip():
                 markers.append(f"<!-- {PARENT_ROUND_MARKER}{self._marker_value(parent_round_id)} -->")
+            if account_id:
+                scope = json.dumps(
+                    {"accountId": str(account_id), "groupId": str(group_id or "")},
+                    ensure_ascii=True,
+                    separators=(",", ":"),
+                ).replace("<", "\\u003c").replace(">", "\\u003e")
+                markers.append(f"<!-- {CHAT_SCOPE_MARKER}{scope} -->")
             marker_text = "" if not markers else "\n" + "\n".join(markers)
             block = f"[{time.strftime('%Y-%m-%d %H:%M:%S', stamp)} Asia/Shanghai] {role}:\n{body}{marker_text}\n\n"
             write_pairs = [
@@ -323,6 +333,11 @@ class ConversationStore:
         return parsed.astimezone(SHANGHAI).timetuple()
 
     def _transcript_blocks(self, sender_id: str) -> list[tuple[str, str, str, str, str]]:
+        return [block[:5] for block in self._scoped_transcript_blocks(sender_id)]
+
+    def _scoped_transcript_blocks(
+        self, sender_id: str, *, strip_daily_headers: bool = False,
+    ) -> list[tuple[str, str, str, str, str, dict | None]]:
         # Route through read_transcript so F1 flag is respected; default legacy
         # is bit-identical to the previous direct transcript.md read.
         try:
@@ -331,6 +346,12 @@ class ConversationStore:
             return []
         if not text:
             return []
+        if strip_daily_headers:
+            text = re.sub(
+                r"(?m)^# G4W WeChat Transcript\nsender: [^\n]*\ndate: \d{4}-\d{2}-\d{2}\n\n",
+                "",
+                text,
+            )
         pattern = re.compile(r"^\[([^\]]+)\] (User|Assistant):\n", re.MULTILINE)
         headers = list(pattern.finditer(text))
         blocks = []
@@ -338,6 +359,7 @@ class ConversationStore:
         subtype_re = re.compile(rf"\n?<!--\s*{re.escape(MESSAGE_SUBTYPE_MARKER)}(.*?)\s*-->", re.I)
         message_id_re = re.compile(rf"\n?<!--\s*{re.escape(MESSAGE_ID_MARKER)}(.*?)\s*-->", re.I)
         parent_round_re = re.compile(rf"\n?<!--\s*{re.escape(PARENT_ROUND_MARKER)}(.*?)\s*-->", re.I)
+        scope_re = re.compile(rf"\n?<!--\s*{re.escape(CHAT_SCOPE_MARKER)}(.*?)\s*-->", re.I)
         for index, match in enumerate(headers):
             end = headers[index + 1].start() if index + 1 < len(headers) else len(text)
             body = text[match.end():end].strip()
@@ -345,14 +367,41 @@ class ConversationStore:
             reply_path = marker.group(1).strip() if marker else ""
             subtype_marker = subtype_re.search(body)
             subtype = subtype_marker.group(1).strip() if subtype_marker else ""
+            scope_markers = list(scope_re.finditer(body))
+            scope = None
+            if scope_markers:
+                try:
+                    scope = json.loads(scope_markers[-1].group(1))
+                except (TypeError, ValueError):
+                    pass
+                if not isinstance(scope, dict):
+                    scope = None
             body = marker_re.sub("", body).strip()
             body = subtype_re.sub("", body).strip()
             body = message_id_re.sub("", body).strip()
             body = parent_round_re.sub("", body).strip()
+            body = scope_re.sub("", body).strip()
             if match.group(2) == "Assistant":
                 body = _strip_protocol_text(body)
-            blocks.append((match.group(2), body, match.group(1), reply_path, subtype))
+            blocks.append((match.group(2), body, match.group(1), reply_path, subtype, scope))
         return blocks
+
+    def chat_digest_messages(self, account_id: str, sender_id: str, group_id: str = "") -> list[dict]:
+        if not account_id:
+            return []
+        target_scope = {"accountId": str(account_id), "groupId": str(group_id or "")}
+        messages = []
+        for role, body, stamp, _, subtype, scope in self._scoped_transcript_blocks(sender_id, strip_daily_headers=True):
+            if scope != target_scope or subtype not in ("", "user-intervention", "worker-final"):
+                continue
+            if not body or body.startswith("/") or body == "重置上下文":
+                continue
+            try:
+                timestamp = datetime.strptime(stamp, "%Y-%m-%d %H:%M:%S Asia/Shanghai").replace(tzinfo=SHANGHAI)
+            except ValueError:
+                continue
+            messages.append({"role": role, "text": body, "timestamp": timestamp.isoformat()})
+        return messages
 
     def context_reset_path(self, sender_id: str) -> Path:
         return self.conversation_dir(sender_id) / "conductor" / "history" / "context-reset.json"

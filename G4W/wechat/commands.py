@@ -4,6 +4,7 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 from G4W.knowledge.commands import handle_kb_command
+from G4W.wechat.chat_digest import create_chat_digest
 from G4W.wechat.group_digest import create_group_digest
 from G4W.wechat.group_search import create_group_search
 
@@ -38,6 +39,7 @@ COMMAND_GROUPS = [
         ("🌐", "/翻译 <目标语言> [原文]", "翻译明确提供的原文或当前引用正文"),
     ]),
     ("⚡️", "能力", [
+        ("📝", "/对话整理 [最近N条 | YYYY-MM-DD [YYYY-MM-DD]]", "整理当前对话的摘要、待办与关键结论（默认最近50条）"),
         ("🤖", "/model", "查看当前模型"),
         ("🤖", "/model <id>", "切换到指定模型"),
         ("❓", "/help", "显示当前微信可用指令"),
@@ -371,6 +373,17 @@ class CommandRouter:
         if not parsed:
             return ""
         name, args = parsed
+        if name == "对话整理":
+            account_id = str(binding.get("accountId") or "").strip()
+            sender_id = str(binding.get("senderId") or "").strip()
+            group_id = str(binding.get("groupId") or "").strip()
+            if not account_id or not sender_id:
+                return "无法确定当前对话，请从微信会话重新发送 /对话整理。"
+            try:
+                messages = self.service.conversations.chat_digest_messages(account_id, sender_id, group_id)
+                return create_chat_digest(messages, args)
+            except ValueError as error:
+                return f"无法整理当前对话：{error}"
         sender_id = binding["senderId"]
         binding_key = self.service.conversations.binding_key(binding["accountId"], sender_id)
         if name == "help":

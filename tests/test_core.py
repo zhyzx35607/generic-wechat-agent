@@ -12,7 +12,7 @@ from G4W.core.records import (
     normalize_time,
 )
 from G4W.core.scheduler import ScheduledStore, parse_due_at
-from G4W.core.storage import EventStore, JsonStore, safe_segment
+from G4W.core.storage import EventStore, JsonStore, OutboxStore, safe_segment
 from G4W.knowledge.ingest import (
     chunk_text,
     ingest_document,
@@ -58,6 +58,41 @@ def test_event_store_enqueue_dedupe_and_order(tmp_path: Path):
     assert second["id"] != first["id"]
     assert len(events.pending()) == 2
     assert events.find_by_dedupe_key("k1")["payload"]["text"] == "hello"
+
+
+def test_outbox_prepare_persists_normalized_group_id(tmp_path: Path):
+    outbox = OutboxStore(tmp_path / "outbox.json")
+
+    text = outbox.prepare(
+        "binding:1", "sender:1", "context", "hello", "text:1", group_id="  group-a  ",
+    )
+    file = outbox.prepare_file(
+        "binding:1", "sender:1", "context", "/tmp/report.pdf", "file:1", group_id="  group-b  ",
+    )
+
+    assert text["groupId"] == "group-a"
+    assert file["groupId"] == "group-b"
+
+
+def test_outbox_dedupe_returns_existing_group_scope_unchanged(tmp_path: Path):
+    outbox = OutboxStore(tmp_path / "outbox.json")
+
+    original = outbox.prepare(
+        "binding:1", "sender:1", "context", "hello", "text:1", group_id="group-a",
+    )
+    duplicate = outbox.prepare(
+        "binding:1", "sender:1", "context", "updated", "text:1", group_id="group-b",
+    )
+    original_file = outbox.prepare_file(
+        "binding:1", "sender:1", "context", "/tmp/report.pdf", "file:1", group_id="group-a",
+    )
+    duplicate_file = outbox.prepare_file(
+        "binding:1", "sender:1", "context", "/tmp/other.pdf", "file:1", group_id="group-b",
+    )
+
+    assert duplicate == original
+    assert duplicate_file == original_file
+    assert outbox.store.read()["messages"] == [original, original_file]
 
 
 def test_scheduled_store_create_list_and_cancel(tmp_path: Path):
