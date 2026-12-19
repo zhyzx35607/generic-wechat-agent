@@ -223,6 +223,7 @@ class OutboxStore:
         text: str,
         dedupe_key: str,
         *,
+        group_id: str = "",
         round_id: str = "",
         turn: int = 1,
         round_final: bool = True,
@@ -240,6 +241,7 @@ class OutboxStore:
             "bindingKey": binding_key,
             "senderId": sender_id,
             "contextToken": context_token,
+            "groupId": str(group_id or "").strip(),
             "text": text,
             "kind": "text",
             "dedupeKey": dedupe_key,
@@ -266,13 +268,30 @@ class OutboxStore:
             return message
         return self.store.update(add)
 
-    def prepare_file(self, binding_key: str, sender_id: str, context_token: str, file_path: str, dedupe_key: str, *, round_id: str = "", turn: int = 1, round_final: bool = True, source: str = "conductor", deferred_kind: str = "plain_reply", deferred_prefix: str = "", held: bool = False) -> dict:
+    def prepare_file(
+        self,
+        binding_key: str,
+        sender_id: str,
+        context_token: str,
+        file_path: str,
+        dedupe_key: str,
+        *,
+        group_id: str = "",
+        round_id: str = "",
+        turn: int = 1,
+        round_final: bool = True,
+        source: str = "conductor",
+        deferred_kind: str = "plain_reply",
+        deferred_prefix: str = "",
+        held: bool = False,
+    ) -> dict:
         now = time.time()
         message = {
             "id": uuid.uuid4().hex,
             "bindingKey": binding_key,
             "senderId": sender_id,
             "contextToken": context_token,
+            "groupId": str(group_id or "").strip(),
             "filePath": str(file_path),
             "kind": "file",
             "dedupeKey": dedupe_key,

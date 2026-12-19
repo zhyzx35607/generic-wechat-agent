@@ -274,8 +274,18 @@ class ConductorSession:
             with self.state_lock:
                 round_id = str(self.active_round_id or "")
                 closing = bool(self.intervention_closing)
+                active_binding = dict(getattr(self, "active_binding", {}) or {})
             if not round_id or closing or not bool(getattr(self.agent, "is_running", False)):
                 return {"accepted": False, "reason": "conductor is not accepting interventions"}
+            payload = event.get("payload") or {}
+            incoming_binding = binding or {}
+            incoming_account = str(incoming_binding.get("accountId") or payload.get("accountId") or active_binding.get("accountId") or "")
+            incoming_group = str(payload.get("groupId", incoming_binding.get("groupId", "")) or "").strip()
+            if active_binding and (
+                incoming_account != str(active_binding.get("accountId") or "")
+                or incoming_group != str(active_binding.get("groupId") or "").strip()
+            ):
+                return {"accepted": False, "reason": "message belongs to a different conversation"}
             handler_turn = int(getattr(getattr(self.agent, "handler", None), "current_turn", 0) or 0)
             api_turn = int(getattr(self.agent, "G4W_input_turn", 0) or 0)
             target_turn = max(1, handler_turn, api_turn) + 1
@@ -398,6 +408,7 @@ class ConductorSession:
             "senderId": self.sender_id,
             "bindingKey": str(resolved.get("bindingKey") or ""),
             "contextToken": str(resolved.get("contextToken") or ""),
+            "groupId": str(resolved.get("groupId") or "").strip(),
             "roundId": str(round_id or getattr(self, "active_round_id", "") or ""),
             "turn": max(1, int(turn or 1)),
             "updatedAt": time.time(),
@@ -1011,6 +1022,11 @@ class G4WController:
         binding = dict(binding or {})
         if not binding.get("bindingKey") and binding.get("accountId") and binding.get("senderId"):
             binding["bindingKey"] = self.conversations.binding_key(binding["accountId"], binding["senderId"])
+        for event in events:
+            payload = event.get("payload") or {}
+            if event.get("type") == "wechat.user_message" and "groupId" in payload:
+                binding["groupId"] = str(payload.get("groupId") or "").strip()
+                break
         sender_id = binding["senderId"]
         user_messages = []
         user_message_contexts = []
@@ -1038,6 +1054,8 @@ class G4WController:
                             subtype="user-intervention" if payload.get("arrivedWhileBusy") else "",
                             message_id=str(payload.get("messageId") or ""),
                             parent_round_id=str(payload.get("parentRoundId") or ""),
+                            account_id=str(payload.get("accountId") or binding.get("accountId") or ""),
+                            group_id=str(payload.get("groupId", binding.get("groupId", "")) or "").strip(),
                         )
                     user_messages.append({"text": text, "receivedAt": received_at})
             elif event.get("type") == "worker.completed":
@@ -1302,6 +1320,7 @@ class G4WController:
                     queued = self.outbox.prepare_file(
                         binding["bindingKey"], sender_id, binding.get("contextToken", ""),
                         result["outputFile"], f"timeline-screenshot:{sender_id}:{result['outputFile']}",
+                        group_id=str(binding.get("groupId") or "").strip(),
                         **round_options,
                     )
                     result["deliveryId"] = queued["id"]
@@ -1321,7 +1340,8 @@ class G4WController:
             dedupe = str(arguments.get("dedupe_key") or f"file-send:{sender_id}:{path}:{path.stat().st_mtime_ns}")
             queued = self.outbox.prepare_file(
                 binding["bindingKey"], sender_id, binding.get("contextToken", ""),
-                str(path), dedupe, **self._active_round_file_options(sender_id),
+                str(path), dedupe, group_id=str(binding.get("groupId") or "").strip(),
+                **self._active_round_file_options(sender_id),
             )
             return {
                 "ok": True,

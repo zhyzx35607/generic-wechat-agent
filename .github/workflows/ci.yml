@@ -30,6 +30,7 @@ jobs:
       - run: python scripts/smoke_conversation_search.py
       - run: python scripts/smoke_conversation_message_search.py
       - run: python scripts/smoke_conversation_daily_digest.py
+      - run: python scripts/smoke_wechat_chat_digest.py
       - run: python scripts/smoke_message_bookmarks.py
       - run: python scripts/smoke_conversation_message_bookmarks.py
       - run: python scripts/smoke_conversation_notes.py
