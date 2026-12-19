@@ -646,8 +646,11 @@ class G4WService:
                             dedupe_key=f"command-reply:{event['id']}", round_id=event["id"], turn=1,
                             round_final=True, source="command", deferred_prefix=prefix,
                             message_subtype=(
-                                "context-reset-confirmation"
-                                if parsed_command == ("重置上下文", "") else "command-reply"
+                                "quoted-translation"
+                                if parsed_command and parsed_command[0] == "翻译"
+                                else "context-reset-confirmation"
+                                if parsed_command == ("重置上下文", "")
+                                else "command-reply"
                             ),
                             group_id=command_binding["groupId"],
                         )
@@ -798,7 +801,10 @@ class G4WService:
                     source=message.get("source", "conductor"),
                     turn=message.get("turn", 1),
                     deferred_kind=message.get("deferredKind", "plain_reply"),
-                    preserve_block=bool(message.get("deferredPrefix")),
+                    preserve_block=(
+                        bool(message.get("deferredPrefix"))
+                        or str(message.get("messageSubtype") or "") == "quoted-translation"
+                    ),
                 )
             self.outbox.mark_sent(message["id"], result if isinstance(result, dict) else {})
             if message.get("kind", "text") != "file" and isinstance(result, dict):
