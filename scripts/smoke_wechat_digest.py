@@ -151,6 +151,7 @@ class ILinkFixture:
         self.root = root
         self.incoming = queue.Queue()
         self.sent = []
+        self.send_calls = []
         self.consumed_ids = []
         self.errors = []
         self.lock = threading.Lock()
@@ -200,6 +201,15 @@ class ILinkFixture:
                     self.wfile.write(payload)
                 except OSError:
                     pass
+                else:
+                    if self.path == "/ilink/bot/sendmessage":
+                        with fixture.lock:
+                            fixture.send_calls.append({
+                                "path": self.path,
+                                "request": deepcopy(body["msg"]),
+                                "httpStatus": 200,
+                                "response": deepcopy(result),
+                            })
 
         self.server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
         self.thread = threading.Thread(target=self.server.serve_forever, daemon=True)
@@ -216,6 +226,10 @@ class ILinkFixture:
     def sent_messages(self) -> list[dict]:
         with self.lock:
             return list(self.sent)
+
+    def send_call_records(self) -> list[dict]:
+        with self.lock:
+            return deepcopy(self.send_calls)
 
     def consumed_count(self, message_id: str) -> int:
         with self.lock:
@@ -257,7 +271,7 @@ def event_for(root: Path, message_id: str):
     return next((item for item in events if item.get("payload", {}).get("messageId") == message_id), None)
 
 
-def send_and_wait(fixture: ILinkFixture, process, root: Path, message: dict):
+def send_and_wait(fixture: ILinkFixture, process, root: Path, message: dict, *, include_calls: bool = False):
     message_id = message["message_id"]
     fixture.incoming.put(message)
 
@@ -266,7 +280,14 @@ def send_and_wait(fixture: ILinkFixture, process, root: Path, message: dict):
         outbox = read_json(root / "state/outbox.json", {}).get("messages", [])
         delivery = next((item for item in outbox if item.get("contextToken") == message["context_token"]), None)
         sends = [item for item in fixture.sent_messages() if item.get("context_token") == message["context_token"]]
-        if event and event.get("status") == "done" and delivery and delivery.get("status") == "sent" and sends:
+        calls = [
+            item for item in fixture.send_call_records()
+            if item.get("request", {}).get("context_token") == message["context_token"]
+        ]
+        if (
+            event and event.get("status") == "done" and delivery and delivery.get("status") == "sent"
+            and sends and len(calls) == len(sends)
+        ):
             return event, delivery, sends
         return None
 
@@ -283,7 +304,82 @@ def send_and_wait(fixture: ILinkFixture, process, root: Path, message: dict):
     )
     assert sent_text.strip(), f"empty protocol reply for {message_id}"
     assert all(item.get("to_user_id") == sender_id for item in sends), (message_id, sends)
+    calls = [
+        item for item in fixture.send_call_records()
+        if item.get("request", {}).get("context_token") == message["context_token"]
+    ]
+    assert len(calls) == len(sends), (message_id, sends, calls)
+    assert all(item.get("httpStatus") == 200 for item in calls), (message_id, calls)
+    assert all((item.get("response") or {}).get("ret") == 0 for item in calls), (message_id, calls)
+    if include_calls:
+        return event, delivery, sent_text, calls
     return event, delivery, sent_text
+
+
+def redact_synthetic_text(text: str) -> str:
+    lines = []
+    for line in text.splitlines():
+        if line.startswith("- 用户："):
+            lines.append("- 用户：[合成对话正文已脱敏]")
+        elif line.startswith("- 助手："):
+            lines.append("- 助手：[合成对话正文已脱敏]")
+        else:
+            lines.append(line)
+    return "\n".join(lines)
+
+
+def exchange_evidence(case: str, event: dict, delivery: dict, reply: str, calls: list[dict], message_index: int):
+    payload = event.get("payload") or {}
+    sender_id = payload.get("senderId") or ""
+    sender_label = "sender-adjacent" if sender_id.endswith("-adjacent") else "sender-primary"
+    sent_assertions = {
+        "eventStatusDone": event.get("status") == "done",
+        "deliveryStatusSent": delivery.get("status") == "sent",
+        "protocolSendCallObserved": bool(calls),
+        "protocolTargetMatchesSender": all(
+            (item.get("request") or {}).get("to_user_id") == sender_id for item in calls
+        ),
+        "protocolBodyNonEmpty": all(
+            str((((item.get("request") or {}).get("item_list") or [{}])[0]
+                .get("text_item") or {}).get("text") or "").strip()
+            for item in calls
+        ),
+        "protocolHttpStatus200": all(item.get("httpStatus") == 200 for item in calls),
+        "protocolRetZero": all((item.get("response") or {}).get("ret") == 0 for item in calls),
+    }
+    sent_assertions["passed"] = all(sent_assertions.values())
+    assert sent_assertions["passed"], (case, sent_assertions)
+    return {
+        "case": case,
+        "receivedEvent": {
+            "type": event.get("type"),
+            "messageId": f"message-{message_index:02d}",
+            "senderId": sender_label,
+            "groupId": "" if not payload.get("groupId") else "[redacted synthetic group]",
+            "text": f"[合成正文已脱敏；{len(str(payload.get('text') or ''))} 字符]",
+            "status": event.get("status"),
+        },
+        "delivery": {
+            "status": delivery.get("status"),
+            "source": delivery.get("source"),
+            "target": sender_label,
+            "text": redact_synthetic_text(reply),
+        },
+        "sendSuccessAssertions": sent_assertions,
+        "sendCalls": [
+            {
+                "endpoint": item.get("path"),
+                "targetUserId": sender_label,
+                "text": redact_synthetic_text(str(
+                    ((((item.get("request") or {}).get("item_list") or [{}])[0]
+                     .get("text_item") or {}).get("text") or "")
+                )),
+                "httpStatus": item.get("httpStatus"),
+                "protocolRet": (item.get("response") or {}).get("ret"),
+            }
+            for item in calls
+        ],
+    }
 
 
 def markdown_documents(directory: Path) -> list[tuple[Path, str]]:
