@@ -28,7 +28,7 @@ _TOPIC_KEYWORDS = (
     ("产品与需求", ("需求", "功能", "产品", "体验", "界面", "登录", "支持", "用户")),
     ("开发与问题", ("代码", "接口", "API", "报错", "修复", "测试", "部署", "数据库", "服务", "bug")),
     ("资料与交付", ("文档", "报告", "方案", "资料", "邮件", "文件", "公告", "交付", "提交")),
-    ("安排与协作", ("会议", "时间", "日程", "安排", "对接", "确认", "讨论", "同步", "计划")),
+    ("安排与协作", ("会议", "时间", "日程", "安排", "对接", "确认", "讨论", "同步", "计划", "决定", "待办", "负责人", "期限")),
     ("业务与费用", ("预算", "费用", "价格", "成本", "客户", "合同", "订单", "收款", "业务")),
     ("生活与出行", ("吃饭", "旅行", "出差", "机票", "酒店", "家里", "朋友", "生日")),
 )
@@ -135,12 +135,12 @@ def _is_todo(text: str) -> bool:
 def _extract(messages: list[tuple[datetime, str, str]]) -> tuple[list[tuple[str, str]], list[tuple[str, str]]]:
     points: dict[str, tuple[str, str, int]] = {}
     todos: dict[str, tuple[str, str]] = {}
-    for _, role, text in messages:
+    for _, role, text in reversed(messages):
         source = "用户" if role == "User" else "助手"
         for sentence in _sentences(text):
             if _TRIVIAL.fullmatch(sentence):
                 continue
-            if len(sentence) >= 8:
+            if len(sentence) >= 8 or re.match(r"^(?:主题|决定|待办|负责人|期限)[：:]", sentence):
                 score = sum(
                     2 for cue in ("因为", "所以", "但是", "需要", "问题", "决定", "发现", "导致", "如果")
                     if cue in sentence
@@ -176,8 +176,15 @@ def _render(
     user_messages = sum(role == "User" for _, role, _ in selected)
     if not selected:
         return f"所选范围内没有可整理消息。\n{_USAGE}"
-    if len(selected) < 2 or user_messages == 0:
-        return f"未找到足够可整理内容（至少需要2条有效普通消息，且需包含用户消息）。\n{_USAGE}"
+    if user_messages == 0 or (
+        len(selected) == 1
+        and not any(
+            len(text) >= 20 or _topic_for(text) != "其他讨论" or any(_is_todo(sentence) for sentence in _sentences(text))
+            for _, role, text in selected
+            if role == "User"
+        )
+    ):
+        return f"未找到足够可整理内容（所选范围缺少有效用户消息或明确要点）。\n{_USAGE}"
 
     points, todos = _extract(selected)
     first_date = selected[0][0].date().isoformat()
@@ -194,8 +201,7 @@ def _render(
     grouped: dict[str, list[tuple[str, str]]] = {}
     for source, sentence in points:
         topic = _topic_for(sentence)
-        if len(grouped.get(topic, [])) < 2:
-            grouped.setdefault(topic, []).append((source, sentence))
+        grouped.setdefault(topic, []).append((source, sentence))
     if grouped:
         for topic, excerpts in grouped.items():
             lines.append(f"{topic}：")
