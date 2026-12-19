@@ -73,7 +73,7 @@ def outbound_record(call: dict, message_by_context: dict[str, dict]) -> dict:
     }
 
 
-def replay(root: Path) -> dict:
+def replay(root: Path, *, include_context: bool = False) -> dict:
     root.mkdir(parents=True, exist_ok=True)
     fixture = replay_support.ILinkFixture(root)
     base_url = fixture.start()
@@ -156,6 +156,54 @@ def replay(root: Path) -> dict:
             assert B_MARKER not in reply_a, reply_a
             assert f"/查找 {SEARCH_TERM}" not in reply_a, reply_a
 
+            additional_commands = []
+            if include_context:
+                context_before_search_b = replay_support.raw_message(
+                    "conversation-context-b-before-search",
+                    "",
+                    "/上下文 1",
+                    "2026-12-19",
+                    hour=9,
+                    sender_id=SENDER_B,
+                )
+                event_context_before_b, delivery_context_before_b, _, calls_context_before_b = (
+                    replay_support.send_and_wait(
+                        fixture, process, root, context_before_search_b, include_calls=True,
+                    )
+                )
+                assert event_context_before_b.get("type") == "wechat.command", event_context_before_b
+                assert delivery_context_before_b.get("source") == "command", delivery_context_before_b
+                reply_context_before_b = protocol_text(
+                    calls_context_before_b, SENDER_B, context_before_search_b["context_token"],
+                )
+                assert "当前会话没有最近查找结果" in reply_context_before_b, reply_context_before_b
+                assert A_NEWER_MARKER not in reply_context_before_b, reply_context_before_b
+                additional_commands.append(context_before_search_b)
+
+                context_a_command = replay_support.raw_message(
+                    "conversation-context-a-command",
+                    "",
+                    "/上下文 1",
+                    "2026-12-19",
+                    hour=9,
+                    sender_id=SENDER_A,
+                )
+                event_context_a, delivery_context_a, _, calls_context_a = replay_support.send_and_wait(
+                    fixture, process, root, context_a_command, include_calls=True,
+                )
+                assert event_context_a.get("type") == "wechat.command", event_context_a
+                assert delivery_context_a.get("source") == "command", delivery_context_a
+                reply_context_a = protocol_text(
+                    calls_context_a, SENDER_A, context_a_command["context_token"],
+                )
+                assert "当前会话查找结果 [1] 的上下文" in reply_context_a, reply_context_a
+                assert "前后各 5 条" in reply_context_a, reply_context_a
+                assert "[命中]" in reply_context_a and A_NEWER_MARKER in reply_context_a, reply_context_a
+                assert "[前文]" in reply_context_a and A_OLDER_MARKER in reply_context_a, reply_context_a
+                assert B_MARKER not in reply_context_a, reply_context_a
+                assert "/查找" not in reply_context_a, reply_context_a
+                additional_commands.append(context_a_command)
+
             repeat_command = replay_support.raw_message(
                 "conversation-search-a-repeat-command",
                 "",
@@ -192,6 +240,28 @@ def replay(root: Path) -> dict:
             assert B_MARKER in reply_b, reply_b
             assert A_NEWER_MARKER not in reply_b and A_OLDER_MARKER not in reply_b, reply_b
 
+            if include_context:
+                context_b_command = replay_support.raw_message(
+                    "conversation-context-b-command",
+                    "",
+                    "/上下文 1",
+                    "2026-12-19",
+                    hour=10,
+                    sender_id=SENDER_B,
+                )
+                event_context_b, delivery_context_b, _, calls_context_b = replay_support.send_and_wait(
+                    fixture, process, root, context_b_command, include_calls=True,
+                )
+                assert event_context_b.get("type") == "wechat.command", event_context_b
+                assert delivery_context_b.get("source") == "command", delivery_context_b
+                reply_context_b = protocol_text(
+                    calls_context_b, SENDER_B, context_b_command["context_token"],
+                )
+                assert "当前会话查找结果 [1] 的上下文" in reply_context_b, reply_context_b
+                assert B_MARKER in reply_context_b, reply_context_b
+                assert A_NEWER_MARKER not in reply_context_b and A_OLDER_MARKER not in reply_context_b, reply_context_b
+                additional_commands.append(context_b_command)
+
             empty_command = replay_support.raw_message(
                 "conversation-search-a-no-match-command",
                 "",
@@ -208,9 +278,31 @@ def replay(root: Path) -> dict:
             reply_empty = protocol_text(calls_empty, SENDER_A, empty_command["context_token"])
             assert f"当前会话没有找到包含关键词「{NO_MATCH_TERM}」的用户消息" in reply_empty, reply_empty
             assert A_NEWER_MARKER not in reply_empty and A_OLDER_MARKER not in reply_empty, reply_empty
+
+            if include_context:
+                invalidated_context = replay_support.raw_message(
+                    "conversation-context-a-invalidated-command",
+                    "",
+                    "/上下文 1",
+                    "2026-12-19",
+                    hour=11,
+                    sender_id=SENDER_A,
+                )
+                event_invalidated, delivery_invalidated, _, calls_invalidated = replay_support.send_and_wait(
+                    fixture, process, root, invalidated_context, include_calls=True,
+                )
+                assert event_invalidated.get("type") == "wechat.command", event_invalidated
+                assert delivery_invalidated.get("source") == "command", delivery_invalidated
+                reply_invalidated = protocol_text(
+                    calls_invalidated, SENDER_A, invalidated_context["context_token"],
+                )
+                assert "当前会话没有最近查找结果" in reply_invalidated, reply_invalidated
+                assert A_NEWER_MARKER not in reply_invalidated, reply_invalidated
+                additional_commands.append(invalidated_context)
+
             assert not fixture.errors, fixture.errors
 
-            all_messages = [*messages, command_a, repeat_command, command_b, empty_command]
+            all_messages = [*messages, command_a, *additional_commands, repeat_command, command_b, empty_command]
             message_by_context = {message["context_token"]: message for message in all_messages}
             send_records = [
                 outbound_record(call, message_by_context)
@@ -251,6 +343,9 @@ def replay(root: Path) -> dict:
                     "searchCommandExcludedFromResults": True,
                     "repeatSearchDidNotIndexItsOwnCommand": True,
                     "crossSessionContentExcluded": True,
+                    "contextExpansion": include_context,
+                    "contextSearchResultsAreSessionScoped": include_context,
+                    "contextResultsInvalidatedByNewSearch": include_context,
                     "outboundProtocolRequestsObserved": len(send_records),
                 },
                 "boundary": (
@@ -260,7 +355,7 @@ def replay(root: Path) -> dict:
             }
     except Exception as error:
         detail = log_path.read_text(encoding="utf-8") if log_path.exists() else ""
-        raise AssertionError(f"WeChat one-to-one conversation search replay failed: {error}\nService log:\n{detail}") from error
+        raise AssertionError(f"WeChat one-to-one conversation replay failed: {error}\nService log:\n{detail}") from error
     finally:
         if process is not None and process.poll() is None:
             process.send_signal(signal.SIGINT)
