@@ -1,0 +1,305 @@
+{
+  "schemaVersion": 1,
+  "execution": "actual local replay through G4WService and the iLink fixture",
+  "command": "python scripts/smoke_wechat_chat_digest.py --evidence-output docs/ci-wechat-chat-digest-replay-final.json",
+  "exitCode": 0,
+  "boundary": "synthetic offline messages; no online model or real WeChat account",
+  "receivedEventCount": 9,
+  "receivedEvents": [
+    {
+      "type": "wechat.user_message",
+      "messageId": "message-01",
+      "senderId": "sender-primary",
+      "groupId": "",
+      "text": "[合成正文已脱敏；53 字符]",
+      "status": "done"
+    },
+    {
+      "type": "wechat.user_message",
+      "messageId": "message-02",
+      "senderId": "sender-primary",
+      "groupId": "",
+      "text": "[合成正文已脱敏；53 字符]",
+      "status": "done"
+    },
+    {
+      "type": "wechat.user_message",
+      "messageId": "message-03",
+      "senderId": "sender-adjacent",
+      "groupId": "",
+      "text": "[合成正文已脱敏；54 字符]",
+      "status": "done"
+    },
+    {
+      "type": "wechat.user_message",
+      "messageId": "message-04",
+      "senderId": "sender-primary",
+      "groupId": "",
+      "text": "[合成正文已脱敏；52 字符]",
+      "status": "done"
+    },
+    {
+      "type": "wechat.command",
+      "messageId": "message-05",
+      "senderId": "sender-primary",
+      "groupId": "",
+      "text": "[合成正文已脱敏；5 字符]",
+      "status": "done"
+    },
+    {
+      "type": "wechat.command",
+      "messageId": "message-06",
+      "senderId": "sender-adjacent",
+      "groupId": "",
+      "text": "[合成正文已脱敏；16 字符]",
+      "status": "done"
+    },
+    {
+      "type": "wechat.command",
+      "messageId": "message-07",
+      "senderId": "sender-primary",
+      "groupId": "",
+      "text": "[合成正文已脱敏；16 字符]",
+      "status": "done"
+    },
+    {
+      "type": "wechat.command",
+      "messageId": "message-08",
+      "senderId": "sender-primary",
+      "groupId": "",
+      "text": "[合成正文已脱敏；10 字符]",
+      "status": "done"
+    },
+    {
+      "type": "wechat.command",
+      "messageId": "message-09",
+      "senderId": "sender-primary",
+      "groupId": "",
+      "text": "[合成正文已脱敏；16 字符]",
+      "status": "done"
+    }
+  ],
+  "organizationResults": [
+    {
+      "case": "default-command",
+      "deliveryStatus": "sent",
+      "source": "command",
+      "result": "对话整理（原文提取）\n范围：最近50条；实际6条（上海时间 2026-12-17 至 2026-12-19）\n说明：按关键词归组并摘录原文；不推定负责人、日期或完成状态。\n\n【主题要点】\n资料与交付：\n- 用户：[合成对话正文已脱敏]\n安排与协作：\n- 用户：[合成对话正文已脱敏]\n- 用户：[合成对话正文已脱敏]\n其他讨论：\n- 助手：[合成对话正文已脱敏]\n\n【待办线索（原文提出）】\n- 用户：[合成对话正文已脱敏]"
+    },
+    {
+      "case": "adjacent-sender-command",
+      "deliveryStatus": "sent",
+      "source": "command",
+      "result": "对话整理（原文提取）\n范围：2026-12-18；实际1条（上海时间 2026-12-18）\n说明：按关键词归组并摘录原文；不推定负责人、日期或完成状态。\n\n【主题要点】\n安排与协作：\n- 用户：[合成对话正文已脱敏]\n\n【待办线索（原文提出）】\n- 用户：[合成对话正文已脱敏]"
+    },
+    {
+      "case": "selected-date-command",
+      "deliveryStatus": "sent",
+      "source": "command",
+      "result": "对话整理（原文提取）\n范围：2026-12-18；实际2条（上海时间 2026-12-18）\n说明：按关键词归组并摘录原文；不推定负责人、日期或完成状态。\n\n【主题要点】\n资料与交付：\n- 用户：[合成对话正文已脱敏]\n安排与协作：\n- 用户：[合成对话正文已脱敏]\n\n【待办线索（原文提出）】\n- 用户：[合成对话正文已脱敏]"
+    },
+    {
+      "case": "insufficient-range-command",
+      "deliveryStatus": "sent",
+      "source": "command",
+      "result": "未找到足够可整理内容（所选范围缺少有效用户消息或明确要点）\n用法：/对话整理 [最近N条 | YYYY-MM-DD [YYYY-MM-DD]]（N 为 1～200）"
+    },
+    {
+      "case": "empty-range-command",
+      "deliveryStatus": "sent",
+      "source": "command",
+      "result": "所选范围内没有可整理消息\n用法：/对话整理 [最近N条 | YYYY-MM-DD [YYYY-MM-DD]]（N 为 1～200）"
+    }
+  ],
+  "sendSuccessAssertions": [
+    {
+      "case": "older-message",
+      "eventStatusDone": true,
+      "deliveryStatusSent": true,
+      "protocolSendCallObserved": true,
+      "protocolTargetMatchesSender": true,
+      "protocolBodyNonEmpty": true,
+      "protocolHttpStatus200": true,
+      "protocolRetZero": true,
+      "passed": true
+    },
+    {
+      "case": "topic-message",
+      "eventStatusDone": true,
+      "deliveryStatusSent": true,
+      "protocolSendCallObserved": true,
+      "protocolTargetMatchesSender": true,
+      "protocolBodyNonEmpty": true,
+      "protocolHttpStatus200": true,
+      "protocolRetZero": true,
+      "passed": true
+    },
+    {
+      "case": "adjacent-message",
+      "eventStatusDone": true,
+      "deliveryStatusSent": true,
+      "protocolSendCallObserved": true,
+      "protocolTargetMatchesSender": true,
+      "protocolBodyNonEmpty": true,
+      "protocolHttpStatus200": true,
+      "protocolRetZero": true,
+      "passed": true
+    },
+    {
+      "case": "todo-message",
+      "eventStatusDone": true,
+      "deliveryStatusSent": true,
+      "protocolSendCallObserved": true,
+      "protocolTargetMatchesSender": true,
+      "protocolBodyNonEmpty": true,
+      "protocolHttpStatus200": true,
+      "protocolRetZero": true,
+      "passed": true
+    },
+    {
+      "case": "default-command",
+      "eventStatusDone": true,
+      "deliveryStatusSent": true,
+      "protocolSendCallObserved": true,
+      "protocolTargetMatchesSender": true,
+      "protocolBodyNonEmpty": true,
+      "protocolHttpStatus200": true,
+      "protocolRetZero": true,
+      "passed": true
+    },
+    {
+      "case": "adjacent-sender-command",
+      "eventStatusDone": true,
+      "deliveryStatusSent": true,
+      "protocolSendCallObserved": true,
+      "protocolTargetMatchesSender": true,
+      "protocolBodyNonEmpty": true,
+      "protocolHttpStatus200": true,
+      "protocolRetZero": true,
+      "passed": true
+    },
+    {
+      "case": "selected-date-command",
+      "eventStatusDone": true,
+      "deliveryStatusSent": true,
+      "protocolSendCallObserved": true,
+      "protocolTargetMatchesSender": true,
+      "protocolBodyNonEmpty": true,
+      "protocolHttpStatus200": true,
+      "protocolRetZero": true,
+      "passed": true
+    },
+    {
+      "case": "insufficient-range-command",
+      "eventStatusDone": true,
+      "deliveryStatusSent": true,
+      "protocolSendCallObserved": true,
+      "protocolTargetMatchesSender": true,
+      "protocolBodyNonEmpty": true,
+      "protocolHttpStatus200": true,
+      "protocolRetZero": true,
+      "passed": true
+    },
+    {
+      "case": "empty-range-command",
+      "eventStatusDone": true,
+      "deliveryStatusSent": true,
+      "protocolSendCallObserved": true,
+      "protocolTargetMatchesSender": true,
+      "protocolBodyNonEmpty": true,
+      "protocolHttpStatus200": true,
+      "protocolRetZero": true,
+      "passed": true
+    }
+  ],
+  "actualProtocolSendCalls": [
+    {
+      "case": "older-message",
+      "endpoint": "/ilink/bot/sendmessage",
+      "targetUserId": "sender-primary",
+      "text": "这是普通群消息的离线验证回复",
+      "httpStatus": 200,
+      "protocolRet": 0
+    },
+    {
+      "case": "topic-message",
+      "endpoint": "/ilink/bot/sendmessage",
+      "targetUserId": "sender-primary",
+      "text": "这是普通群消息的离线验证回复",
+      "httpStatus": 200,
+      "protocolRet": 0
+    },
+    {
+      "case": "adjacent-message",
+      "endpoint": "/ilink/bot/sendmessage",
+      "targetUserId": "sender-adjacent",
+      "text": "这是普通群消息的离线验证回复",
+      "httpStatus": 200,
+      "protocolRet": 0
+    },
+    {
+      "case": "todo-message",
+      "endpoint": "/ilink/bot/sendmessage",
+      "targetUserId": "sender-primary",
+      "text": "这是普通群消息的离线验证回复",
+      "httpStatus": 200,
+      "protocolRet": 0
+    },
+    {
+      "case": "default-command",
+      "endpoint": "/ilink/bot/sendmessage",
+      "targetUserId": "sender-primary",
+      "text": "对话整理（原文提取）\n范围：最近50条；实际6条（上海时间 2026-12-17 至 2026-12-19）\n说明：按关键词归组并摘录原文；不推定负责人、日期或完成状态。\n\n【主题要点】\n资料与交付：\n- 用户：[合成对话正文已脱敏]\n安排与协作：\n- 用户：[合成对话正文已脱敏]\n- 用户：[合成对话正文已脱敏]\n其他讨论：\n- 助手：[合成对话正文已脱敏]\n\n【待办线索（原文提出）】\n- 用户：[合成对话正文已脱敏]",
+      "httpStatus": 200,
+      "protocolRet": 0
+    },
+    {
+      "case": "adjacent-sender-command",
+      "endpoint": "/ilink/bot/sendmessage",
+      "targetUserId": "sender-adjacent",
+      "text": "对话整理（原文提取）\n范围：2026-12-18；实际1条（上海时间 2026-12-18）\n说明：按关键词归组并摘录原文；不推定负责人、日期或完成状态。\n\n【主题要点】\n安排与协作：\n- 用户：[合成对话正文已脱敏]\n\n【待办线索（原文提出）】\n- 用户：[合成对话正文已脱敏]",
+      "httpStatus": 200,
+      "protocolRet": 0
+    },
+    {
+      "case": "selected-date-command",
+      "endpoint": "/ilink/bot/sendmessage",
+      "targetUserId": "sender-primary",
+      "text": "对话整理（原文提取）\n范围：2026-12-18；实际2条（上海时间 2026-12-18）\n说明：按关键词归组并摘录原文；不推定负责人、日期或完成状态。\n\n【主题要点】\n资料与交付：\n- 用户：[合成对话正文已脱敏]\n安排与协作：\n- 用户：[合成对话正文已脱敏]\n\n【待办线索（原文提出）】\n- 用户：[合成对话正文已脱敏]",
+      "httpStatus": 200,
+      "protocolRet": 0
+    },
+    {
+      "case": "insufficient-range-command",
+      "endpoint": "/ilink/bot/sendmessage",
+      "targetUserId": "sender-primary",
+      "text": "未找到足够可整理内容（所选范围缺少有效用户消息或明确要点）",
+      "httpStatus": 200,
+      "protocolRet": 0
+    },
+    {
+      "case": "insufficient-range-command",
+      "endpoint": "/ilink/bot/sendmessage",
+      "targetUserId": "sender-primary",
+      "text": "用法：/对话整理 [最近N条 | YYYY-MM-DD [YYYY-MM-DD]]（N 为 1～200）",
+      "httpStatus": 200,
+      "protocolRet": 0
+    },
+    {
+      "case": "empty-range-command",
+      "endpoint": "/ilink/bot/sendmessage",
+      "targetUserId": "sender-primary",
+      "text": "所选范围内没有可整理消息",
+      "httpStatus": 200,
+      "protocolRet": 0
+    },
+    {
+      "case": "empty-range-command",
+      "endpoint": "/ilink/bot/sendmessage",
+      "targetUserId": "sender-primary",
+      "text": "用法：/对话整理 [最近N条 | YYYY-MM-DD [YYYY-MM-DD]]（N 为 1～200）",
+      "httpStatus": 200,
+      "protocolRet": 0
+    }
+  ]
+}
