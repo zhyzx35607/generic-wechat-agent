@@ -24,47 +24,54 @@ def make_router():
     return CommandRouter(service), controller
 
 
-def test_translation_command_is_group_only():
+def test_translation_command_defaults_to_chinese_for_private_and_group_messages():
+    quote_text = "quoted text"
+    for group_id in ("", "group-a"):
+        router, controller = make_router()
+        binding = {
+            "accountId": "account-a",
+            "senderId": "sender-a",
+            "groupId": group_id,
+            "quotedMessage": {"text": quote_text},
+        }
+
+        assert router.execute(binding, "/翻译") == "译文"
+        assert controller.calls == [
+            ("sender-a", "中文", quote_text, binding),
+        ]
+
+
+def test_translation_command_uses_explicit_language_and_preserves_quote_text():
     router, controller = make_router()
+    quote_text = "  Please translate this.\nhttps://example.com/path?q=hello\n\nKeep this line.  "
+    binding = {
+        "accountId": "account-a",
+        "senderId": "sender-a",
+        "groupId": "group-a",
+        "quotedMessage": {
+            "text": quote_text,
+            "title": "不能作为原文的摘要",
+            "summary": "也不能使用此摘要",
+        },
+    }
 
-    reply = router.execute(
-        {"accountId": "account-a", "senderId": "sender-a", "groupId": ""},
-        "/翻译 英文 hello",
-    )
+    assert router.execute(binding, "/翻译 法语") == "译文"
+    assert controller.calls == [("sender-a", "法语", quote_text, binding)]
 
-    assert "仅群聊可用" in reply
+
+def test_translation_without_quote_gives_actionable_instructions():
+    router, controller = make_router()
+    binding = {"accountId": "account-a", "senderId": "sender-a", "groupId": "group-a"}
+
+    reply = router.execute(binding, "/翻译 英文")
+
+    assert "引用一条文字消息" in reply
+    assert "/翻译（默认中文）" in reply
+    assert "/翻译 <目标语言>" in reply
     assert controller.calls == []
 
 
-def test_explicit_translation_source_takes_precedence_over_quote():
-    router, controller = make_router()
-    binding = {
-        "accountId": "account-a",
-        "senderId": "sender-a",
-        "groupId": "group-a",
-        "quotedMessage": {"text": "引用原文"},
-    }
-
-    assert router.execute(binding, "/翻译 英文 明确提供的原文") == "译文"
-    assert controller.calls == [
-        ("sender-a", "英文", "明确提供的原文", binding),
-    ]
-
-
-def test_translation_command_uses_only_readable_quote_text():
-    router, controller = make_router()
-    binding = {
-        "accountId": "account-a",
-        "senderId": "sender-a",
-        "groupId": "group-a",
-        "quotedMessage": {"text": "  引用正文  ", "title": "不能作为原文的摘要"},
-    }
-
-    assert router.execute(binding, "/翻译 中文") == "译文"
-    assert controller.calls[0][1:3] == ("中文", "引用正文")
-
-
-def test_translation_without_explicit_or_readable_quote_asks_for_source():
+def test_translation_without_readable_quote_does_not_use_summary():
     router, controller = make_router()
     binding = {
         "accountId": "account-a",
@@ -75,7 +82,7 @@ def test_translation_without_explicit_or_readable_quote_asks_for_source():
 
     reply = router.execute(binding, "/翻译 中文")
 
-    assert "复制粘贴原文" in reply
+    assert "引用一条文字消息" in reply
     assert controller.calls == []
 
 
@@ -117,8 +124,15 @@ def test_translation_command_explains_non_text_quote():
     reply = router.execute(binding, "/翻译 中文")
 
     assert "不是文字消息" in reply
+    assert "/翻译 <目标语言>" in reply
     assert controller.calls == []
 
 
 def test_translation_command_is_listed_in_help():
-    assert "/翻译 <目标语言> [原文]" in help_text()
+    message = help_text()
+
+    assert "/翻译 [目标语言]" in message
+    assert "/翻译（默认中文）" in message
+    assert "/翻译 <目标语言>" in message
+    assert "当前仅支持引用一条文字消息" in message
+    assert "/翻译 <目标语言> [原文] 已停用" in message
