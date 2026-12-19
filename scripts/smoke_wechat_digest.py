@@ -222,13 +222,15 @@ class ILinkFixture:
             return self.consumed_ids.count(message_id)
 
 
-def raw_message(message_id: str, group_id: str, text: str, date: str, hour: int = 10) -> dict:
+def raw_message(
+    message_id: str, group_id: str, text: str, date: str, hour: int = 10, *, sender_id: str = SENDER_ID,
+) -> dict:
     timestamp = datetime.strptime(date, "%Y-%m-%d").replace(
         hour=hour, tzinfo=SHANGHAI,
     )
     create_time_ms = int(timestamp.timestamp() * 1000)
     return {
-        "from_user_id": SENDER_ID,
+        "from_user_id": sender_id,
         "message_id": message_id,
         "message_type": 1,
         "context_token": f"context-{message_id}",
@@ -270,6 +272,8 @@ def send_and_wait(fixture: ILinkFixture, process, root: Path, message: dict):
 
     event, delivery, sends = wait_for(completed, process, f"{message_id} event and delivery")
     payload = event.get("payload") or {}
+    sender_id = message["from_user_id"]
+    assert payload.get("senderId") == sender_id, (message_id, payload)
     assert payload.get("groupId") == message["group_id"], (message_id, payload)
     assert payload.get("text") == message["item_list"][0]["text_item"]["text"]
     assert delivery.get("source") == ("command" if message["item_list"][0]["text_item"]["text"].startswith("/") else "conductor")
@@ -278,7 +282,7 @@ def send_and_wait(fixture: ILinkFixture, process, root: Path, message: dict):
         for item in sends
     )
     assert sent_text.strip(), f"empty protocol reply for {message_id}"
-    assert all(item.get("to_user_id") == SENDER_ID for item in sends)
+    assert all(item.get("to_user_id") == sender_id for item in sends), (message_id, sends)
     return event, delivery, sent_text
 
 

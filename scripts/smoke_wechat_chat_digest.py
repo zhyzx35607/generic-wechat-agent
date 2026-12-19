@@ -19,9 +19,11 @@ SHANGHAI = ZoneInfo("Asia/Shanghai")
 REPORT_DATE = (datetime.now(SHANGHAI).date() - timedelta(days=1)).isoformat()
 OLDER_DATE = (datetime.fromisoformat(REPORT_DATE).date() - timedelta(days=1)).isoformat()
 EMPTY_DATE = (datetime.fromisoformat(REPORT_DATE).date() - timedelta(days=3650)).isoformat()
+ADJACENT_SENDER_ID = f"{replay_support.SENDER_ID}-adjacent"
 TOPIC_MARKER = "SMOKE-CHAT-DIGEST-TOPIC-2F91"
 TODO_MARKER = "SMOKE-CHAT-DIGEST-TODO-8B43"
 OLDER_MARKER = "SMOKE-CHAT-DIGEST-OLDER-5D77"
+ADJACENT_MARKER = "SMOKE-CHAT-DIGEST-ADJACENT-4C16"
 TOPIC_TEXT = "客户迁移计划采用分阶段推进，且需要保留回滚方案。"
 TODO_TEXT = "请整理迁移检查表，并在明天联系客户确认切换窗口。"
 
@@ -69,6 +71,14 @@ def replay(root: Path) -> dict:
                     hour=11,
                 ),
                 replay_support.raw_message(
+                    "chat-digest-adjacent-message",
+                    "",
+                    f"{ADJACENT_MARKER} 仓库盘点安排在周五下午，清单由值班同事准备。",
+                    REPORT_DATE,
+                    hour=11,
+                    sender_id=ADJACENT_SENDER_ID,
+                ),
+                replay_support.raw_message(
                     "chat-digest-todo-message",
                     "",
                     f"{TODO_MARKER} {TODO_TEXT}",
@@ -100,6 +110,21 @@ def replay(root: Path) -> dict:
                 OLDER_MARKER,
             ):
                 assert expected in default_reply, f"default digest omitted {expected!r}: {default_reply}"
+            assert ADJACENT_MARKER not in default_reply, "default digest included another sender's messages"
+
+            adjacent_command = replay_support.raw_message(
+                "chat-digest-adjacent-command", "", f"/对话整理 {REPORT_DATE}", REPORT_DATE,
+                hour=13, sender_id=ADJACENT_SENDER_ID,
+            )
+            adjacent_event, adjacent_delivery, adjacent_reply = replay_support.send_and_wait(
+                fixture, process, root, adjacent_command,
+            )
+            assert adjacent_event["type"] == "wechat.command", adjacent_event
+            assert adjacent_delivery.get("source") == "command", adjacent_delivery
+            assert f"范围：{REPORT_DATE}；实际1条" in adjacent_reply, adjacent_reply
+            assert ADJACENT_MARKER in adjacent_reply, adjacent_reply
+            for excluded in (TOPIC_MARKER, TODO_MARKER, OLDER_MARKER):
+                assert excluded not in adjacent_reply, f"adjacent digest included {excluded!r}: {adjacent_reply}"
 
             selected_command = replay_support.raw_message(
                 "chat-digest-selected-command", "", f"/对话整理 {REPORT_DATE}", REPORT_DATE, hour=14,
@@ -120,6 +145,7 @@ def replay(root: Path) -> dict:
             ):
                 assert expected in selected_reply, f"selected digest omitted {expected!r}: {selected_reply}"
             assert OLDER_MARKER not in selected_reply
+            assert ADJACENT_MARKER not in selected_reply, "selected digest included another sender's messages"
 
             insufficient_command = replay_support.raw_message(
                 "chat-digest-insufficient-command", "", "/对话整理 最近1条", REPORT_DATE, hour=15,
@@ -154,6 +180,7 @@ def replay(root: Path) -> dict:
                 ],
                 "defaultReply": default_reply,
                 "selectedReply": selected_reply,
+                "adjacentReply": adjacent_reply,
                 "insufficientReply": insufficient_reply,
                 "emptyRangeReply": empty_range_reply,
                 "receivedMessages": len(received_messages),

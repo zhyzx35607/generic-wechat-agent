@@ -191,6 +191,8 @@ python scripts/smoke_wechat_group_poll.py
 python scripts/smoke_wechat_chat_digest.py
 ```
 
+脚本检查默认整理和指定日期整理的 `【主题要点】` 与 `【待办线索（原文提出）】`，并核对指定日期只涵盖当天的消息。选择无记录的日期应返回「所选范围内没有可整理消息」，发送 `/对话整理 最近1条` 应返回「未找到足够可整理内容」。脚本交错回放同一账号下的两条私聊，确认两边的整理结果都只引用各自会话的消息，且回复收件人与原消息发送者一致。
+
 脚本从本地 iLink 协议回放进入真实的 `G4WService`、`WeixinChannel`、消息分发和 `outbox` 发件箱链路；普通模型回复在测试边界替换为固定离线内容。它不会登录或连接真实微信账号，也不会调用云端模型，不能代替真实微信客户端或在线模型的实机验收。
 
 ## 群聊摘要
@@ -791,13 +793,37 @@ python scripts/smoke_conversation_notes.py
 
 ## 开发检查
 
-持续集成配置位于 `.github/workflows/ci.yml`。可运行同一组检查：
+在仓库根目录运行以下命令，使用 Python 3.12 在新建的临时虚拟环境中依次执行 [CI 的全部检查](.github/workflows/ci.yml)。
 
 ```bash
-ruff check .
-python tools/check_public_tree.py
-pytest -v
-python -m benchmarks.long_horizon_eval --check
+(
+  set -e
+  G4W_CI_VENV="$(mktemp -d "${TMPDIR:-/tmp}/g4w-ci-XXXXXX")"
+  trap 'rm -rf -- "$G4W_CI_VENV"' EXIT
+  python3.12 -m venv "$G4W_CI_VENV"
+  source "$G4W_CI_VENV/bin/activate"
+
+  python -m pip install --upgrade pip
+  pip install -e '.[dev]'
+  ruff check .
+  python tools/check_public_tree.py
+  python scripts/smoke_reply_quote_context.py
+  python scripts/smoke_wechat_group_poll.py
+  python scripts/smoke_conversation_followup.py
+  python scripts/smoke_conversation_export.py
+  python scripts/smoke_conversation_markdown_export.py
+  python scripts/smoke_conversation_search.py
+  python scripts/smoke_conversation_message_search.py
+  python scripts/smoke_conversation_daily_digest.py
+  python scripts/smoke_wechat_chat_digest.py
+  python scripts/smoke_message_bookmarks.py
+  python scripts/smoke_conversation_message_bookmarks.py
+  python scripts/smoke_conversation_notes.py
+  python scripts/smoke_handoff_export.py
+  python scripts/smoke_unanswered_triage.py
+  pytest -v
+  python -m benchmarks.long_horizon_eval --check
+)
 ```
 
 项目数据保存在配置的状态目录中，仓库不包含微信账号凭据。项目采用 MIT 许可证，详见 [LICENSE](LICENSE)。
