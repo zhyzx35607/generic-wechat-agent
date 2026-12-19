@@ -1,6 +1,7 @@
 import threading
 import sys
 from types import ModuleType
+from pathlib import Path
 
 import pytest
 
@@ -21,6 +22,16 @@ class RecordingChannel:
             **kwargs,
         })
         return {"deliveredText": text}
+
+    def send_file(self, sender_id, file_path, context_token, **kwargs):
+        self.sent.append({
+            "senderId": sender_id,
+            "filePath": str(file_path),
+            "contextToken": context_token,
+            "kind": "file",
+            **kwargs,
+        })
+        return {"filePath": str(file_path)}
 
 
 class RecordingSession:
@@ -155,6 +166,50 @@ def test_command_binding_forwards_quoted_message(service_runtime):
     assert captured["text"] == "/翻译 中文"
     assert captured["binding"]["groupId"] == "group-1"
     assert captured["binding"]["quotedMessage"] == quote
+
+
+def test_session_markdown_export_is_persisted_and_sent_to_current_group(service_runtime):
+    service, channel, _ = service_runtime
+    service.conversations.append(
+        "sender-1", "User", "当前群聊记录。", "2026-12-14T09:00:00+08:00",
+        account_id="account-1", group_id="group-1",
+    )
+    service.conversations.append(
+        "sender-1", "User", "其他群聊记录。", "2026-12-14T09:01:00+08:00",
+        account_id="account-1", group_id="group-2",
+    )
+    service.conversations.append(
+        "sender-1", "User", "私聊记录。", "2026-12-14T09:02:00+08:00",
+        account_id="account-1",
+    )
+    binding_key = service.conversations.binding_key("account-1", "sender-1")
+    service.deferred.add(binding_key, "sender-1", "此前暂存的回复")
+    service._enqueue_inbound(
+        inbound("session-export", "/导出会话 最近10条", None) | {"groupId": "group-1"}
+    )
+
+    service.process_events()
+
+    queued = service.outbox.store.read()["messages"]
+    assert [item["kind"] for item in queued] == ["text", "file"]
+    assert queued[0]["deferredPrefix"]
+    assert queued[1]["groupId"] == "group-1"
+    export_path = Path(queued[1]["filePath"])
+    assert export_path.is_relative_to(service.config.state_dir.resolve())
+    exported = export_path.read_text(encoding="utf-8")
+    assert "当前群聊记录" in exported
+    assert "其他群聊记录" not in exported
+    assert "私聊记录" not in exported
+
+    service.deliver_outbox()
+
+    assert len(channel.sent) == 2
+    assert channel.sent[0]["text"]
+    assert channel.sent[1]["kind"] == "file"
+    assert channel.sent[1]["senderId"] == "sender-1"
+    assert channel.sent[1]["contextToken"] == "token-session-export"
+    assert channel.sent[1]["filePath"] == str(export_path)
+    assert export_path.exists()
 
 
 def test_unreadable_quote_does_not_defer_a_busy_round_reply(service_runtime):

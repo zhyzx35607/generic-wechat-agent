@@ -1,11 +1,12 @@
 import threading
 import time
 import traceback
+import hashlib
 from contextlib import nullcontext
 from pathlib import Path
 
 from .capabilities import CapabilityRegistry
-from ..wechat.commands import CommandRouter, parse_command
+from ..wechat.commands import CommandRouter, SessionMarkdownExport, parse_command
 from .config import Config, GA_APP_DIR
 from .short_path_mirror import ShortPathMirror
 from ..agents.controller import G4WController
@@ -615,7 +616,31 @@ class G4WService:
                     )
                     command_reply = self.commands.execute(command_binding, command_text)
                     prefix = format_deferred_reply_batch(command_payload.get("deferredReplies") or []) if command_payload.get("deferredReplies") else ""
-                    if command_reply:
+                    if isinstance(command_reply, SessionMarkdownExport):
+                        state_dir = self.config.state_dir.resolve()
+                        export_dir = (self.config.state_dir / "session-exports").resolve()
+                        if state_dir not in export_dir.parents:
+                            raise RuntimeError("session export directory must remain inside state directory")
+                        export_dir.mkdir(parents=True, exist_ok=True)
+                        event_digest = hashlib.sha256(str(event["id"]).encode("utf-8")).hexdigest()[:16]
+                        export_path = export_dir / f"session-{event_digest}.md"
+                        if export_path.resolve().parent != export_dir:
+                            raise RuntimeError("session export path must remain inside export directory")
+                        export_path.write_text(command_reply.content, encoding="utf-8")
+                        if prefix:
+                            self.outbox.prepare(
+                                first["bindingKey"], binding["senderId"], binding.get("contextToken", ""), "",
+                                dedupe_key=f"command-deferred:{event['id']}", round_id=event["id"], turn=1,
+                                round_final=True, source="command", deferred_prefix=prefix,
+                                message_subtype="command-reply", group_id=command_binding["groupId"],
+                            )
+                        self.outbox.prepare_file(
+                            first["bindingKey"], binding["senderId"], binding.get("contextToken", ""),
+                            str(export_path), dedupe_key=f"command-file:{event['id']}",
+                            round_id=event["id"], turn=1, round_final=True, source="command",
+                            group_id=command_binding["groupId"],
+                        )
+                    elif command_reply:
                         self.outbox.prepare(
                             first["bindingKey"], binding["senderId"], binding.get("contextToken", ""), command_reply,
                             dedupe_key=f"command-reply:{event['id']}", round_id=event["id"], turn=1,
