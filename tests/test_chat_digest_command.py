@@ -148,8 +148,67 @@ def test_command_explains_when_no_messages_match(tmp_path):
     assert "没有可整理" in reply or "没有已记录" in reply
 
 
+def test_search_command_limits_results_to_current_session_user_messages(tmp_path):
+    router, conversations, binding = make_router(tmp_path)
+    router.service.controller = SimpleNamespace(identity_profile=lambda _sender: {"userName": "小林"})
+    append_message(conversations, "较早的关键词消息。", "2026-12-17T10:00:00+08:00")
+    append_message(
+        conversations,
+        ("前置内容" * 30) + "\n关键词\n" + ("后续内容" * 30),
+        "2026-12-17T12:00:00+08:00",
+    )
+    append_message(
+        conversations,
+        "助手说过关键词，但不应纳入查找。",
+        "2026-12-17T13:00:00+08:00",
+        role="Assistant",
+    )
+    append_message(conversations, "其他账号的关键词消息。", account_id="account-b")
+    append_message(conversations, "其他发送者的关键词消息。", sender_id="sender-b")
+    append_message(conversations, "其他群聊的关键词消息。", group_id="group-a")
+
+    reply = router.execute(binding, "/查找 关键词")
+
+    assert "匹配消息：2 条" in reply
+    assert "[2026-12-17 12:00:00]" in reply
+    assert "[2026-12-17 10:00:00] 小林：较早的关键词消息。" in reply
+    assert "仅检索机器人已接收并仍保留的当前会话用户消息" in reply
+    assert reply.index("[2026-12-17 12:00:00]") < reply.index("[2026-12-17 10:00:00]")
+    snippets = [line.split("：", maxsplit=1)[1] for line in reply.splitlines() if line.startswith("[")]
+    assert len(snippets[0]) == 140
+    assert "关键词" in snippets[0]
+    assert all("\n" not in snippet for snippet in snippets)
+    for excluded in ("助手说过", "其他账号", "其他发送者", "其他群聊"):
+        assert excluded not in reply
+
+    repeated_reply = router.execute(binding, "/查找 关键词")
+    assert "匹配消息：2 条" in repeated_reply
+    assert "/查找 关键词" not in repeated_reply
+
+
+def test_search_command_explains_no_matches_and_invalid_usage(tmp_path):
+    router, _, binding = make_router(tmp_path)
+
+    reply = router.execute(binding, "/查找 不存在")
+    assert "没有找到包含关键词「不存在」的用户消息" in reply
+    assert "不会读取其他会话或补取微信历史" not in reply
+    assert "仅检索机器人已接收并仍保留的当前会话用户消息" in reply
+    assert router.execute(binding, "/查找   ") == "用法：/查找 <关键词>"
+
+
+def test_search_command_warns_when_current_history_is_unavailable():
+    router = CommandRouter(SimpleNamespace())
+    binding = {"accountId": "account-a", "senderId": "sender-a", "groupId": ""}
+
+    reply = router.execute(binding, "/查找 关键词")
+
+    assert "当前会话历史记录暂不可用" in reply
+    assert "不会读取其他会话或补取微信历史" in reply
+
+
 def test_command_is_listed_in_help_without_removing_translation_help():
     help_message = help_text()
 
     assert "/对话整理" in help_message
+    assert "/查找 <关键词>" in help_message
     assert "/翻译 <目标语言> [原文]" in help_message
