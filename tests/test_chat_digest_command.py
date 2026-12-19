@@ -245,6 +245,75 @@ def test_search_command_limits_results_to_current_session_user_messages(tmp_path
     assert "/查找 关键词" not in repeated_reply
 
 
+def test_search_command_filters_single_date_and_inclusive_date_range(tmp_path):
+    router, conversations, binding = make_router(tmp_path)
+    append_message(conversations, "昨天的目标词。", "2026-12-16T23:59:59+08:00")
+    append_message(conversations, "起始日目标词。", "2026-12-17T00:00:00+08:00")
+    append_message(conversations, "结束日目标词。", "2026-12-18T23:59:59+08:00")
+    append_message(conversations, "次日的目标词。", "2026-12-19T00:00:00+08:00")
+
+    single_day_reply = router.execute(binding, "/查找 目标词 2026-12-17")
+    range_reply = router.execute(binding, "/查找 目标词 2026-12-17 2026-12-18")
+
+    assert "匹配消息：1 条" in single_day_reply
+    assert "日期范围：2026-12-17（北京时间）" in single_day_reply
+    assert "起始日目标词" in single_day_reply
+    assert "结束日目标词" not in single_day_reply
+    assert "匹配消息：2 条" in range_reply
+    assert "日期范围：2026-12-17 至 2026-12-18（北京时间）" in range_reply
+    assert "起始日目标词" in range_reply
+    assert "结束日目标词" in range_reply
+    assert "昨天的目标词" not in range_reply
+    assert "次日的目标词" not in range_reply
+
+
+def test_search_command_limits_visible_results_and_context_numbers(tmp_path):
+    router, conversations, binding = make_router(tmp_path)
+    append_message(conversations, "最早的目标词。", "2026-12-17T10:00:00+08:00")
+    append_message(conversations, "中间的目标词。", "2026-12-17T11:00:00+08:00")
+    append_message(conversations, "最新的目标词。", "2026-12-17T12:00:00+08:00")
+
+    reply = router.execute(binding, "/查找 目标词 最多2条")
+
+    assert "匹配消息：3 条" in reply
+    assert "最新 2 条" in reply
+    assert "最新的目标词" in reply
+    assert "中间的目标词" in reply
+    assert "最早的目标词" not in reply
+    assert "编号无效或已失效" in router.execute(binding, "/上下文 3")
+
+
+def test_search_command_allows_keywords_starting_with_maximum_word(tmp_path):
+    router, conversations, binding = make_router(tmp_path)
+    append_message(conversations, "本周促销 最多优惠两件商品。", "2026-12-17T10:00:00+08:00")
+
+    reply = router.execute(binding, "/查找 促销 最多优惠")
+
+    assert "匹配消息：1 条" in reply
+    assert "本周促销 最多优惠两件商品" in reply
+
+
+@pytest.mark.parametrize(
+    ("arguments", "expected"),
+    [
+        ("", "用法：/查找 <关键词> [YYYY-MM-DD [YYYY-MM-DD]] [最多N条]（N 为 1～10，默认 10）"),
+        ("2026-12-17", "用法：/查找 <关键词> [YYYY-MM-DD [YYYY-MM-DD]] [最多N条]（N 为 1～10，默认 10）"),
+        ("目标词 2026-02-30", "日期无效，请使用 YYYY-MM-DD 格式。"),
+        ("目标词 2026-12-18 2026-12-17", "结束日期不能早于开始日期。"),
+        ("目标词 最多0条", "结果数量需为 1～10 条。"),
+        ("目标词 最多11条", "结果数量需为 1～10 条。"),
+        (
+            "目标词 最多两条",
+            "用法：/查找 <关键词> [YYYY-MM-DD [YYYY-MM-DD]] [最多N条]（N 为 1～10，默认 10）",
+        ),
+    ],
+)
+def test_search_command_validates_date_arguments(tmp_path, arguments, expected):
+    router, _, binding = make_router(tmp_path)
+
+    assert router.execute(binding, f"/查找 {arguments}") == expected
+
+
 def test_search_command_limits_results_to_current_group_scope(tmp_path):
     router, conversations, binding = make_router(tmp_path)
     group_binding = {**binding, "groupId": "group-a"}
@@ -295,7 +364,9 @@ def test_search_command_explains_no_matches_and_invalid_usage(tmp_path):
     assert "没有找到包含关键词「不存在」的用户消息" in reply
     assert "不会读取其他会话或补取微信历史" not in reply
     assert "仅检索机器人已接收并仍保留的当前会话用户消息" in reply
-    assert router.execute(binding, "/查找   ") == "用法：/查找 <关键词>"
+    assert router.execute(binding, "/查找   ") == (
+        "用法：/查找 <关键词> [YYYY-MM-DD [YYYY-MM-DD]] [最多N条]（N 为 1～10，默认 10）"
+    )
 
 
 def test_context_command_shows_two_messages_before_and_after_in_chronological_order(tmp_path):
@@ -466,5 +537,5 @@ def test_command_is_listed_in_help_without_removing_translation_help():
     help_message = help_text()
 
     assert "/对话整理" in help_message
-    assert "/查找 <关键词>" in help_message
+    assert "/查找 <关键词> [YYYY-MM-DD [YYYY-MM-DD]] [最多N条]" in help_message
     assert "/翻译 <目标语言> [原文]" in help_message

@@ -33,7 +33,7 @@ jobs:
       - run: python scripts/smoke_conversation_daily_digest.py
       - run: python scripts/smoke_wechat_chat_digest.py
       - run: python scripts/smoke_wechat_session_markdown_export.py
-      - run: python scripts/smoke_wechat_conversation_search.py
+      - run: python scripts/replay_session_search.py
       - run: python scripts/smoke_wechat_search_context.py
       - run: python scripts/smoke_message_bookmarks.py
       - run: python scripts/smoke_conversation_message_bookmarks.py

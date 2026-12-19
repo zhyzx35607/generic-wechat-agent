@@ -101,6 +101,21 @@ def replay(root: Path, *, include_context: bool = False) -> dict:
             )
             replay_support.wait_for(lambda: (root / "ready").exists(), process, "service startup")
 
+            name_command = replay_support.raw_message(
+                "conversation-search-a-name-command",
+                "",
+                "/name 小林",
+                "2026-12-19",
+                hour=8,
+                sender_id=SENDER_A,
+            )
+            event_name, delivery_name, _, calls_name = replay_support.send_and_wait(
+                fixture, process, root, name_command, include_calls=True,
+            )
+            assert event_name.get("type") == "wechat.command", event_name
+            assert delivery_name.get("source") == "command", delivery_name
+            assert "小林" in protocol_text(calls_name, SENDER_A, name_command["context_token"])
+
             messages = [
                 with_message_minute(replay_support.raw_message(
                     "conversation-search-a-older",
@@ -132,23 +147,38 @@ def replay(root: Path, *, include_context: bool = False) -> dict:
                 assert event.get("type") == "wechat.user_message", event
                 assert delivery.get("source") == "conductor", delivery
 
-            command_a = replay_support.raw_message(
+            search_commands = []
+            search_scenarios = []
+
+            def run_search(message_id: str, command_text: str, sender_id: str, hour: int) -> str:
+                command = replay_support.raw_message(
+                    message_id,
+                    "",
+                    command_text,
+                    "2026-12-19",
+                    hour=hour,
+                    sender_id=sender_id,
+                )
+                event, delivery, _, calls = replay_support.send_and_wait(
+                    fixture, process, root, command, include_calls=True,
+                )
+                assert event.get("type") == "wechat.command", event
+                assert delivery.get("source") == "command", delivery
+                reply = protocol_text(calls, sender_id, command["context_token"])
+                search_commands.append(command)
+                search_scenarios.append({"命令": command_text, "实际回复": reply})
+                return reply
+
+            reply_a = run_search(
                 "conversation-search-a-command",
-                "",
                 f"/查找 {SEARCH_TERM}",
-                "2026-12-19",
-                hour=9,
-                sender_id=SENDER_A,
+                SENDER_A,
+                9,
             )
-            event_a, delivery_a, _, calls_a = replay_support.send_and_wait(
-                fixture, process, root, command_a, include_calls=True,
-            )
-            assert event_a.get("type") == "wechat.command", event_a
-            assert delivery_a.get("source") == "command", delivery_a
-            reply_a = protocol_text(calls_a, SENDER_A, command_a["context_token"])
             assert "匹配消息：2 条" in reply_a, reply_a
             assert A_NEWER_MARKER in reply_a and A_OLDER_MARKER in reply_a, reply_a
             assert reply_a.index(A_NEWER_MARKER) < reply_a.index(A_OLDER_MARKER), reply_a
+            assert "小林：" in reply_a, reply_a
             assert "[2026-12-18 14:35:00]" in reply_a, reply_a
             assert "[2026-12-17 09:15:00]" in reply_a, reply_a
             assert A_NEWER_LINK in reply_a and A_OLDER_LINK in reply_a, reply_a
@@ -204,41 +234,41 @@ def replay(root: Path, *, include_context: bool = False) -> dict:
                 assert "/查找" not in reply_context_a, reply_context_a
                 additional_commands.append(context_a_command)
 
-            repeat_command = replay_support.raw_message(
+            reply_repeat = run_search(
                 "conversation-search-a-repeat-command",
-                "",
                 f"/查找 {SEARCH_TERM}",
-                "2026-12-19",
-                hour=9,
-                sender_id=SENDER_A,
+                SENDER_A,
+                9,
             )
-            event_repeat, delivery_repeat, _, calls_repeat = replay_support.send_and_wait(
-                fixture, process, root, repeat_command, include_calls=True,
-            )
-            assert event_repeat.get("type") == "wechat.command", event_repeat
-            assert delivery_repeat.get("source") == "command", delivery_repeat
-            reply_repeat = protocol_text(calls_repeat, SENDER_A, repeat_command["context_token"])
             assert "匹配消息：2 条" in reply_repeat, reply_repeat
             assert A_NEWER_MARKER in reply_repeat and A_OLDER_MARKER in reply_repeat, reply_repeat
             assert f"/查找 {SEARCH_TERM}" not in reply_repeat, reply_repeat
 
-            command_b = replay_support.raw_message(
-                "conversation-search-b-command",
+            name_b_command = replay_support.raw_message(
+                "conversation-search-b-name-command",
                 "",
-                f"/查找 {SEARCH_TERM}",
+                "/name 小王",
                 "2026-12-19",
-                hour=10,
+                hour=9,
                 sender_id=SENDER_B,
             )
-            event_b, delivery_b, _, calls_b = replay_support.send_and_wait(
-                fixture, process, root, command_b, include_calls=True,
+            event_name_b, delivery_name_b, _, calls_name_b = replay_support.send_and_wait(
+                fixture, process, root, name_b_command, include_calls=True,
             )
-            assert event_b.get("type") == "wechat.command", event_b
-            assert delivery_b.get("source") == "command", delivery_b
-            reply_b = protocol_text(calls_b, SENDER_B, command_b["context_token"])
+            assert event_name_b.get("type") == "wechat.command", event_name_b
+            assert delivery_name_b.get("source") == "command", delivery_name_b
+            assert "小王" in protocol_text(calls_name_b, SENDER_B, name_b_command["context_token"])
+
+            reply_b = run_search(
+                "conversation-search-b-command",
+                f"/查找 {SEARCH_TERM}",
+                SENDER_B,
+                10,
+            )
             assert "匹配消息：1 条" in reply_b, reply_b
             assert B_MARKER in reply_b, reply_b
             assert A_NEWER_MARKER not in reply_b and A_OLDER_MARKER not in reply_b, reply_b
+            assert "小王：" in reply_b, reply_b
 
             if include_context:
                 context_b_command = replay_support.raw_message(
@@ -262,22 +292,45 @@ def replay(root: Path, *, include_context: bool = False) -> dict:
                 assert A_NEWER_MARKER not in reply_context_b and A_OLDER_MARKER not in reply_context_b, reply_context_b
                 additional_commands.append(context_b_command)
 
-            empty_command = replay_support.raw_message(
+            single_date_reply = run_search(
+                "conversation-search-a-single-date-command",
+                f"/查找 {SEARCH_TERM} 2026-12-17",
+                SENDER_A,
+                10,
+            )
+            assert "匹配消息：1 条" in single_date_reply, single_date_reply
+            assert "日期范围：2026-12-17（北京时间）" in single_date_reply, single_date_reply
+            assert A_OLDER_MARKER in single_date_reply and A_NEWER_MARKER not in single_date_reply
+
+            date_range_reply = run_search(
+                "conversation-search-a-date-range-command",
+                f"/查找 {SEARCH_TERM} 2026-12-17 2026-12-18",
+                SENDER_A,
+                10,
+            )
+            assert "匹配消息：2 条" in date_range_reply, date_range_reply
+            assert "日期范围：2026-12-17 至 2026-12-18（北京时间）" in date_range_reply, date_range_reply
+            assert A_OLDER_MARKER in date_range_reply and A_NEWER_MARKER in date_range_reply
+
+            limited_reply = run_search(
+                "conversation-search-a-limited-command",
+                f"/查找 {SEARCH_TERM} 最多1条",
+                SENDER_A,
+                10,
+            )
+            assert "匹配消息：2 条" in limited_reply, limited_reply
+            assert "仅显示最新 1 条" in limited_reply, limited_reply
+            assert A_NEWER_MARKER in limited_reply and A_OLDER_MARKER not in limited_reply
+
+            empty_reply = run_search(
                 "conversation-search-a-no-match-command",
-                "",
-                f"/查找 {NO_MATCH_TERM}",
-                "2026-12-19",
-                hour=11,
-                sender_id=SENDER_A,
+                f"/查找 {NO_MATCH_TERM} 2026-12-17 2026-12-18",
+                SENDER_A,
+                11,
             )
-            event_empty, delivery_empty, _, calls_empty = replay_support.send_and_wait(
-                fixture, process, root, empty_command, include_calls=True,
-            )
-            assert event_empty.get("type") == "wechat.command", event_empty
-            assert delivery_empty.get("source") == "command", delivery_empty
-            reply_empty = protocol_text(calls_empty, SENDER_A, empty_command["context_token"])
-            assert f"当前会话没有找到包含关键词「{NO_MATCH_TERM}」的用户消息" in reply_empty, reply_empty
-            assert A_NEWER_MARKER not in reply_empty and A_OLDER_MARKER not in reply_empty, reply_empty
+            assert f"当前会话没有找到包含关键词「{NO_MATCH_TERM}」的用户消息" in empty_reply, empty_reply
+            assert "日期范围：2026-12-17 至 2026-12-18（北京时间）" in empty_reply, empty_reply
+            assert A_NEWER_MARKER not in empty_reply and A_OLDER_MARKER not in empty_reply, empty_reply
 
             if include_context:
                 invalidated_context = replay_support.raw_message(
@@ -302,7 +355,13 @@ def replay(root: Path, *, include_context: bool = False) -> dict:
 
             assert not fixture.errors, fixture.errors
 
-            all_messages = [*messages, command_a, *additional_commands, repeat_command, command_b, empty_command]
+            all_messages = [
+                name_command,
+                *messages,
+                *additional_commands,
+                name_b_command,
+                *search_commands,
+            ]
             message_by_context = {message["context_token"]: message for message in all_messages}
             send_records = [
                 outbound_record(call, message_by_context)
@@ -314,6 +373,7 @@ def replay(root: Path, *, include_context: bool = False) -> dict:
             assert (root / "stopped").exists()
             return {
                 "command": f"/查找 {SEARCH_TERM}",
+                "searchScenarios": search_scenarios,
                 "startup": {
                     "command": [
                         "python",
@@ -338,6 +398,10 @@ def replay(root: Path, *, include_context: bool = False) -> dict:
                 "assertions": {
                     "oneToOneSessionsIsolated": True,
                     "chineseKeywordLinksAndTimesReturned": True,
+                    "senderNamesReturned": True,
+                    "singleDateFilter": True,
+                    "inclusiveDateRangeFilter": True,
+                    "resultLimit": True,
                     "matchesOrderedNewestFirst": True,
                     "noMatchReported": True,
                     "searchCommandExcludedFromResults": True,

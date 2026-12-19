@@ -2,7 +2,7 @@ import hashlib
 import json
 import re
 from dataclasses import dataclass
-from datetime import datetime, timedelta, timezone
+from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 
 from G4W.knowledge.commands import handle_kb_command
@@ -49,7 +49,7 @@ COMMAND_GROUPS = [
         ("🌐", "/翻译 [目标语言]", "当前仅支持引用一条文字消息后发送 /翻译（默认中文），或 /翻译 <目标语言> 指定目标语言；旧格式 /翻译 <目标语言> [原文] 已停用"),
         ("📝", "/对话整理 [最近N条 | YYYY-MM-DD [YYYY-MM-DD]]", "整理当前对话的摘要、待办与关键结论（默认最近50条）"),
         ("📤", "/导出会话 [最近N条]", "将当前会话最近消息导出为 Markdown（默认最近50条）"),
-        ("🔎", "/查找 <关键词>", "查找当前会话中用户发送的消息"),
+        ("🔎", "/查找 <关键词> [YYYY-MM-DD [YYYY-MM-DD]] [最多N条]", "查找当前会话指定日期内用户发送的消息（最多显示10条）"),
         ("🧩", "/上下文 <编号>", "展开当前会话查找结果的前后消息"),
         ("🤖", "/model", "查看当前模型"),
         ("🤖", "/model <id>", "切换到指定模型"),
@@ -150,18 +150,82 @@ def _format_group_poll_results(poll: dict | None) -> str:
     return "\n".join(lines)
 
 
-def _format_conversation_search_results(keyword: str, sender_name: str, results: list[dict]) -> str:
+_CONVERSATION_SEARCH_USAGE = "用法：/查找 <关键词> [YYYY-MM-DD [YYYY-MM-DD]] [最多N条]（N 为 1～10，默认 10）"
+_CONVERSATION_SEARCH_DATE_PATTERN = re.compile(r"\d{4}-\d{2}-\d{2}\Z")
+_CONVERSATION_SEARCH_LIMIT_PATTERN = re.compile(r"最多([0-9]+)条\Z")
+
+
+def _parse_conversation_search_arguments(
+    arguments: str,
+) -> tuple[str, str | None, str | None, int]:
+    parts = str(arguments or "").split()
+    if not parts:
+        raise ValueError(_CONVERSATION_SEARCH_USAGE)
+
+    result_limit = 10
+    if parts[-1].startswith("最多") and parts[-1].endswith("条"):
+        limit_match = _CONVERSATION_SEARCH_LIMIT_PATTERN.fullmatch(parts.pop())
+        if not limit_match:
+            raise ValueError(_CONVERSATION_SEARCH_USAGE)
+        result_limit = int(limit_match.group(1))
+        if not 1 <= result_limit <= 10:
+            raise ValueError("结果数量需为 1～10 条。")
+
+    if not parts:
+        raise ValueError(_CONVERSATION_SEARCH_USAGE)
+
+    if len(parts) >= 2 and all(_CONVERSATION_SEARCH_DATE_PATTERN.fullmatch(part) for part in parts[-2:]):
+        date_count = 2
+    elif _CONVERSATION_SEARCH_DATE_PATTERN.fullmatch(parts[-1]):
+        date_count = 1
+    else:
+        date_count = 0
+
+    if not date_count:
+        return " ".join(parts), None, None, result_limit
+
+    keyword = " ".join(parts[:-date_count]).strip()
+    if not keyword:
+        raise ValueError(_CONVERSATION_SEARCH_USAGE)
+
+    date_parts = parts[-date_count:]
+    try:
+        start = date.fromisoformat(date_parts[0])
+        end = date.fromisoformat(date_parts[-1])
+    except ValueError as error:
+        raise ValueError("日期无效，请使用 YYYY-MM-DD 格式。") from error
+    if end < start:
+        raise ValueError("结束日期不能早于开始日期。")
+    return keyword, start.isoformat(), end.isoformat(), result_limit
+
+
+def _format_conversation_search_results(
+    keyword: str,
+    sender_name: str,
+    results: list[dict],
+    date_range: str | None = None,
+    result_limit: int = 10,
+) -> str:
     safe_keyword = re.sub(r"[\r\n\t\x00-\x1f\x7f]+", " ", keyword).strip()
     scope_note = "仅检索机器人已接收并仍保留的当前会话用户消息，不包含未留存或其他会话内容。"
     if not results:
-        return f"当前会话没有找到包含关键词「{safe_keyword}」的用户消息。\n{scope_note}"
+        lines = [f"当前会话没有找到包含关键词「{safe_keyword}」的用户消息。"]
+        if date_range:
+            lines.append(f"日期范围：{date_range}（北京时间）")
+        lines.append(scope_note)
+        return "\n".join(lines)
 
-    displayed_results = results[:10]
+    displayed_results = results[:result_limit]
     lines = [
         "🔎 当前会话查找结果（按时间倒序）：",
+        f"匹配消息：{len(results)} 条",
         scope_note,
-        "发送 /上下文 <编号> 可展开命中消息的前后文。",
     ]
+    if date_range:
+        lines.append(f"日期范围：{date_range}（北京时间）")
+    lines.extend([
+        "发送 /上下文 <编号> 可展开命中消息的前后文。",
+    ])
     for position, result in enumerate(displayed_results, start=1):
         created_at = str(result.get("created_at") or "")
         try:
@@ -176,9 +240,7 @@ def _format_conversation_search_results(keyword: str, sender_name: str, results:
             snippet = snippet[:139].rstrip() + "…"
         lines.append(f"[{position}] [{created_at}] {sender_name}：{snippet}")
     if len(results) > len(displayed_results):
-        lines.append("仅显示最新 10 条，更多匹配消息已省略。")
-    else:
-        lines.insert(1, f"匹配消息：{len(displayed_results)} 条")
+        lines.append(f"仅显示最新 {result_limit} 条，更多匹配消息已省略。")
     return "\n".join(lines)
 
 
@@ -556,8 +618,10 @@ class CommandRouter:
             except ValueError as error:
                 return f"无法整理当前对话：{error}"
         if name == "查找":
-            if not args:
-                return "用法：/查找 <关键词>"
+            try:
+                keyword, start_time, end_time, result_limit = _parse_conversation_search_arguments(args)
+            except ValueError as error:
+                return str(error)
             account_id = str(binding.get("accountId") or "").strip()
             sender_id = str(binding.get("senderId") or "").strip()
             group_id = str(binding.get("groupId") or "").strip()
@@ -590,8 +654,10 @@ class CommandRouter:
             ]
             results = search_messages(
                 [{"id": "current-session", "follower_id": "用户", "messages": messages}],
-                args,
+                keyword,
                 limit=max(11, len(history)),
+                start_time=start_time,
+                end_time=end_time,
                 context_window=0,
             )
             results = [result for result in results if result.get("role") == "customer"]
@@ -604,13 +670,18 @@ class CommandRouter:
                         "text": result.get("text") or "",
                         "created_at": str(result.get("created_at") or ""),
                     }
-                    for position, result in enumerate(results[:10], start=1)
+                    for position, result in enumerate(results[:result_limit], start=1)
                 },
             }
             profile_reader = getattr(getattr(self.service, "controller", None), "identity_profile", None)
             profile = profile_reader(sender_id) if callable(profile_reader) else {}
             sender_name = str(profile.get("userName") or "你") if isinstance(profile, dict) else "你"
-            return _format_conversation_search_results(args, sender_name, results)
+            date_range = None
+            if start_time is not None and end_time is not None:
+                date_range = start_time if start_time == end_time else f"{start_time} 至 {end_time}"
+            return _format_conversation_search_results(
+                keyword, sender_name, results, date_range, result_limit,
+            )
         if name == "上下文":
             parts = args.split()
             if len(parts) != 1 or not parts[0].isdecimal() or int(parts[0]) <= 0:

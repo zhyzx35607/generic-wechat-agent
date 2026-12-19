@@ -246,15 +246,18 @@ python scripts/smoke_wechat_session_markdown_export.py
 
 ## 当前会话消息查找
 
-在微信私聊或群聊中发送 `/查找 <关键词>`，可找回机器人已接收并仍保留在当前会话记录中的消息：
+在微信私聊或群聊中发送 `/查找 <关键词> [YYYY-MM-DD [YYYY-MM-DD]] [最多N条]`，可找回机器人已接收并仍保留在当前会话记录中的消息；日期和结果数量均可选：
 
 ```text
 /查找 会议
 /查找 地址
 /查找 https://example.com/会议安排
+/查找 会议 2026-12-18
+/查找 会议 2026-12-01 2026-12-18
+/查找 会议 2026-12-01 2026-12-18 最多1条
 ```
 
-关键词按普通连续文本（不区分英文字母大小写）匹配。结果按时间倒序显示已有的发送者称呼、北京时间和不超过 140 字的原文片段；最多显示最新 10 条，不会把整段聊天记录堆进回复。再次查找不会把 `/查找` 指令本身作为结果。没有匹配时会明确提示。
+关键词按普通连续文本（不区分英文字母大小写）匹配；日期使用 `YYYY-MM-DD` 格式，单日期只查询该日，日期范围包含起止两天并按北京时间划分。`最多N条` 可将显示条数设为 1～10，省略时默认显示最新 10 条。结果按时间倒序显示已有的发送者称呼、北京时间和不超过 140 字的原文片段；匹配消息数是符合条件的总数，超过显示上限时会提示省略了更多结果，不会把整段聊天记录堆进回复。再次查找不会把 `/查找` 指令本身作为结果。没有匹配时会明确提示。
 
 每条命中消息都会分配一个从 `1` 开始的编号。发送 `/上下文 <编号>` 可展开该命中消息前后各 2 条已留存消息；若位于记录边缘而不足两条，回复会说明实际缺少的前文或后文数量。下面是只含合成内容的完整示例：
 
@@ -288,10 +291,11 @@ python scripts/smoke_wechat_session_markdown_export.py
 ```bash
 python -m pip install -e '.[dev]'
 python -m pytest -q tests/test_chat_digest_command.py
-python scripts/smoke_wechat_conversation_search.py
+python scripts/replay_session_search.py
+python scripts/smoke_wechat_search_context.py
 ```
 
-其中单元测试覆盖编号选择、上下文前后边界、消息角色、历史变化失效和会话隔离。本地协议回放脚本 `python3 scripts/smoke_wechat_search_context.py` 会用合成消息启动真实服务入口与本地接收端，检查查找结果顺序、无匹配提示、上下文展开、命中标记、记录边缘和会话隔离；`python3 scripts/smoke_wechat_conversation_search.py` 单独验证查找链路。两者都不登录或连接真实微信，也不代表微信平台实机验收。
+其中单元测试覆盖编号选择、上下文前后边界、消息角色、历史变化失效和会话隔离。`python scripts/replay_session_search.py` 与 `python scripts/smoke_wechat_search_context.py` 均通过真实服务入口和本地 iLink 协议夹具回放合成消息，分别检查查找命令及上下文展开；它们使用临时目录，不读取真实账号会话记录，也不会登录或连接微信，因此不代表真实会话数据或微信平台实机验收。
 
 ## 接入微信公众号
 
@@ -890,7 +894,7 @@ python scripts/smoke_conversation_notes.py
   python scripts/smoke_conversation_daily_digest.py
   python scripts/smoke_wechat_chat_digest.py
   python scripts/smoke_wechat_session_markdown_export.py
-  python scripts/smoke_wechat_conversation_search.py
+  python scripts/replay_session_search.py
   python scripts/smoke_wechat_search_context.py
   python scripts/smoke_message_bookmarks.py
   python scripts/smoke_conversation_message_bookmarks.py
