@@ -186,6 +186,49 @@ def test_search_command_limits_results_to_current_session_user_messages(tmp_path
     assert "/查找 关键词" not in repeated_reply
 
 
+def test_search_command_limits_results_to_current_group_scope(tmp_path):
+    router, conversations, binding = make_router(tmp_path)
+    group_binding = {**binding, "groupId": "group-a"}
+    append_message(
+        conversations,
+        "当前群里的关键词消息。",
+        "2026-12-17T10:00:00+08:00",
+        group_id="group-a",
+    )
+    append_message(
+        conversations,
+        "另一个群里的关键词消息。",
+        "2026-12-17T11:00:00+08:00",
+        group_id="group-b",
+    )
+    append_message(
+        conversations,
+        "私聊里的关键词消息。",
+        "2026-12-17T12:00:00+08:00",
+    )
+    append_message(
+        conversations,
+        "其他账号在当前群的关键词消息。",
+        "2026-12-17T13:00:00+08:00",
+        account_id="account-b",
+        group_id="group-a",
+    )
+    append_message(
+        conversations,
+        "助手在当前群说过关键词，但不应纳入查找。",
+        "2026-12-17T14:00:00+08:00",
+        group_id="group-a",
+        role="Assistant",
+    )
+
+    reply = router.execute(group_binding, "/查找 关键词")
+
+    assert "匹配消息：1 条" in reply
+    assert "当前群里的关键词消息" in reply
+    for excluded in ("另一个群", "私聊里", "其他账号", "助手在当前群"):
+        assert excluded not in reply
+
+
 def test_search_command_explains_no_matches_and_invalid_usage(tmp_path):
     router, _, binding = make_router(tmp_path)
 
