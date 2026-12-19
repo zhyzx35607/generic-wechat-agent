@@ -197,7 +197,7 @@ def replay(root: Path, *, include_context: bool = False) -> dict:
                     calls_context_a, SENDER_A, context_a_command["context_token"],
                 )
                 assert "当前会话查找结果 [1] 的上下文" in reply_context_a, reply_context_a
-                assert "前后各 5 条" in reply_context_a, reply_context_a
+                assert "前后各 2 条" in reply_context_a, reply_context_a
                 assert "[命中]" in reply_context_a and A_NEWER_MARKER in reply_context_a, reply_context_a
                 assert "[前文]" in reply_context_a and A_OLDER_MARKER in reply_context_a, reply_context_a
                 assert B_MARKER not in reply_context_a, reply_context_a
@@ -296,7 +296,7 @@ def replay(root: Path, *, include_context: bool = False) -> dict:
                 reply_invalidated = protocol_text(
                     calls_invalidated, SENDER_A, invalidated_context["context_token"],
                 )
-                assert "当前会话没有最近查找结果" in reply_invalidated, reply_invalidated
+                assert "最近一次查找没有匹配结果" in reply_invalidated, reply_invalidated
                 assert A_NEWER_MARKER not in reply_invalidated, reply_invalidated
                 additional_commands.append(invalidated_context)
 
