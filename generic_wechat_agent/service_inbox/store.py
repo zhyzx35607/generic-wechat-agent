@@ -545,7 +545,10 @@ class ServiceInboxStore:
         start, end = _created_at_range(start_time, end_time)
 
         selected_messages = []
-        for position, message in enumerate(conversation.get("messages", [])):
+        messages = conversation.get("messages", [])
+        if not isinstance(messages, list):
+            messages = []
+        for position, message in enumerate(messages):
             if not isinstance(message, Mapping):
                 continue
             text = message.get("text")
