@@ -291,7 +291,11 @@ class ConversationStore:
                 markers.append(f"<!-- {PARENT_ROUND_MARKER}{self._marker_value(parent_round_id)} -->")
             if account_id:
                 scope = json.dumps(
-                    {"accountId": str(account_id), "groupId": str(group_id or "")},
+                    {
+                        "accountId": str(account_id),
+                        "senderId": str(sender_id),
+                        "groupId": str(group_id or ""),
+                    },
                     ensure_ascii=True,
                     separators=(",", ":"),
                 ).replace("<", "\\u003c").replace(">", "\\u003e")
@@ -389,7 +393,11 @@ class ConversationStore:
     def chat_digest_messages(self, account_id: str, sender_id: str, group_id: str = "") -> list[dict]:
         if not account_id:
             return []
-        target_scope = {"accountId": str(account_id), "groupId": str(group_id or "")}
+        target_scope = {
+            "accountId": str(account_id),
+            "senderId": str(sender_id),
+            "groupId": str(group_id or ""),
+        }
         messages = []
         for role, body, stamp, _, subtype, scope in self._scoped_transcript_blocks(sender_id, strip_daily_headers=True):
             if scope != target_scope or subtype not in ("", "user-intervention", "worker-final"):

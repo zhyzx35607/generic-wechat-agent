@@ -56,6 +56,21 @@ def test_digest_excludes_legacy_records_even_with_a_matching_binding(store):
     assert "legacy question" in store.recent("sender-a")
 
 
+def test_digest_isolates_sender_ids_that_share_a_safe_directory_name(store):
+    first_sender = "wxid-a/b"
+    second_sender = "wxid-a?b"
+    assert store.conversation_dir(first_sender) == store.conversation_dir(second_sender)
+    store.append(first_sender, "User", "first sender message", account_id="account-a")
+    store.append(second_sender, "User", "second sender message", account_id="account-a")
+
+    assert [message["text"] for message in store.chat_digest_messages("account-a", first_sender)] == [
+        "first sender message",
+    ]
+    assert [message["text"] for message in store.chat_digest_messages("account-a", second_sender)] == [
+        "second sender message",
+    ]
+
+
 @pytest.mark.parametrize("subtype", [
     "command-request", "command-reply", "context-reset-confirmation", "worker-progress", "checkin", "internal",
 ])
@@ -134,7 +149,11 @@ def test_scope_metadata_is_safe_and_does_not_change_context_blocks(store):
     for line in marker_lines:
         payload = line.removeprefix(f"<!-- {CHAT_SCOPE_MARKER}").removesuffix(" -->")
         assert "<" not in payload and ">" not in payload
-        assert json.loads(payload) == {"accountId": account_id, "groupId": group_id}
+        assert json.loads(payload) == {
+            "accountId": account_id,
+            "senderId": "sender-a",
+            "groupId": group_id,
+        }
     assert store._transcript_blocks("sender-a") == [
         ("User", "visible question", "2026-12-01 09:00:00 Asia/Shanghai", "", "user-intervention"),
         ("Assistant", "visible answer", "2026-12-01 09:00:01 Asia/Shanghai", "", ""),

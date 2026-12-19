@@ -18,6 +18,7 @@ import smoke_wechat_digest as replay_support
 SHANGHAI = ZoneInfo("Asia/Shanghai")
 REPORT_DATE = (datetime.now(SHANGHAI).date() - timedelta(days=1)).isoformat()
 OLDER_DATE = (datetime.fromisoformat(REPORT_DATE).date() - timedelta(days=1)).isoformat()
+EMPTY_DATE = (datetime.fromisoformat(REPORT_DATE).date() - timedelta(days=3650)).isoformat()
 TOPIC_MARKER = "SMOKE-CHAT-DIGEST-TOPIC-2F91"
 TODO_MARKER = "SMOKE-CHAT-DIGEST-TODO-8B43"
 OLDER_MARKER = "SMOKE-CHAT-DIGEST-OLDER-5D77"
@@ -129,16 +130,32 @@ def replay(root: Path) -> dict:
             assert insufficient_event["type"] == "wechat.command", insufficient_event
             assert insufficient_delivery.get("source") == "command", insufficient_delivery
             assert "未找到足够可整理内容" in insufficient_reply, insufficient_reply
+
+            empty_range_command = replay_support.raw_message(
+                "chat-digest-empty-range-command", "", f"/对话整理 {EMPTY_DATE}", REPORT_DATE, hour=16,
+            )
+            empty_range_event, empty_range_delivery, empty_range_reply = replay_support.send_and_wait(
+                fixture, process, root, empty_range_command,
+            )
+            assert empty_range_event["type"] == "wechat.command", empty_range_event
+            assert empty_range_delivery.get("source") == "command", empty_range_delivery
+            assert "所选范围内没有可整理消息" in empty_range_reply, empty_range_reply
             assert not fixture.errors, fixture.errors
 
             process.send_signal(signal.SIGINT)
             assert process.wait(timeout=10) == 0
             assert (root / "stopped").exists()
             return {
-                "commands": ["/对话整理", f"/对话整理 {REPORT_DATE}", "/对话整理 最近1条"],
+                "commands": [
+                    "/对话整理",
+                    f"/对话整理 {REPORT_DATE}",
+                    "/对话整理 最近1条",
+                    f"/对话整理 {EMPTY_DATE}",
+                ],
                 "defaultReply": default_reply,
                 "selectedReply": selected_reply,
                 "insufficientReply": insufficient_reply,
+                "emptyRangeReply": empty_range_reply,
                 "receivedMessages": len(received_messages),
                 "boundary": "真实 G4WService/iLink 入站、命令分发、会话记录读取和协议发件箱；固定离线普通回复，不调用在线模型或真实微信账号。",
             }

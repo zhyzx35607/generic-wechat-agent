@@ -92,6 +92,20 @@ def test_digest_reports_insufficient_or_digest_only_content_with_usage():
     assert "用法：/对话整理" in digest
 
 
+def test_digest_reports_insufficient_when_multiple_messages_have_no_extractable_content():
+    messages = [
+        _message("User", "你好", "2026-12-18T10:00:00+08:00"),
+        _message("Assistant", "好的", "2026-12-18T10:01:00+08:00"),
+        _message("User", "收到", "2026-12-18T10:02:00+08:00"),
+    ]
+
+    digest = create_chat_digest(messages, "")
+
+    assert "未找到足够可整理内容" in digest
+    assert "【主题要点】" not in digest
+    assert "用法：/对话整理" in digest
+
+
 def test_digest_skips_completed_work_as_pending_todo():
     messages = [
         _message("User", "请帮我更新需求文档。", "2026-12-18T10:00:00+08:00"),

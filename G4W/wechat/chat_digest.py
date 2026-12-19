@@ -176,17 +176,21 @@ def _render(
     user_messages = sum(role == "User" for _, role, _ in selected)
     if not selected:
         return f"所选范围内没有可整理消息。\n{_USAGE}"
-    if user_messages == 0 or (
-        len(selected) == 1
-        and not any(
-            len(text) >= 20 or _topic_for(text) != "其他讨论" or any(_is_todo(sentence) for sentence in _sentences(text))
-            for _, role, text in selected
-            if role == "User"
-        )
+    points, todos = _extract(selected)
+    has_substantial_user_message = any(
+        len(text) >= 20
+        or _topic_for(text) != "其他讨论"
+        or any(_is_todo(sentence) for sentence in _sentences(text))
+        for _, role, text in selected
+        if role == "User"
+    )
+    if (
+        user_messages == 0
+        or (not points and not todos)
+        or (len(selected) == 1 and not has_substantial_user_message)
     ):
         return f"未找到足够可整理内容（所选范围缺少有效用户消息或明确要点）。\n{_USAGE}"
 
-    points, todos = _extract(selected)
     first_date = selected[0][0].date().isoformat()
     last_date = selected[-1][0].date().isoformat()
     actual_range = first_date if first_date == last_date else f"{first_date} 至 {last_date}"
