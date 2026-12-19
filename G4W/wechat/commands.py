@@ -1,3 +1,4 @@
+import hashlib
 import json
 import re
 from datetime import datetime, timedelta, timezone
@@ -42,6 +43,7 @@ COMMAND_GROUPS = [
     ("⚡️", "能力", [
         ("📝", "/对话整理 [最近N条 | YYYY-MM-DD [YYYY-MM-DD]]", "整理当前对话的摘要、待办与关键结论（默认最近50条）"),
         ("🔎", "/查找 <关键词>", "查找当前会话中用户发送的消息"),
+        ("🧩", "/上下文 <编号>", "展开当前会话查找结果的前后消息"),
         ("🤖", "/model", "查看当前模型"),
         ("🤖", "/model <id>", "切换到指定模型"),
         ("❓", "/help", "显示当前微信可用指令"),
@@ -148,8 +150,12 @@ def _format_conversation_search_results(keyword: str, sender_name: str, results:
         return f"当前会话没有找到包含关键词「{safe_keyword}」的用户消息。\n{scope_note}"
 
     displayed_results = results[:10]
-    lines = ["🔎 当前会话查找结果（按时间倒序）：", scope_note]
-    for result in displayed_results:
+    lines = [
+        "🔎 当前会话查找结果（按时间倒序）：",
+        scope_note,
+        "发送 /上下文 <编号> 可展开命中消息的前后文。",
+    ]
+    for position, result in enumerate(displayed_results, start=1):
         created_at = str(result.get("created_at") or "")
         try:
             timestamp = datetime.fromisoformat(created_at.replace("Z", "+00:00"))
@@ -161,12 +167,78 @@ def _format_conversation_search_results(keyword: str, sender_name: str, results:
         snippet = re.sub(r"[\r\n\t\x00-\x1f\x7f]+", " ", str(result.get("snippet") or "")).strip()
         if len(snippet) > 140:
             snippet = snippet[:139].rstrip() + "…"
-        lines.append(f"[{created_at}] {sender_name}：{snippet}")
+        lines.append(f"[{position}] [{created_at}] {sender_name}：{snippet}")
     if len(results) > len(displayed_results):
         lines.append("仅显示最新 10 条，更多匹配消息已省略。")
     else:
         lines.insert(1, f"匹配消息：{len(displayed_results)} 条")
     return "\n".join(lines)
+
+
+_CONVERSATION_CONTEXT_WINDOW = 2
+_CONVERSATION_CONTEXT_NOTE = (
+    "仅展示当前会话已留存、且机器人已接收的消息；不包含其他账号、发送者、群聊或未留存的微信历史。"
+)
+_CONVERSATION_HISTORY_UNAVAILABLE = (
+    "⚠️ 当前会话历史记录暂不可用，无法查找或展开上下文。仅能检索机器人已接收并仍保留的当前会话消息，"
+    "不会读取其他会话或补取微信历史。"
+)
+
+
+def _format_conversation_context(
+    result_number: int,
+    history: list[dict],
+    message_index: int,
+    sender_name: str,
+) -> str:
+    start = max(0, message_index - _CONVERSATION_CONTEXT_WINDOW)
+    end = min(len(history), message_index + _CONVERSATION_CONTEXT_WINDOW + 1)
+    lines = [
+        f"🧩 当前会话查找结果 [{result_number}] 的上下文（前后各 {_CONVERSATION_CONTEXT_WINDOW} 条）：",
+        _CONVERSATION_CONTEXT_NOTE,
+    ]
+    before_count = message_index - start
+    after_count = end - message_index - 1
+    if before_count < _CONVERSATION_CONTEXT_WINDOW:
+        lines.append(f"记录边缘：前文不足 {_CONVERSATION_CONTEXT_WINDOW} 条（仅有 {before_count} 条）。")
+    if after_count < _CONVERSATION_CONTEXT_WINDOW:
+        lines.append(f"记录边缘：后文不足 {_CONVERSATION_CONTEXT_WINDOW} 条（仅有 {after_count} 条）。")
+    for index in range(start, end):
+        message = history[index]
+        role = str(message.get("role") or "").casefold()
+        if index < message_index:
+            label = "前文"
+        elif index > message_index:
+            label = "后文"
+        else:
+            label = "命中"
+        sender = sender_name if role == "user" else "助手"
+        timestamp = str(message.get("timestamp") or "")
+        try:
+            parsed_timestamp = datetime.fromisoformat(timestamp.replace("Z", "+00:00"))
+            if parsed_timestamp.tzinfo is None or parsed_timestamp.utcoffset() is None:
+                parsed_timestamp = parsed_timestamp.replace(tzinfo=SHANGHAI)
+            timestamp = parsed_timestamp.astimezone(SHANGHAI).strftime("%Y-%m-%d %H:%M:%S")
+        except ValueError:
+            pass
+        text = re.sub(r"[\r\n\t\x00-\x1f\x7f]+", " ", str(message.get("text") or "")).strip()
+        lines.append(f"[{label}] [{timestamp}] {sender}：{text}")
+    return "\n".join(lines)
+
+
+def _conversation_history_fingerprint(history: list[dict]) -> str | None:
+    if not isinstance(history, list) or any(not isinstance(message, dict) for message in history):
+        return None
+    relevant_messages = [
+        [
+            str(message.get("role") or ""),
+            str(message.get("text") or ""),
+            str(message.get("timestamp") or ""),
+        ]
+        for message in history
+    ]
+    serialized = json.dumps(relevant_messages, ensure_ascii=False, separators=(",", ":"))
+    return hashlib.sha256(serialized.encode("utf-8")).hexdigest()
 
 
 _VECTOR_BAT_HINT = (
@@ -397,6 +469,7 @@ def handle_vector_command(args: str) -> str:
 class CommandRouter:
     def __init__(self, service):
         self.service = service
+        self._conversation_search_results = {}
 
     def execute(self, binding: dict, text: str) -> str:
         parsed = parse_command(text)
@@ -422,36 +495,107 @@ class CommandRouter:
             group_id = str(binding.get("groupId") or "").strip()
             if not account_id or not sender_id:
                 return "无法确定当前对话，请从微信会话重新发送 /查找 <关键词>。"
+            search_scope = (account_id, sender_id, group_id)
+            self._conversation_search_results[search_scope] = {}
             conversations = getattr(self.service, "conversations", None)
             read_history = getattr(conversations, "chat_digest_messages", None)
             if not callable(read_history):
-                return "⚠️ 当前会话历史记录暂不可用，无法查找。仅能检索机器人已接收并仍保留的当前会话消息，不会读取其他会话或补取微信历史。"
+                return _CONVERSATION_HISTORY_UNAVAILABLE
             try:
                 history = read_history(account_id, sender_id, group_id)
             except Exception:
-                return "⚠️ 当前会话历史记录暂不可用，无法查找。仅能检索机器人已接收并仍保留的当前会话消息，不会读取其他会话或补取微信历史。"
-            if not isinstance(history, list):
-                return "⚠️ 当前会话历史记录暂不可用，无法查找。仅能检索机器人已接收并仍保留的当前会话消息，不会读取其他会话或补取微信历史。"
+                return _CONVERSATION_HISTORY_UNAVAILABLE
+            history_fingerprint = _conversation_history_fingerprint(history)
+            if history_fingerprint is None:
+                return _CONVERSATION_HISTORY_UNAVAILABLE
             messages = [
                 {
-                    "role": "customer",
+                    "role": (
+                        "customer"
+                        if str(message.get("role") or "").casefold() == "user"
+                        else "operator"
+                    ),
                     "text": message.get("text") or "",
                     "created_at": message.get("timestamp") or "",
                 }
                 for message in history
-                if isinstance(message, dict)
-                and str(message.get("role") or "").casefold() == "user"
             ]
             results = search_messages(
                 [{"id": "current-session", "follower_id": "用户", "messages": messages}],
                 args,
-                limit=11,
+                limit=max(11, len(history)),
                 context_window=0,
             )
+            results = [result for result in results if result.get("role") == "customer"]
+            self._conversation_search_results[search_scope] = {
+                "fingerprint": history_fingerprint,
+                "results": {
+                    position: {
+                        "message_index": result.get("message_index"),
+                        "role": result.get("role"),
+                        "text": result.get("text") or "",
+                        "created_at": str(result.get("created_at") or ""),
+                    }
+                    for position, result in enumerate(results[:10], start=1)
+                },
+            }
             profile_reader = getattr(getattr(self.service, "controller", None), "identity_profile", None)
             profile = profile_reader(sender_id) if callable(profile_reader) else {}
             sender_name = str(profile.get("userName") or "你") if isinstance(profile, dict) else "你"
             return _format_conversation_search_results(args, sender_name, results)
+        if name == "上下文":
+            parts = args.split()
+            if len(parts) != 1 or not parts[0].isdecimal() or int(parts[0]) <= 0:
+                return "用法：/上下文 <编号>"
+            result_number = int(parts[0])
+            account_id = str(binding.get("accountId") or "").strip()
+            sender_id = str(binding.get("senderId") or "").strip()
+            group_id = str(binding.get("groupId") or "").strip()
+            if not account_id or not sender_id:
+                return "无法确定当前对话，请从微信会话重新发送 /上下文 <编号>。"
+            search_scope = (account_id, sender_id, group_id)
+            search_state = self._conversation_search_results.get(search_scope)
+            if search_state is None:
+                return "当前会话没有最近查找结果，请先发送 /查找 <关键词>。"
+            search_results = search_state.get("results") or {}
+            if not search_results:
+                return "最近一次查找没有匹配结果，请先发送 /查找 <关键词>。"
+            saved_result = search_results.get(result_number)
+            if saved_result is None:
+                return "编号无效或已失效，请重新发送 /查找 <关键词>。"
+            conversations = getattr(self.service, "conversations", None)
+            read_history = getattr(conversations, "chat_digest_messages", None)
+            if not callable(read_history):
+                return _CONVERSATION_HISTORY_UNAVAILABLE
+            try:
+                history = read_history(account_id, sender_id, group_id)
+            except Exception:
+                return _CONVERSATION_HISTORY_UNAVAILABLE
+            current_fingerprint = _conversation_history_fingerprint(history)
+            if current_fingerprint is None:
+                return _CONVERSATION_HISTORY_UNAVAILABLE
+            if current_fingerprint != search_state.get("fingerprint"):
+                return "会话消息已有变化，编号已失效，请重新发送 /查找 <关键词>。"
+            message_index = saved_result.get("message_index")
+            if (
+                isinstance(message_index, bool)
+                or not isinstance(message_index, int)
+                or message_index < 0
+                or message_index >= len(history)
+                or not isinstance(history[message_index], dict)
+            ):
+                return "编号已失效，请重新发送 /查找 <关键词>。"
+            message = history[message_index]
+            if (
+                str(message.get("role") or "").casefold() != "user"
+                or str(message.get("text") or "") != str(saved_result.get("text") or "")
+                or str(message.get("timestamp") or "") != str(saved_result.get("created_at") or "")
+            ):
+                return "编号已失效，请重新发送 /查找 <关键词>。"
+            profile_reader = getattr(getattr(self.service, "controller", None), "identity_profile", None)
+            profile = profile_reader(sender_id) if callable(profile_reader) else {}
+            sender_name = str(profile.get("userName") or "你") if isinstance(profile, dict) else "你"
+            return _format_conversation_context(result_number, history, message_index, sender_name)
         sender_id = binding["senderId"]
         binding_key = self.service.conversations.binding_key(binding["accountId"], sender_id)
         if name == "help":

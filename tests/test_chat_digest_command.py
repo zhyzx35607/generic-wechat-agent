@@ -239,6 +239,160 @@ def test_search_command_explains_no_matches_and_invalid_usage(tmp_path):
     assert router.execute(binding, "/查找   ") == "用法：/查找 <关键词>"
 
 
+def test_context_command_shows_two_messages_before_and_after_in_chronological_order(tmp_path):
+    router, conversations, binding = make_router(tmp_path)
+    router.service.controller = SimpleNamespace(identity_profile=lambda _sender: {"userName": "小林"})
+    append_message(conversations, "更早的用户前文。", "2026-12-17T10:00:00+08:00")
+    append_message(
+        conversations,
+        "助手前文。",
+        "2026-12-17T10:01:00+08:00",
+        role="Assistant",
+    )
+    append_message(conversations, "命中词所在消息。", "2026-12-17T10:02:00+08:00")
+    append_message(
+        conversations,
+        "助手后文。",
+        "2026-12-17T10:03:00+08:00",
+        role="Assistant",
+    )
+    append_message(conversations, "较晚的用户后文。", "2026-12-17T10:04:00+08:00")
+
+    router.execute(binding, "/查找 命中词")
+    reply = router.execute(binding, "/上下文 1")
+
+    assert "当前会话查找结果 [1] 的上下文" in reply
+    assert "[前文] [2026-12-17 10:00:00] 小林：更早的用户前文。" in reply
+    assert "[前文] [2026-12-17 10:01:00] 助手：助手前文。" in reply
+    assert "[命中] [2026-12-17 10:02:00] 小林：命中词所在消息。" in reply
+    assert "[后文] [2026-12-17 10:03:00] 助手：助手后文。" in reply
+    assert "[后文] [2026-12-17 10:04:00] 小林：较晚的用户后文。" in reply
+    lines = [line for line in reply.splitlines() if line.startswith("[")]
+    assert [line.split("]", maxsplit=1)[0] + "]" for line in lines] == [
+        "[前文]",
+        "[前文]",
+        "[命中]",
+        "[后文]",
+        "[后文]",
+    ]
+    assert reply.index("更早的用户前文") < reply.index("助手前文")
+    assert reply.index("助手前文") < reply.index("命中词所在消息")
+    assert reply.index("命中词所在消息") < reply.index("助手后文")
+    assert reply.index("助手后文") < reply.index("较晚的用户后文")
+    assert "记录边缘" not in reply
+
+
+@pytest.mark.parametrize(
+    ("messages", "expected_labels"),
+    [
+        (
+            ["边缘词在开头。", "开头之后第一条。", "开头之后第二条。"],
+            ["[命中]", "[后文]", "[后文]"],
+        ),
+        (
+            ["结尾之前第一条。", "结尾之前第二条。", "边缘词在结尾。"],
+            ["[前文]", "[前文]", "[命中]"],
+        ),
+    ],
+)
+def test_context_command_handles_insufficient_history_at_boundaries(tmp_path, messages, expected_labels):
+    router, conversations, binding = make_router(tmp_path)
+    for index, text in enumerate(messages):
+        append_message(conversations, text, f"2026-12-17T10:0{index}:00+08:00")
+
+    router.execute(binding, "/查找 边缘词")
+    reply = router.execute(binding, "/上下文 1")
+
+    lines = [line for line in reply.splitlines() if line.startswith("[")]
+    assert [line.split("]", maxsplit=1)[0] + "]" for line in lines] == expected_labels
+    assert [line.split("：", maxsplit=1)[1] for line in lines] == messages
+    if expected_labels[0] == "[命中]":
+        assert "前文不足 2 条（仅有 0 条）" in reply
+    else:
+        assert "后文不足 2 条（仅有 0 条）" in reply
+
+
+@pytest.mark.parametrize("arguments", ["", "0", "-1", "abc", "1 2"])
+def test_context_command_explains_invalid_arguments(tmp_path, arguments):
+    router, _, binding = make_router(tmp_path)
+
+    reply = router.execute(binding, f"/上下文 {arguments}")
+
+    assert reply == "用法：/上下文 <编号>"
+
+
+def test_context_command_explains_missing_or_unknown_search_results(tmp_path):
+    router, conversations, binding = make_router(tmp_path)
+
+    assert "没有最近查找结果" in router.execute(binding, "/上下文 1")
+    append_message(conversations, "旧关键词之一。", "2026-12-17T10:00:00+08:00")
+    append_message(conversations, "旧关键词之二。", "2026-12-17T10:01:00+08:00")
+    router.execute(binding, "/查找 旧关键词")
+    router.execute(binding, "/查找 旧关键词之一")
+
+    assert router.execute(binding, "/上下文 2") == "编号无效或已失效，请重新发送 /查找 <关键词>。"
+    current_context = router.execute(binding, "/上下文 1")
+    assert "[命中] [2026-12-17 10:00:00] 你：旧关键词之一。" in current_context
+    assert "[后文] [2026-12-17 10:01:00] 你：旧关键词之二。" in current_context
+
+
+def test_context_command_keeps_search_results_isolated_by_session_scope(tmp_path):
+    router, conversations, binding = make_router(tmp_path)
+    account_binding = {**binding, "accountId": "account-b"}
+    sender_binding = {**binding, "senderId": "sender-b"}
+    group_binding = {**binding, "groupId": "group-a"}
+    append_message(conversations, "主会话唯一词。")
+    append_message(conversations, "其他账号唯一词。", account_id="account-b")
+    append_message(conversations, "其他发送者唯一词。", sender_id="sender-b")
+    append_message(conversations, "当前群聊唯一词。", group_id="group-a")
+
+    router.execute(binding, "/查找 唯一词")
+    for isolated_binding in (account_binding, sender_binding, group_binding):
+        assert "没有最近查找结果" in router.execute(isolated_binding, "/上下文 1")
+
+    expected_messages = (
+        (account_binding, "其他账号唯一词。"),
+        (sender_binding, "其他发送者唯一词。"),
+        (group_binding, "当前群聊唯一词。"),
+    )
+    for isolated_binding, expected_message in expected_messages:
+        router.execute(isolated_binding, "/查找 唯一词")
+        reply = router.execute(isolated_binding, "/上下文 1")
+        assert expected_message in reply
+        assert "主会话唯一词。" not in reply
+
+
+def test_context_command_invalidates_results_when_history_order_changes(tmp_path, monkeypatch):
+    router, conversations, binding = make_router(tmp_path)
+    append_message(conversations, "较早的邻近消息。", "2026-12-17T10:00:00+08:00")
+    append_message(conversations, "待查找的目标词。", "2026-12-17T10:01:00+08:00")
+    append_message(conversations, "较晚的邻近消息。", "2026-12-17T10:02:00+08:00")
+    router.execute(binding, "/查找 目标词")
+    reordered_history = [
+        {"role": "User", "text": "较晚的邻近消息。", "timestamp": "2026-12-17T10:02:00+08:00"},
+        {"role": "User", "text": "待查找的目标词。", "timestamp": "2026-12-17T10:01:00+08:00"},
+        {"role": "User", "text": "较早的邻近消息。", "timestamp": "2026-12-17T10:00:00+08:00"},
+    ]
+    monkeypatch.setattr(conversations, "chat_digest_messages", lambda *_args: reordered_history)
+
+    reply = router.execute(binding, "/上下文 1")
+
+    assert "会话消息已有变化，编号已失效" in reply
+    assert "请重新发送 /查找" in reply
+    assert "较早的邻近消息" not in reply
+
+
+def test_context_command_handles_malformed_history_without_crashing(tmp_path, monkeypatch):
+    router, conversations, binding = make_router(tmp_path)
+    append_message(conversations, "可查找的目标词。", "2026-12-17T10:00:00+08:00")
+    router.execute(binding, "/查找 目标词")
+    monkeypatch.setattr(conversations, "chat_digest_messages", lambda *_args: [{"role": "User"}, None])
+
+    reply = router.execute(binding, "/上下文 1")
+
+    assert "当前会话历史记录暂不可用" in reply
+
+
 def test_search_command_warns_when_current_history_is_unavailable():
     router = CommandRouter(SimpleNamespace())
     binding = {"accountId": "account-a", "senderId": "sender-a", "groupId": ""}
