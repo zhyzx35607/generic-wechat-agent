@@ -15,17 +15,27 @@ from .aes import decrypt_ecb_pkcs7, encrypt_ecb_pkcs7
 
 MEDIA_TYPES = {"image": 1, "video": 2, "file": 3}
 SHANGHAI = timezone(timedelta(hours=8))
+MAX_ATTACHMENT_BYTES = 50 * 1024 * 1024
 
 
 def normalize_attachment_item(item: dict, index: int) -> dict | None:
-    item_type = int(item.get("type", 0) or 0)
-    mapping = {2: ("image", "image_item"), 4: ("file", "file_item"), 5: ("video", "video_item")}
+    if not isinstance(item, dict):
+        return None
+    try:
+        item_type = int(item.get("type", 0) or 0)
+    except (TypeError, ValueError):
+        return None
+    mapping = {
+        2: ("image", ("image_item", "imageItem")),
+        4: ("file", ("file_item", "fileItem")),
+        5: ("video", ("video_item", "videoItem")),
+    }
     resolved = mapping.get(item_type)
     if not resolved:
         return None
-    kind, field = resolved
-    body = item.get(field) or {}
-    if not isinstance(body, dict):
+    kind, fields = resolved
+    body = next((item.get(field) for field in fields if isinstance(item.get(field), dict)), None)
+    if body is None:
         return None
     media = body.get("media") if isinstance(body.get("media"), dict) else {}
     direct_urls = []
@@ -44,7 +54,7 @@ def normalize_attachment_item(item: dict, index: int) -> dict | None:
             "encryptQueryParam": str(media.get("encrypt_query_param") or media.get("encrypted_query_param") or body.get("encrypt_query_param") or body.get("encrypted_query_param") or item.get("encrypt_query_param") or item.get("encrypted_query_param") or "").strip(),
             "aesKey": str(media.get("aes_key") or body.get("aes_key") or item.get("aes_key") or "").strip(),
             "aesKeyHex": str(body.get("aeskey") or body.get("aes_key_hex") or item.get("aeskey") or "").strip(),
-            "encryptType": int(media.get("encrypt_type", body.get("encrypt_type", item.get("encrypt_type", 1))) or 0),
+            "encryptType": _int_or_default(media.get("encrypt_type", body.get("encrypt_type", item.get("encrypt_type", 1))), 0),
             "fileKey": str(media.get("filekey") or body.get("filekey") or item.get("filekey") or "").strip(),
         },
     }
@@ -53,7 +63,7 @@ def normalize_attachment_item(item: dict, index: int) -> dict | None:
 def extract_attachments(items: list[dict]) -> list[dict]:
     result = []
     for index, item in enumerate(items or []):
-        normalized = normalize_attachment_item(item or {}, index)
+        normalized = normalize_attachment_item(item, index)
         if normalized:
             result.append(normalized)
     return result
@@ -63,6 +73,7 @@ class AttachmentStore:
     def __init__(self, state_dir: Path, cdn_base_url: str):
         self.state_dir = Path(state_dir).resolve()
         self.cdn_base_url = str(cdn_base_url or "").rstrip("/")
+        self.cdn_origin = _url_origin(self.cdn_base_url)
 
     def persist_all(self, attachments: list[dict], message_id: str = "", received_at: str = "") -> dict:
         saved, failed = [], []
@@ -80,10 +91,21 @@ class AttachmentStore:
         if detected_extension:
             content_type = _content_type_from_extension(detected_extension) or content_type
         day = _date_folder(received_at)
-        target_dir = self.state_dir / "inbox" / day
+        inbox_path = self.state_dir / "inbox"
+        inbox_path.mkdir(parents=True, exist_ok=True)
+        inbox_root = inbox_path.resolve()
+        if not _is_within(inbox_root, self.state_dir):
+            raise ValueError("attachment inbox resolves outside the configured state directory")
+        target_dir = inbox_root / day
         target_dir.mkdir(parents=True, exist_ok=True)
+        target_dir = target_dir.resolve()
+        if not _is_within(target_dir, inbox_root):
+            raise ValueError("attachment destination resolves outside the configured inbox")
         file_name = _target_name(attachment, data, content_type, message_id)
         path = _write_unique(target_dir, file_name, data)
+        path = path.resolve()
+        if not _is_within(path, inbox_root):
+            raise ValueError("attachment destination resolves outside the configured inbox")
         return {
             "kind": attachment.get("kind", "file"),
             "contentType": content_type,
@@ -96,10 +118,18 @@ class AttachmentStore:
         }
 
     def _download(self, attachment: dict) -> tuple[bytes, str]:
-        candidates = list(attachment.get("directUrls") or [])
+        raw_candidates = attachment.get("directUrls") or []
+        if isinstance(raw_candidates, str):
+            candidates = [raw_candidates]
+        elif isinstance(raw_candidates, (list, tuple)):
+            candidates = list(raw_candidates)
+        else:
+            candidates = []
         ref = attachment.get("mediaRef") or {}
+        if not isinstance(ref, dict):
+            ref = {}
         query = str(ref.get("encryptQueryParam") or "").strip()
-        if query and self.cdn_base_url:
+        if query and self.cdn_base_url and self.cdn_origin:
             base = f"{self.cdn_base_url}/download?encrypted_query_param={urllib.parse.quote(query, safe='')}"
             candidates.append(base)
             if ref.get("fileKey"):
@@ -107,11 +137,18 @@ class AttachmentStore:
         if not candidates:
             raise ValueError("attachment did not include a supported download reference")
         last_error = None
+        opener = urllib.request.build_opener(_SameOriginRedirectHandler(self.cdn_origin)) if self.cdn_origin else None
         for url in candidates:
             try:
+                url = str(url or "").strip()
+                if not _same_origin(url, self.cdn_origin):
+                    raise ValueError("attachment URL is outside the configured WeChat CDN origin")
                 request = urllib.request.Request(url, headers={"Accept": "*/*"})
-                with urllib.request.urlopen(request, timeout=30) as response:
-                    return response.read(), str(response.headers.get_content_type() or "application/octet-stream").lower()
+                with opener.open(request, timeout=30) as response:
+                    data = response.read(MAX_ATTACHMENT_BYTES + 1)
+                    if len(data) > MAX_ATTACHMENT_BYTES:
+                        raise ValueError(f"attachment exceeds the {MAX_ATTACHMENT_BYTES}-byte download limit")
+                    return data, str(response.headers.get_content_type() or "application/octet-stream").lower()
             except Exception as error:
                 last_error = error
         raise RuntimeError(f"attachment download failed: {last_error}")
@@ -290,3 +327,44 @@ def _positive_int(value) -> int:
         return parsed if parsed > 0 else 0
     except Exception:
         return 0
+
+
+def _int_or_default(value, default: int) -> int:
+    try:
+        return int(value or 0)
+    except (TypeError, ValueError, OverflowError):
+        return default
+
+
+def _url_origin(value: str) -> tuple[str, str, int] | None:
+    try:
+        parsed = urllib.parse.urlsplit(str(value or "").strip())
+        scheme = parsed.scheme.lower()
+        hostname = parsed.hostname
+        if scheme not in {"http", "https"} or not hostname or parsed.username is not None or parsed.password is not None:
+            return None
+        port = parsed.port
+        if port is None:
+            port = 443 if scheme == "https" else 80
+    except ValueError:
+        return None
+    return scheme, hostname.lower().rstrip("."), port
+
+
+def _same_origin(value: str, expected: tuple[str, str, int] | None) -> bool:
+    return expected is not None and _url_origin(value) == expected
+
+
+def _is_within(path: Path, root: Path) -> bool:
+    return path == root or root in path.parents
+
+
+class _SameOriginRedirectHandler(urllib.request.HTTPRedirectHandler):
+    def __init__(self, origin: tuple[str, str, int]):
+        super().__init__()
+        self.origin = origin
+
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        if not _same_origin(newurl, self.origin):
+            raise ValueError("attachment redirect is outside the configured WeChat CDN origin")
+        return super().redirect_request(req, fp, code, msg, headers, newurl)

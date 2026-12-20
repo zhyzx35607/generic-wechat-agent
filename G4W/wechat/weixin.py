@@ -32,6 +32,20 @@ def _is_timeout(error: Exception) -> bool:
     return False
 
 
+def _item_type(item: dict) -> int:
+    if not isinstance(item, dict):
+        return 0
+    try:
+        return int(item.get("type", 0) or 0)
+    except (TypeError, ValueError, OverflowError):
+        return 0
+
+
+def _nested_text(item: dict, field: str) -> str:
+    payload = item.get(field)
+    return str(payload.get("text") or "").strip() if isinstance(payload, dict) else ""
+
+
 def _mentioned_user_ids(raw: dict, items: list[dict]) -> list[str]:
     sources = [raw]
     for item in items:
@@ -344,18 +358,23 @@ class WeixinChannel:
         if not sender_id:
             return None
         items = raw.get("item_list") or []
+        if not isinstance(items, (list, tuple)):
+            items = []
         text = ""
         for item in items:
-            if int(item.get("type", 0)) == 1:
-                text = str((item.get("text_item") or {}).get("text") or "").strip()
+            item_type = _item_type(item)
+            if item_type == 1:
+                text = _nested_text(item, "text_item") if isinstance(item, dict) else ""
                 if text:
                     break
-            if int(item.get("type", 0)) == 3:
-                text = str((item.get("voice_item") or {}).get("text") or "").strip()
+            if item_type == 3:
+                text = _nested_text(item, "voice_item") if isinstance(item, dict) else ""
                 if text:
                     break
         quoted_message = None
         for item in items:
+            if not isinstance(item, dict):
+                continue
             reference = item.get("ref_msg")
             if not isinstance(reference, dict):
                 continue
@@ -366,13 +385,10 @@ class WeixinChannel:
             item_id = str(referenced_item.get("msg_id") or "").strip()
             if not item_id:
                 item_id = str(referenced_item.get("message_id") or "").strip()
-            quoted_text = str((referenced_item.get("text_item") or {}).get("text") or "").strip()
+            quoted_text = _nested_text(referenced_item, "text_item")
             if not quoted_text:
-                quoted_text = str((referenced_item.get("voice_item") or {}).get("text") or "").strip()
-            try:
-                referenced_type = int(referenced_item.get("type", 0) or 0)
-            except (TypeError, ValueError):
-                referenced_type = 0
+                quoted_text = _nested_text(referenced_item, "voice_item")
+            referenced_type = _item_type(referenced_item)
             if not quoted_text and referenced_type == 1:
                 quoted_content_type = "unreadable"
             elif not quoted_text and referenced_type:

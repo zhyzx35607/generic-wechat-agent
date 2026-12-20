@@ -1055,7 +1055,7 @@ def _extract_saved_attachment_text(attachments: list, inbox_root: Path) -> list[
         if remaining_chars <= 0:
             extraction = {
                 "status": "skipped_limit",
-                "reason": "The per-message text extraction limit has been reached.",
+                "reason": "已达到单条消息的附件文本提取上限。",
             }
         else:
             path = attachment.get("absolutePath") or attachment.get("relativePath") or ""
@@ -1068,12 +1068,12 @@ def _extract_saved_attachment_text(attachments: list, inbox_root: Path) -> list[
                     max_chars=min(DEFAULT_MAX_CHARS, remaining_chars),
                 ) if path else {
                     "status": "failed",
-                    "reason": "Saved attachment path is unavailable.",
+                    "reason": "已保存附件的路径不可用。",
                 }
             except Exception:
                 extraction = {
                     "status": "failed",
-                    "reason": "Saved attachment text extraction failed.",
+                    "reason": "已保存附件的文本提取失败。",
                 }
             if extraction.get("status") == "extracted":
                 remaining_chars -= len(str(extraction.get("text") or ""))

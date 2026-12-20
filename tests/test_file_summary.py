@@ -73,6 +73,20 @@ def test_pdf_at_exact_character_limit_is_not_truncated(tmp_path):
     assert result["truncated"] is False
 
 
+def test_pdf_page_whitespace_does_not_use_character_budget(tmp_path):
+    inbox = tmp_path / "inbox"
+    inbox.mkdir()
+    pdf_path = inbox / "attachment.pdf"
+    _write_text_pdf(pdf_path, ("  ab  ", " cd "))
+
+    result = extract_attachment_text(pdf_path, inbox, max_chars=6)
+
+    assert result["status"] == "extracted"
+    assert result["text"] == "ab\n\ncd"
+    assert result["chars"] == 6
+    assert result["truncated"] is False
+
+
 def test_pdf_page_limit_marks_result_truncated(tmp_path):
     inbox = tmp_path / "inbox"
     inbox.mkdir()
@@ -112,6 +126,21 @@ def test_extracts_plain_text(tmp_path):
     assert result["text"] == "Plain text attachment"
 
 
+@pytest.mark.parametrize("suffix", [".txt", ".md"])
+def test_strips_outer_whitespace_before_applying_character_limit(tmp_path, suffix):
+    inbox = tmp_path / "inbox"
+    inbox.mkdir()
+    path = inbox / f"notes{suffix}"
+    path.write_text("  abcd  ", encoding="utf-8")
+
+    result = extract_attachment_text(path, inbox, max_chars=4)
+
+    assert result["status"] == "extracted"
+    assert result["text"] == "abcd"
+    assert result["chars"] == 4
+    assert result["truncated"] is False
+
+
 def test_reports_empty_file(tmp_path):
     inbox = tmp_path / "inbox"
     inbox.mkdir()
@@ -121,6 +150,7 @@ def test_reports_empty_file(tmp_path):
     result = extract_attachment_text(path, inbox)
 
     assert result["status"] == "empty"
+    assert result["reason"] == "未提取到可用于摘要的文本。"
 
 
 def test_reports_unsupported_file_type(tmp_path):
@@ -132,6 +162,7 @@ def test_reports_unsupported_file_type(tmp_path):
     result = extract_attachment_text(path, inbox)
 
     assert result["status"] == "unsupported"
+    assert "仅支持提取 PDF、Markdown 和纯文本" in result["reason"]
 
 
 def test_reports_file_over_byte_limit(tmp_path):
@@ -143,6 +174,7 @@ def test_reports_file_over_byte_limit(tmp_path):
     result = extract_attachment_text(path, inbox, max_bytes=3)
 
     assert result["status"] == "too_large"
+    assert result["reason"] == "文件超过 3 字节的提取上限。"
 
 
 def test_truncates_text_at_character_limit(tmp_path):
