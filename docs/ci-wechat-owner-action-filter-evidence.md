@@ -100,4 +100,4 @@ python -m benchmarks.long_horizon_eval --check
 - 脱敏输入、合成成员配置、分场景断言及实际发送请求 / 响应摘要保存在 `$TMPDIR/auto-20261220-wechat-owner-action-filter/owner-filter-evidence.json`；完整本地命令退出码记录在 `$TMPDIR/auto-20261220-wechat-owner-action-filter/local-ci-status.txt`。两份材料均来自合成数据；消息上下文、发送标识和临时路径已脱敏。
 - 按本工作流顺序执行的本地检查全部退出码为 0：依赖安装、Ruff、公开树检查、全部 smoke / replay、`pytest -v`（726 passed）及 long-horizon 检查均通过。
 - 脱敏检查已通过：扫描 456 个文件，0 项敏感信息发现。
-- 提交前本地基线仍为 `d53b70ff9e6d9252d88543d8b3d5d7ee74b56696`，#234 对应的是未包含本次改动的基线 SHA，不能视为本次 CI 通过。提交 SHA、PR head SHA 和远端检查结果须在提交及推送后另行核对；尚未取得本次改动的远端 CI 结论。
+- 提交前本地基线为 `d53b70ff9e6d9252d88543d8b3d5d7ee74b56696`，#234 对应的是未包含本次改动的基线 SHA，不能视为本次 CI 通过。功能提交 `9daa34ac37d9755160c7dc509b40a65cd81b9da8` 已推送至目标分支；推送后 `git ls-remote` 与本地 `git rev-parse HEAD` 一致。当前 `gh auth status` 显示未认证，匿名 GitHub REST 查询返回 HTTP 403（速率限制），因此未取得本次 PR 的 `head_sha` 或必需检查结果；不宣称远端 CI 通过，也不据此放行合并。
