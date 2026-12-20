@@ -245,6 +245,8 @@ python scripts/smoke_conversation_actions.py
 python scripts/smoke_wechat_clean_start.py
 ```
 
+基线与复跑结果、缺少账号时的 `doctor` 提示及本地回放边界见[首次安装到群聊待办回复验收记录](docs/clean-start-delivery-acceptance.md)。
+
 所选日期内没有该群已记录的消息时，机器人会明确回复没有消息，不会生成摘要文件。摘要只读取当前群在本地已有的记录，不会从微信补取历史消息，也不会读取其他群或一对一会话；它不会修改原始消息。Markdown 文件可能包含群成员发言、昵称和时间等信息，请妥善保管，分享前检查并按需脱敏。
 
 ## 群聊历史消息搜索
