@@ -1,11 +1,11 @@
-from datetime import date
+from datetime import date, datetime
 from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
 
 from G4W.wechat.commands import CommandRouter
-from G4W.wechat.group_digest import GroupMessageStore, create_group_digest, parse_date_range
+from G4W.wechat.group_digest import GroupMessageStore, create_group_digest, parse_date_range, render_markdown
 
 
 def _message(account_id, group_id, message_id, timestamp, text, sender_id="sender-a"):
@@ -80,6 +80,51 @@ def test_export_with_no_matching_messages_does_not_create_file(tmp_path):
     assert "没有本群已记录的消息" in reply
     assert "未生成摘要文件" in reply
     assert not (tmp_path / "group-digests").exists()
+
+
+def test_export_todos_keep_message_evidence_and_do_not_mix_owner_or_deadline(tmp_path):
+    assigned_text = "  待办：更新上线公告；负责人：林晓；期限：2026-12-23。  "
+    unassigned_text = "待办：检查灰度回滚记录。"
+    messages = [
+        _message(
+            "account-a", "group-a", "message-assigned", "2026-12-17T02:00:00Z",
+            assigned_text, "sender-a",
+        ),
+        _message(
+            "account-a", "group-a", "message-unassigned", "2026-12-17T02:05:00Z",
+            unassigned_text, "sender-b",
+        ),
+    ]
+
+    reply = create_group_digest(messages, "account-a", "group-a", "2026-12-17", tmp_path)
+    markdown = _exported_path(reply).read_text(encoding="utf-8")
+
+    assert (
+        "- 更新上线公告；负责人：林晓；期限：2026-12-23"
+        "（来源：2026-12-17 10:00:00 · sender-a · 消息 ID：`message-assigned`）"
+    ) in markdown
+    assert (
+        "- 检查灰度回滚记录；负责人：未明确标注；期限：未明确标注"
+        "（来源：2026-12-17 10:05:00 · sender-b · 消息 ID：`message-unassigned`）"
+    ) in markdown
+    assert f"  > {assigned_text}" in markdown
+    assert f"  > {unassigned_text}" in markdown
+    assert "## 原始消息" in markdown
+    assert assigned_text in markdown and unassigned_text in markdown
+
+
+def test_render_markdown_accepts_legacy_three_field_messages():
+    markdown = render_markdown(
+        "group-a",
+        date(2026, 12, 17),
+        date(2026, 12, 17),
+        [(datetime(2026, 12, 17, 10, 0), "sender-a", "待办：检查清单。")],
+    )
+
+    assert "消息数：1" in markdown
+    assert "检查清单；负责人：未明确标注；期限：未明确标注" in markdown
+    assert "消息 ID" not in markdown
+    assert "> 待办：检查清单。" in markdown
 
 
 def test_command_router_returns_export_path_and_handles_scope_and_usage(tmp_path):

@@ -28,7 +28,7 @@ _NAME_FIELDS = {
     "contact_name", "real_name", "full_name", "operator", "assigned_to",
     "follow_up_assignee", "assignee", "speaker",
 }
-_GENERIC_IDENTITY_VALUES = {"客户", "客服", "顾客", "用户", "已脱敏", "未提供", "未知"}
+_GENERIC_IDENTITY_VALUES = {"客户", "客服", "顾客", "用户", "已脱敏", "未提供", "未知", "未明确"}
 _IDENTIFIER_FIELDS = {
     "follower_id", "customer_id", "user_id", "openid", "open_id", "wxid",
     "wechat_id", "wechat_number", "wechat_no", "weixin_id", "account_id",
@@ -123,7 +123,7 @@ def build_handoff(conversation: Mapping[str, Any], redact: bool = True) -> dict[
                 identity_values.update(_names_in(_string(message.get("text"))))
         for todo in todos:
             identity_values.update(_names_in(todo["task"]))
-            if todo.get("assignee"):
+            if todo.get("assignee") and todo["assignee"] != "未明确":
                 identity_values.add(todo["assignee"])
 
     source_id = _first_value(conversation, "id", "conversation_id")
@@ -140,7 +140,10 @@ def build_handoff(conversation: Mapping[str, Any], redact: bool = True) -> dict[
     if should_redact:
         customer_id = "已脱敏" if customer_id else ""
         assigned_to = "已分配" if assigned_to else "未分配"
-        follow_up_assignee = "已指定" if follow_up_assignee else "未指定"
+        follow_up_assignee = (
+            "未明确" if follow_up_assignee == "未明确"
+            else "已指定" if follow_up_assignee else "未指定"
+        )
 
     lines = [
         "# 会话交接单",
@@ -175,7 +178,7 @@ def build_handoff(conversation: Mapping[str, Any], redact: bool = True) -> dict[
             assignee = todo["assignee"]
             if should_redact:
                 speaker = "客户" if speaker == "客户" else "客服"
-                assignee = "已指定" if assignee else "未指定"
+                assignee = "未明确" if assignee == "未明确" else "已指定"
             lines.extend([
                 f"### 待办 {index}",
                 "",

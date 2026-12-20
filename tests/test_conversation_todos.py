@@ -23,7 +23,7 @@ def test_extracts_explicit_customer_request_and_operator_commitment_with_evidenc
             "speaker": "客户", "created_at": messages[0]["created_at"],
         },
         {
-            "task": messages[1]["text"], "assignee": "", "time_requirement": "尽快",
+            "task": messages[1]["text"], "assignee": "未明确", "time_requirement": "尽快",
             "source_message_id": "operator-1", "source_text": messages[1]["text"],
             "speaker": "小周", "created_at": messages[1]["created_at"],
         },
@@ -52,8 +52,8 @@ def test_explicit_deadline_and_assignee_are_extracted_without_context_inference(
         {"role": "operator", "operator": "客服甲", "text": "我会帮您查看。"},
     ])
 
-    assert [item["time_requirement"] for item in result["items"]] == ["明天", ""]
-    assert [item["assignee"] for item in result["items"]] == ["小王", ""]
+    assert [item["time_requirement"] for item in result["items"]] == ["明天", "未明确"]
+    assert [item["assignee"] for item in result["items"]] == ["小王", "未明确"]
     assert [item["source_message_id"] for item in result["items"]] == ["platform-id", ""]
     assert result["items"][1]["speaker"] == "客服甲"
 
@@ -71,8 +71,41 @@ def test_time_phrase_after_please_is_not_mistaken_for_assignee():
         {"role": "customer", "text": "麻烦帮我查询订单，请今天回复。"},
     ])
 
-    assert result["items"][0]["assignee"] == ""
+    assert result["items"][0]["assignee"] == "未明确"
     assert result["items"][0]["time_requirement"] == "今天"
+
+
+def test_extracts_labeled_assignees_and_extended_date_requirements():
+    result = extract_conversation_todos([
+        {
+            "role": "customer",
+            "text": "麻烦帮我查询订单，负责人：小林，2026-12-20前回复。",
+        },
+        {
+            "role": "operator",
+            "text": "我会联系您，负责人是小周，请在2026年12月20日前处理。",
+        },
+        {
+            "role": "operator",
+            "text": "下周一下午3点前我会处理退款，小陈负责跟进。",
+        },
+    ])
+
+    assert [item["assignee"] for item in result["items"]] == ["小林", "小周", "小陈"]
+    assert [item["time_requirement"] for item in result["items"]] == [
+        "2026-12-20前", "2026年12月20日前", "下周一下午3点前",
+    ]
+
+
+def test_missing_assignee_and_time_are_marked_without_cross_message_inference():
+    result = extract_conversation_todos([
+        {"role": "customer", "text": "麻烦帮我查询订单，负责人：小林。"},
+        {"role": "operator", "text": "我会帮您查看订单。"},
+    ])
+
+    assert [item["assignee"] for item in result["items"]] == ["小林", "未明确"]
+    assert [item["time_requirement"] for item in result["items"]] == ["未明确", "未明确"]
+    assert result["items"][1]["source_text"] == "我会帮您查看订单。"
 
 
 def test_empty_messages_return_simplified_chinese_notice():
