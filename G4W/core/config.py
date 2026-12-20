@@ -81,6 +81,7 @@ class Config:
     user_gender: str = "neutral"
     bot_name: str = ""
     account_id: str = ""
+    group_digest_timezone: str = ""
     wechat_callback_token: str = ""
     wechat_app_id: str = ""
     wechat_app_secret: str = ""
@@ -172,6 +173,7 @@ class Config:
             user_gender=value("G4W_USER_GENDER", "neutral") or "neutral",
             bot_name=value("G4W_BOT_NAME", ""),
             account_id=value("G4W_ACCOUNT_ID"),
+            group_digest_timezone=value("G4W_GROUP_DIGEST_TIMEZONE").strip(),
             wechat_callback_token=value("G4W_WECHAT_CALLBACK_TOKEN"),
             wechat_app_id=value("G4W_WECHAT_APP_ID"),
             wechat_app_secret=value("G4W_WECHAT_APP_SECRET"),
