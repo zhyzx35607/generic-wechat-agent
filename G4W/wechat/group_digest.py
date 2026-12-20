@@ -161,12 +161,29 @@ def _source_label(timestamp: datetime, sender_id: str, message_id: str = "") -> 
     return source
 
 
+def _normalize_messages(
+    messages: list[tuple[datetime, str, str] | tuple[datetime, str, str, str]],
+) -> list[tuple[datetime, str, str, str]]:
+    normalized = []
+    for message in messages:
+        if len(message) == 3:
+            timestamp, sender_id, text = message
+            message_id = ""
+        elif len(message) == 4:
+            timestamp, sender_id, text, message_id = message
+        else:
+            raise ValueError("消息记录必须是三元组或四元组。")
+        normalized.append((timestamp, sender_id, text, message_id))
+    return normalized
+
+
 def render_markdown(
     group_id: str,
     start: date,
     end: date,
-    messages: list[tuple[datetime, str, str, str]],
+    messages: list[tuple[datetime, str, str] | tuple[datetime, str, str, str]],
 ) -> str:
+    messages = _normalize_messages(messages)
     date_label = start.isoformat() if start == end else f"{start.isoformat()} 至 {end.isoformat()}"
     safe_group_id = _safe_inline(group_id).replace("`", "")
     lines = [

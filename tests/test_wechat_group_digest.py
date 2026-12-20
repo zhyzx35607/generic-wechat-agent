@@ -1,11 +1,11 @@
-from datetime import date
+from datetime import date, datetime
 from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
 
 from G4W.wechat.commands import CommandRouter
-from G4W.wechat.group_digest import GroupMessageStore, create_group_digest, parse_date_range
+from G4W.wechat.group_digest import GroupMessageStore, create_group_digest, parse_date_range, render_markdown
 
 
 def _message(account_id, group_id, message_id, timestamp, text, sender_id="sender-a"):
@@ -111,6 +111,20 @@ def test_export_todos_keep_message_evidence_and_do_not_mix_owner_or_deadline(tmp
     assert f"  > {unassigned_text}" in markdown
     assert "## 原始消息" in markdown
     assert assigned_text in markdown and unassigned_text in markdown
+
+
+def test_render_markdown_accepts_legacy_three_field_messages():
+    markdown = render_markdown(
+        "group-a",
+        date(2026, 12, 17),
+        date(2026, 12, 17),
+        [(datetime(2026, 12, 17, 10, 0), "sender-a", "待办：检查清单。")],
+    )
+
+    assert "消息数：1" in markdown
+    assert "检查清单；负责人：未明确标注；期限：未明确标注" in markdown
+    assert "消息 ID" not in markdown
+    assert "> 待办：检查清单。" in markdown
 
 
 def test_command_router_returns_export_path_and_handles_scope_and_usage(tmp_path):
