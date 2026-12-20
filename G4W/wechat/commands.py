@@ -42,7 +42,7 @@ COMMAND_GROUPS = [
     ("👥", "群聊配置", [
         ("🔔", "/群唤醒 status|mention|reply|keyword <词1,词2>|always|off", "查看或设置当前群的唤醒方式（请由群管理员使用）"),
         ("🗳️", "/投票 <问题> <选项一>｜<选项二> | /投票 <编号> [选项]", "创建群投票、投票或查看结果"),
-        ("📝", "/群摘要 YYYY-MM-DD [YYYY-MM-DD]", "导出当前群指定日期范围内已记录的消息摘要"),
+        ("📝", "/群摘要 YYYY-MM-DD [YYYY-MM-DD] [负责人 自己|ID:<成员标识>|姓名:<姓名>]", "导出当前群指定日期范围内已记录的消息摘要；可按负责人筛选待办"),
         ("🔎", "/群搜 <关键词> YYYY-MM-DD [YYYY-MM-DD]", "搜索当前群指定日期范围内已记录的消息"),
     ]),
     ("⚡️", "能力", [
@@ -734,10 +734,29 @@ class CommandRouter:
             if not account_id or not group_id:
                 return "⚠️ 此命令仅群聊可用；当前消息未携带群 ID。"
             messages = self.service.group_messages.list_for_group(account_id, group_id)
+            sender_id = str(binding.get("senderId") or "").strip()
+            member_names = {}
+            profiles = getattr(getattr(self.service, "controller", None), "profiles", None)
+            if profiles is not None:
+                member_ids = {sender_id}
+                member_ids.update(
+                    str(message.get("senderId") or "").strip()
+                    for message in messages
+                    if message.get("accountId") == account_id and message.get("groupId") == group_id
+                )
+                stored_profiles = profiles.read().get("senders", {})
+                for member_id in member_ids:
+                    profile = stored_profiles.get(member_id, {})
+                    if not member_id or not isinstance(profile, dict):
+                        continue
+                    configured_name = profile.get("userName")
+                    if isinstance(configured_name, str) and configured_name.strip():
+                        member_names[member_id] = configured_name.strip()
             try:
                 return create_group_digest(
                     messages, account_id, group_id, args, self.service.config.state_dir,
                     timezone_name=getattr(self.service.config, "group_digest_timezone", ""),
+                    sender_id=sender_id, member_names=member_names,
                 )
             except ValueError as error:
                 return str(error)
