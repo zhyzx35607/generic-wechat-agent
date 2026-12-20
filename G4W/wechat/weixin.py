@@ -161,11 +161,18 @@ class WeixinChannel:
         if not self.account:
             if accounts:
                 available = ", ".join(sorted(accounts))
+                if self.config.account_id:
+                    raise WeixinError(
+                        f"未找到配置的微信账号 G4W_ACCOUNT_ID={self.config.account_id!r}。"
+                        f"可用账号：{available}。请检查配置，或运行 python -m G4W login 扫码登录。"
+                    )
                 raise WeixinError(
-                    f"Configured G4W_ACCOUNT_ID={self.config.account_id!r} was not found. "
-                    f"Available test accounts: {available}"
+                    f"检测到多个已登录微信账号，请设置 G4W_ACCOUNT_ID 选择账号。可用账号：{available}"
                 )
-            raise WeixinError("No test WeChat account configured. Run: python -m G4W login")
+            raise WeixinError(
+                "未配置微信机器人账号。请先运行 python -m G4W login 并使用微信扫码登录，"
+                "再运行 python -m G4W start。"
+            )
         return self.account
 
     def get_updates(self) -> list[dict]:
