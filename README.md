@@ -46,6 +46,58 @@ python -m pip install -e .
 
 群摘要的时区换算需要 Python `zoneinfo` 可读取的 IANA 时区数据库。若系统未提供该数据库（如部分 Windows 或精简环境），可在上述虚拟环境中执行 `python -m pip install tzdata`。
 
+### 本地群聊待办试用
+
+在全新环境中，按上面的步骤创建并激活虚拟环境，然后在仓库根目录执行 `python -m pip install -e .` 安装基础依赖；无需安装开发依赖、配置模型或准备微信账号。设置摘要时区后可直接运行默认演示：
+
+```bash
+export G4W_GROUP_DIGEST_TIMEZONE=Asia/Shanghai
+python scripts/demo_wechat_actions.py
+```
+
+默认演示会合成多位成员、跨日期且带相对期限的群消息，在本地回放后按合成消息的日期范围执行 `/群摘要 <开始日期> <结束日期>`。要使用自己的聊天样例，可将消息保存为 UTF-8 JSON 文件；顶层可以是单个对象或对象数组，每条消息必须包含非空 `text`，可选 `group_id`、`sender_id`、`message_id`、`date`（`YYYY-MM-DD`）和 `hour`（0–23）。多条消息必须属于同一个群；指定日期时摘要日期范围取输入消息日期范围。示例：
+
+```json
+[
+  {
+    "group_id": "demo-project",
+    "sender_id": "member-a",
+    "message_id": "m-001",
+    "date": "2026-12-18",
+    "hour": 9,
+    "text": "待办：完成支付接口联调；负责人：ID:member-a；期限：明天"
+  },
+  {
+    "group_id": "demo-project",
+    "sender_id": "member-b",
+    "message_id": "m-002",
+    "date": "2026-12-19",
+    "hour": 14,
+    "text": "待办：补齐回归测试；负责人：ID:member-b；期限：后天"
+  },
+  {
+    "group_id": "demo-project",
+    "sender_id": "member-c",
+    "message_id": "m-003",
+    "date": "2026-12-20",
+    "hour": 11,
+    "text": "待办：更新上线说明；负责人：ID:member-c；期限：大后天"
+  }
+]
+```
+
+将示例保存为 `/tmp/wechat-chat.json` 后运行：
+
+```bash
+python scripts/demo_wechat_actions.py --input /tmp/wechat-chat.json
+```
+
+演示使用本地 loopback iLink fixture 和固定离线回复，不会登录、连接或向真实微信发送消息，也不会调用模型或需要平台凭据。成功只表示本机回放链路通过，不代表微信平台接受投递或用户端可见，也不能替代真实账号下的实机验收。还可运行首次试用烟测：
+
+```bash
+python scripts/smoke_wechat_first_try.py
+```
+
 启动本地管理控制台：
 
 ```bash
@@ -297,14 +349,6 @@ python scripts/smoke_wechat_long_action_delivery.py
 ```
 
 该脚本让真实的本地 `G4WService` 和 `WeixinChannel` 经 iLink fixture 发送合成消息，并检查本地捕获的 `/ilink/bot/sendmessage` 请求。它不登录或连接真实微信账号，不验证超过每轮上限后的续发，也不证明微信平台接受请求或用户端可见；本地 fixture 的成功不能代替微信机器人实机验收。该能力属于机器人 iLink 通道，不适用于公众号客服适配器；公众号客服仍受其接口权限、48 小时窗口和 2048 UTF-8 字节限制。
-
-也可运行独立的全新安装回放：脚本会创建临时虚拟环境，按上面的基础安装命令安装项目，再由该环境启动 G4W 服务并检查 `/群摘要` 的待办交付正文、负责人、期限和来源原文。它不依赖当前环境已安装的项目或 `PYTHONPATH`，也不需要开发依赖：
-
-```bash
-python scripts/smoke_wechat_clean_start.py
-```
-
-基线与复跑结果、缺少账号时的 `doctor` 提示及本地回放边界见[首次安装到群聊待办回复验收记录](docs/clean-start-delivery-acceptance.md)。
 
 若既没有落入所选日期的消息，也没有时间不明而需保留核对的消息，机器人会明确回复没有消息，不会生成摘要文件。摘要只读取当前群在本地已有的记录，不会从微信补取历史消息，也不会读取其他群或一对一会话；它不会修改原始消息。Markdown 文件可能包含群成员发言、昵称和时间等信息，请妥善保管，分享前检查并按需脱敏。
 
