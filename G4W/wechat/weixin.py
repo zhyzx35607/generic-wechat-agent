@@ -413,8 +413,14 @@ class WeixinChannel:
             self.runtime.update(remember)
         if seen_ids is not None:
             seen_ids.add(message_id)
-        created_ms = int(raw.get("create_time_ms", 0) or 0)
-        received_at = datetime.fromtimestamp(created_ms / 1000, timezone.utc).isoformat() if created_ms > 0 else datetime.now(timezone.utc).isoformat()
+        received_at = ""
+        created_value = raw.get("create_time_ms")
+        try:
+            created_ms = int(created_value) if not isinstance(created_value, bool) else 0
+            if created_ms > 0:
+                received_at = datetime.fromtimestamp(created_ms / 1000, timezone.utc).isoformat()
+        except (TypeError, ValueError, OverflowError, OSError):
+            pass
         normalized = {"accountId": account_id, "senderId": sender_id, "contextToken": context_token, "messageId": message_id, "text": text, "quotedMessage": quoted_message, "mentionedUserIds": _mentioned_user_ids(raw, items), "attachments": attachments, "receivedAt": received_at}
         group_id = raw.get("group_id", raw.get("groupId"))
         if group_id is not None and not isinstance(group_id, bool) and str(group_id).strip():

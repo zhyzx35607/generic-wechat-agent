@@ -737,6 +737,7 @@ class CommandRouter:
             try:
                 return create_group_digest(
                     messages, account_id, group_id, args, self.service.config.state_dir,
+                    timezone_name=getattr(self.service.config, "group_digest_timezone", ""),
                 )
             except ValueError as error:
                 return str(error)

@@ -2,10 +2,11 @@
 
 from __future__ import annotations
 
-from datetime import date, datetime, timedelta, timezone
+from datetime import date, datetime, timedelta, timezone, tzinfo
 import hashlib
 import re
 from pathlib import Path
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from ..core.storage import JsonStore
 
@@ -24,6 +25,11 @@ _FIELD_GROUPS = {
     "owner": {"负责人", "owner"},
     "deadline": {"待办期限", "截止日期", "截止时间", "期限"},
 }
+_RELATIVE_DEADLINE = re.compile(
+    r"(?P<day>大后天|今天|明天|后天|昨天|前天)"
+    r"(?:早上|上午|中午|下午|晚上)?(?:交付|提交|完成)?\Z"
+)
+_DAY_OFFSETS = {"前天": -2, "昨天": -1, "今天": 0, "明天": 1, "后天": 2, "大后天": 3}
 
 
 class GroupMessageStore:
@@ -94,21 +100,61 @@ def parse_date_range(arguments: str) -> tuple[date, date]:
     return start, end
 
 
-def _message_datetime(value) -> datetime | None:
+def _parse_message_timestamp(value) -> datetime | None:
     if not isinstance(value, str) or not value.strip():
         return None
     try:
-        timestamp = datetime.fromisoformat(value.strip().replace("Z", "+00:00"))
+        return datetime.fromisoformat(value.strip().replace("Z", "+00:00"))
     except ValueError:
+        return None
+
+
+def _message_datetime(value) -> datetime | None:
+    timestamp = _parse_message_timestamp(value)
+    if timestamp is None:
         return None
     if timestamp.tzinfo is None:
         timestamp = timestamp.replace(tzinfo=SHANGHAI)
     return timestamp.astimezone(SHANGHAI)
 
 
+def _digest_timezone(name: str) -> ZoneInfo | None:
+    if not name:
+        return None
+    try:
+        return ZoneInfo(name)
+    except (ValueError, ZoneInfoNotFoundError):
+        return None
+
+
+def _format_deadline(
+    deadline: str, timestamp: datetime | None, target_timezone: tzinfo | None, timezone_name: str,
+) -> str:
+    try:
+        datetime.fromisoformat(deadline.replace("Z", "+00:00"))
+        return deadline
+    except ValueError:
+        pass
+    relative = _RELATIVE_DEADLINE.fullmatch(deadline)
+    if relative is None:
+        reason = "请确认具体日期"
+    elif timestamp is None:
+        reason = "缺少有效的原消息时间"
+    elif timestamp.tzinfo is None or timestamp.utcoffset() is None:
+        reason = "原消息时间缺少时区"
+    elif target_timezone is None:
+        reason = "未配置时区" if not timezone_name.strip() else "配置的时区无效"
+    else:
+        source_day = timestamp.astimezone(target_timezone).date()
+        deadline_day = source_day + timedelta(days=_DAY_OFFSETS[relative.group("day")])
+        return f"{deadline}（{deadline_day.isoformat()}）"
+    return f"{deadline}（日期不确定：{reason}）"
+
+
 def _selected_messages(
     records: list[dict], account_id: str, group_id: str, start: date, end: date,
-) -> list[tuple[datetime, str, str, str]]:
+    target_timezone: tzinfo = SHANGHAI,
+) -> list[tuple[datetime | None, str, str, str]]:
     selected = []
     for record in records:
         if (
@@ -116,9 +162,11 @@ def _selected_messages(
             or str(record.get("groupId") or "").strip() != group_id
         ):
             continue
-        timestamp = _message_datetime(record.get("receivedAt"))
-        if timestamp is None or not start <= timestamp.date() <= end:
-            continue
+        timestamp = _parse_message_timestamp(record.get("receivedAt"))
+        if timestamp is not None and timestamp.tzinfo is not None and timestamp.utcoffset() is not None:
+            calendar_time = timestamp.astimezone(target_timezone)
+            if not start <= calendar_time.date() <= end:
+                continue
         text_value = record.get("text")
         if not isinstance(text_value, str) or not text_value.strip():
             continue
@@ -126,7 +174,10 @@ def _selected_messages(
         sender_id = str(record.get("senderId") or "未知成员").strip() or "未知成员"
         message_id = str(record.get("messageId") or "").strip()
         selected.append((timestamp, sender_id, text, message_id))
-    selected.sort(key=lambda item: item[0])
+    selected.sort(key=lambda item: (
+        item[0].timestamp()
+        if item[0] is not None and item[0].utcoffset() is not None else float("inf")
+    ))
     return selected
 
 
@@ -153,8 +204,11 @@ def _message_fields(text: str) -> dict[str, list[str]]:
     return fields
 
 
-def _source_label(timestamp: datetime, sender_id: str, message_id: str = "") -> str:
-    source = f"{timestamp:%Y-%m-%d %H:%M:%S} · {_safe_inline(sender_id)}"
+def _source_label(timestamp: datetime | None, sender_id: str, message_id: str = "") -> str:
+    source_time = timestamp.strftime("%Y-%m-%d %H:%M:%S") if timestamp else "原消息时间缺失或无效"
+    if timestamp is not None and timestamp.tzinfo is None:
+        source_time += "（时区缺失）"
+    source = f"{source_time} · {_safe_inline(sender_id)}"
     safe_message_id = _safe_inline(message_id).replace("`", "")
     if safe_message_id:
         source += f" · 消息 ID：`{safe_message_id}`"
@@ -162,8 +216,8 @@ def _source_label(timestamp: datetime, sender_id: str, message_id: str = "") -> 
 
 
 def _normalize_messages(
-    messages: list[tuple[datetime, str, str] | tuple[datetime, str, str, str]],
-) -> list[tuple[datetime, str, str, str]]:
+    messages: list[tuple[datetime | None, str, str] | tuple[datetime | None, str, str, str]],
+) -> list[tuple[datetime | None, str, str, str]]:
     normalized = []
     for message in messages:
         if len(message) == 3:
@@ -181,9 +235,19 @@ def render_markdown(
     group_id: str,
     start: date,
     end: date,
-    messages: list[tuple[datetime, str, str] | tuple[datetime, str, str, str]],
+    messages: list[tuple[datetime | None, str, str] | tuple[datetime | None, str, str, str]],
+    *,
+    timezone_name: str = "",
 ) -> str:
-    messages = _normalize_messages(messages)
+    target_timezone = _digest_timezone(timezone_name)
+    messages = [
+        (
+            timestamp.astimezone(target_timezone or SHANGHAI)
+            if timestamp is not None and timestamp.tzinfo is not None else timestamp,
+            sender_id, text, message_id,
+        )
+        for timestamp, sender_id, text, message_id in _normalize_messages(messages)
+    ]
     date_label = start.isoformat() if start == end else f"{start.isoformat()} 至 {end.isoformat()}"
     safe_group_id = _safe_inline(group_id).replace("`", "")
     lines = [
@@ -191,8 +255,18 @@ def render_markdown(
         "",
         f"- 群 ID：`{safe_group_id}`",
         f"- 消息数：{len(messages)}",
-        "",
     ]
+    if target_timezone is not None:
+        lines.append(f"- 日期时区：{target_timezone.key}；相对日期以原消息时间为准，不补充具体时刻。")
+    else:
+        lines.append("- 日期时区：未配置或无效，不换算相对日期；日期范围筛选仍按 Asia/Shanghai。")
+    unknown_count = sum(
+        timestamp is None or timestamp.tzinfo is None or timestamp.utcoffset() is None
+        for timestamp, *_rest in messages
+    )
+    if unknown_count:
+        lines.append(f"- 日期范围待确认：{unknown_count} 条原消息时间缺失或无效的消息已保留，无法确认是否属于所选日期范围。")
+    lines.append("")
 
     categorized = [
         (timestamp, sender_id, text, message_id, _message_fields(text))
@@ -211,10 +285,15 @@ def render_markdown(
         for owner in fields["owner"]:
             owners_and_deadlines.append((f"负责人：{owner}", source))
         for deadline in fields["deadline"]:
-            owners_and_deadlines.append((f"期限：{deadline}", source))
+            owners_and_deadlines.append((
+                f"期限：{_format_deadline(deadline, timestamp, target_timezone, timezone_name)}", source,
+            ))
         for task in fields["task"]:
             owner = "、".join(fields["owner"]) or "未明确标注"
-            deadline = "、".join(fields["deadline"]) or "未明确标注"
+            deadline = "、".join(
+                _format_deadline(value, timestamp, target_timezone, timezone_name)
+                for value in fields["deadline"]
+            ) or "未明确标注"
             todos.append((f"{task}；负责人：{owner}；期限：{deadline}", source, text))
 
     sections = (
@@ -244,24 +323,35 @@ def render_markdown(
     lines.append("")
 
     lines.extend(["## 原始消息", ""])
-    current_day = None
+    current_day = ""
     for timestamp, sender_id, text, _message_id in messages:
-        if timestamp.date() != current_day:
-            current_day = timestamp.date()
-            lines.extend([f"### {current_day.isoformat()}", ""])
+        has_known_day = timestamp is not None and timestamp.tzinfo is not None and timestamp.utcoffset() is not None
+        message_day = timestamp.astimezone(target_timezone or SHANGHAI).date().isoformat() if has_known_day else "日期范围待确认"
+        if message_day != current_day:
+            current_day = message_day
+            lines.extend([f"### {current_day}", ""])
         safe_sender = re.sub(r"([\\`*_{}\[\]()#+.!|>~-])", r"\\\1", _safe_inline(sender_id))
-        lines.extend([f"### {timestamp:%H:%M:%S} · {safe_sender}", "", _quote_text(text), ""])
-    return "\n".join(lines).rstrip() + "\n"
+        time_label = timestamp.strftime("%H:%M:%S") if timestamp is not None else "原消息时间缺失或无效"
+        lines.extend([f"### {time_label} · {safe_sender}", "", _quote_text(text), ""])
+    return "\n".join(lines).removesuffix("\n") + "\n"
 
 
 def create_group_digest(
     records: list[dict], account_id: str, group_id: str, arguments: str, state_dir: Path,
+    *,
+    timezone_name: str = "",
 ) -> str:
     start, end = parse_date_range(arguments)
-    messages = _selected_messages(records, account_id, group_id, start, end)
+    target_timezone = _digest_timezone(timezone_name)
+    messages = _selected_messages(
+        records, account_id, group_id, start, end, target_timezone or SHANGHAI,
+    )
     date_label = start.isoformat() if start == end else f"{start.isoformat()} 至 {end.isoformat()}"
     if not messages:
-        return f"所选日期（{date_label}）没有本群已记录的消息，未生成摘要文件。"
+        reply = f"所选日期（{date_label}）没有本群已记录的消息，未生成摘要文件。"
+        if target_timezone is None:
+            reply += "日期时区未配置或无效，日期范围筛选仍按 Asia/Shanghai。"
+        return reply
 
     group_label = re.sub(r"[^A-Za-z0-9._-]+", "_", group_id).strip("._-")[:48] or "group"
     group_hash = hashlib.sha256(group_id.encode("utf-8")).hexdigest()[:10]
@@ -271,6 +361,6 @@ def create_group_digest(
     export_dir.mkdir(parents=True, exist_ok=True)
     filename = f"{group_label}-{group_hash}-{account_hash}-{start.isoformat()}-{end.isoformat()}-{generated_at}.md"
     destination = export_dir / filename
-    markdown = render_markdown(group_id, start, end, messages)
+    markdown = render_markdown(group_id, start, end, messages, timezone_name=timezone_name)
     destination.write_text(markdown, encoding="utf-8")
     return f"{markdown}📄 Markdown 导出路径：{destination}"
