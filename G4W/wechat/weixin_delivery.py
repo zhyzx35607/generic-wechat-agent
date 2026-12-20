@@ -166,10 +166,44 @@ def chunk_reply_text_for_weixin(text: str, min_chunk: int = DEFAULT_MIN_WEIXIN_C
     return merge_short_chunks([chunk for chunk in chunks if chunk], MAX_WEIXIN_CHUNK, max(1, min(int(min_chunk), MAX_WEIXIN_CHUNK)))
 
 
+def split_structured_markdown(text: str, max_chars: int) -> list[str]:
+    boundaries = set()
+    for match in re.finditer(r"\n[ \t]*\n+", text):
+        boundaries.add(match.end())
+    for match in re.finditer(r"(?m)(?=^(?:[-*+]|\d+[.)])\s+\S)", text):
+        if match.start() > 0:
+            boundaries.add(match.start())
+
+    ordered_boundaries = sorted(boundaries)
+    chunks = []
+    start = 0
+    while len(text) - start > max_chars:
+        candidates = [boundary for boundary in ordered_boundaries if start < boundary <= start + max_chars]
+        end = candidates[-1] if candidates else start + max_chars
+        chunks.append(text[start:end])
+        start = end
+    if start < len(text):
+        chunks.append(text[start:])
+    return chunks
+
+
+def segment_structured_markdown(text: str) -> list[str]:
+    segment_count = 2
+    while True:
+        header_length = len(f"（第 {segment_count}/{segment_count} 段）\n")
+        chunks = split_structured_markdown(text, MAX_WEIXIN_CHUNK - header_length)
+        actual_count = len(chunks)
+        if actual_count == segment_count:
+            return [f"（第 {index}/{actual_count} 段）\n{chunk}" for index, chunk in enumerate(chunks, start=1)]
+        segment_count = actual_count
+
+
 def prepare_reply_chunks(text: str, min_chunk: int = DEFAULT_MIN_WEIXIN_CHUNK) -> tuple[list[str], bool]:
     normalized = trim_outer_blank_lines(str(text or "").replace("\r\n", "\n"))
     preserve_markdown = has_structural_markdown(normalized)
     if preserve_markdown:
+        if len(normalized) > MAX_WEIXIN_CHUNK:
+            return segment_structured_markdown(normalized), True
         return [chunk for chunk in split_utf8(normalized) if chunk], True
     plain = markdown_to_plain_text(normalized)
     return chunk_reply_text_for_weixin(plain, min_chunk), False
@@ -207,8 +241,10 @@ def apply_delivery_budget(
 
 
 def normalize_delivery_chunks(chunks: list[str], preserve_markdown: bool = False) -> list[str]:
-    normalizer = (lambda value: str(value or "").strip()) if preserve_markdown else compact_plain_text
-    return [value for value in (normalizer(chunk) for chunk in chunks or []) if value]
+    if preserve_markdown:
+        normalized = [str(chunk or "") for chunk in chunks or []]
+        return [chunk for chunk in normalized if chunk.strip()]
+    return [value for value in (compact_plain_text(chunk) for chunk in chunks or []) if value]
 
 
 def join_delivery_chunks(chunks: list[str], preserve_markdown: bool = False) -> str:
@@ -249,6 +285,7 @@ def pack_final_burst(
 
     packed = []
     current = ""
+    current_start = -1
     deferred_start = -1
     tail_slots = max(0, remaining_slots - len(head))
 
@@ -256,8 +293,8 @@ def pack_final_burst(
         return head[:remaining_slots], separator.join(tail)
 
     def push(value: str) -> bool:
-        normalized_value = trim_outer_blank_lines(value)
-        if not normalized_value:
+        normalized_value = str(value or "") if preserve_markdown else trim_outer_blank_lines(value)
+        if not normalized_value.strip():
             return True
         if len(packed) >= tail_slots:
             return False
@@ -268,9 +305,10 @@ def pack_final_burst(
         if len(chunk) > max_chars:
             if current:
                 if not push(current):
-                    deferred_start = max(0, index - 1)
+                    deferred_start = current_start
                     break
                 current = ""
+                current_start = -1
             for hard_chunk in split_utf8(chunk, max_chars):
                 if not push(hard_chunk):
                     deferred_start = index
@@ -280,15 +318,18 @@ def pack_final_burst(
             continue
         joined = f"{current}{separator}{chunk}" if current else chunk
         if len(joined) <= max_chars:
+            if not current:
+                current_start = index
             current = joined
             continue
         if current and not push(current):
-            deferred_start = max(0, index - 1)
+            deferred_start = current_start
             break
+        current_start = index
         current = chunk
     if current:
         if not push(current):
-            deferred_start = max(0, len(tail) - 1)
+            deferred_start = current_start
     if deferred_start < 0:
         return head + packed, ""
     return head + (packed or [DEFERRED_TAIL_NOTICE]), separator.join(tail[deferred_start:])
