@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Verify long group action digests arrive intact across WeChat protocol sends."""
+"""Exercise long group-action delivery through G4WService and local iLink transport."""
 
 from __future__ import annotations
 
@@ -151,6 +151,7 @@ def replay(root: Path) -> dict:
             assert "".join(payloads) == complete_reply, "protocol segments changed or omitted digest content"
 
             item_segment_indexes = []
+            item_reply_positions = []
             for item in ACTION_ITEMS:
                 source_label = (
                     f"{REPORT_DATE} {9 + ACTION_ITEMS.index(item):02d}:00:00 · {item['senderId']} · "
@@ -159,20 +160,26 @@ def replay(root: Path) -> dict:
                 action_line = (
                     f"{item['task']}；负责人：{item['owner']}；期限：{item['deadline']}"
                 )
-                assert action_line in complete_reply, f"action item missing from complete reply: {action_line}"
+                paired_line = f"- {action_line}（来源：{source_label}）"
+                source_text = _action_text(item)
+                assert complete_reply.count(paired_line) == 1, (
+                    f"expected exactly one item/source pairing in complete reply: {paired_line}"
+                )
                 assert source_label in complete_reply, f"source evidence missing: {source_label}"
-                assert item["marker"] in complete_reply, f"raw source message missing: {item['marker']}"
+                assert source_text in complete_reply, f"full raw source message missing: {item['messageId']}"
                 matching_segments = [
                     index for index, payload in enumerate(payloads)
-                    if action_line in payload and source_label in payload and item["marker"] in payload
+                    if paired_line in payload and source_text in payload
                 ]
                 assert len(matching_segments) == 1, (
-                    f"action, source label, and raw Chinese message evidence must share one segment: "
+                    f"exact item/source pairing and full Chinese source evidence must share one segment: "
                     f"{item['messageId']} -> {matching_segments}"
                 )
                 item_segment_indexes.append(matching_segments[0])
+                item_reply_positions.append(complete_reply.index(paired_line))
 
             assert item_segment_indexes == sorted(item_segment_indexes), item_segment_indexes
+            assert item_reply_positions == sorted(item_reply_positions), item_reply_positions
             assert "群聊摘要" in complete_reply and "待办事项" in complete_reply, complete_reply[:300]
 
             assert not fixture.errors, fixture.errors
@@ -191,8 +198,14 @@ def replay(root: Path) -> dict:
                 "orderedSegmentsPreserveFullReply": True,
                 "recipientAndContextTokenVerified": True,
                 "actionSourceEvidenceVerified": True,
+                "exactItemSourcePairingAndFullEvidenceVerified": True,
+                "chineseItemsAndDigestSectionsVerified": True,
                 "actionAndSourceEvidenceShareSegments": True,
-                "boundary": "真实 G4WService 经本地 iLink fixture 回放；本地传输成功不证明微信平台已接收或用户端可见，且未连接真实微信账号。",
+                "boundary": (
+                    "真实 G4WService 与微信消息轮询、群摘要命令、outbox 和发送协议路径；"
+                    "会话 agent 使用确定性烟测替身，本地 iLink fixture 返回成功不证明微信平台已接收或用户端可见，"
+                    "且未连接真实微信账号。"
+                ),
             }
     except Exception as error:
         detail = log_path.read_text(encoding="utf-8") if log_path.exists() else ""
