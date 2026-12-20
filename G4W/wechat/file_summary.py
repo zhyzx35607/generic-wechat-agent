@@ -89,19 +89,20 @@ def _extract_pdf(data: bytes, max_chars: int, max_pages: int) -> dict[str, Any]:
             page_text = page.extract_text() or ""
             if not page_text:
                 continue
-            remaining = max_chars - chars
+            separator = "\n\n" if parts else ""
+            remaining = max_chars - chars - len(separator)
             if remaining <= 0:
                 truncated = True
                 break
-            if len(page_text) > remaining:
+            page_text_truncated = len(page_text) > remaining
+            if page_text_truncated:
                 page_text = page_text[:remaining]
                 truncated = True
-            parts.append(page_text)
-            chars += len(page_text)
-            if chars >= max_chars:
-                truncated = True
+            parts.append(f"{separator}{page_text}")
+            chars += len(separator) + len(page_text)
+            if page_text_truncated:
                 break
-        return _result("extracted", text="\n\n".join(parts), truncated=truncated)
+        return _result("extracted", text="".join(parts), truncated=truncated)
     except Exception:
         return _result("failed", reason="PDF text extraction failed.")
 

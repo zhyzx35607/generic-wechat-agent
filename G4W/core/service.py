@@ -30,12 +30,14 @@ from ..wechat.weixin import WeixinChannel
 from ..wechat.group_trigger_config import GroupTriggerStore
 from ..wechat.group_digest import GroupMessageStore
 from ..wechat.group_polls import GroupPollStore
+from ..wechat.file_summary import DEFAULT_MAX_CHARS, extract_attachment_text
 from ..agents.workers import WorkerManager
 from ..features.xiaoyi import XiaoyiService
 from generic_wechat_agent.resource_pickup.store import ResourcePickupStore
 
 
 QUOTE_UNAVAILABLE_REPLY = "我看不到你引用的那条消息，请把原文复制过来，或简单说说它的内容。"
+MAX_INBOUND_ATTACHMENT_TEXT_CHARS = DEFAULT_MAX_CHARS * 2
 
 
 class G4WService:
@@ -460,6 +462,10 @@ class G4WService:
                             kind=stale.get("deferredKind", "plain_reply"),
                         )
             deferred_replies = self.deferred.pop_all(sender_id)
+        attachments = _extract_saved_attachment_text(
+            message.get("savedAttachments") or [],
+            self.config.state_dir / "inbox",
+        )
         event = self.events.enqueue(
             event_type,
             key,
@@ -479,7 +485,7 @@ class G4WService:
                 },
                 "messageId": message["messageId"],
                 "receivedAt": message.get("receivedAt", ""),
-                "attachments": message.get("savedAttachments") or [],
+                "attachments": attachments,
                 "attachmentFailures": message.get("attachmentFailures") or [],
                 "arrivedWhileBusy": arrived_while_busy,
                 "parentRoundId": parent_round_id,
@@ -1037,6 +1043,43 @@ def _message_has_attachments(message: dict) -> bool:
         bool(message.get(key))
         for key in ("attachments", "savedAttachments", "attachmentFailures")
     )
+
+
+def _extract_saved_attachment_text(attachments: list, inbox_root: Path) -> list[dict]:
+    enriched = []
+    remaining_chars = MAX_INBOUND_ATTACHMENT_TEXT_CHARS
+    for item in attachments:
+        if not isinstance(item, dict):
+            continue
+        attachment = dict(item)
+        if remaining_chars <= 0:
+            extraction = {
+                "status": "skipped_limit",
+                "reason": "The per-message text extraction limit has been reached.",
+            }
+        else:
+            path = attachment.get("absolutePath") or attachment.get("relativePath") or ""
+            if path and not Path(path).is_absolute():
+                path = inbox_root.parent / path
+            try:
+                extraction = extract_attachment_text(
+                    path,
+                    inbox_root,
+                    max_chars=min(DEFAULT_MAX_CHARS, remaining_chars),
+                ) if path else {
+                    "status": "failed",
+                    "reason": "Saved attachment path is unavailable.",
+                }
+            except Exception:
+                extraction = {
+                    "status": "failed",
+                    "reason": "Saved attachment text extraction failed.",
+                }
+            if extraction.get("status") == "extracted":
+                remaining_chars -= len(str(extraction.get("text") or ""))
+        attachment["textExtraction"] = extraction
+        enriched.append(attachment)
+    return enriched
 
 
 def _message_mentioned_user_ids(message: dict) -> list[str]:

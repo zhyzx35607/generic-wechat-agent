@@ -5,26 +5,27 @@ import pytest
 from G4W.wechat.file_summary import extract_attachment_text
 
 
-def _write_text_pdf(path):
+def _write_text_pdf(path, page_texts=("Text from PDF",)):
     import pypdf
     from pypdf.generic import DecodedStreamObject, DictionaryObject, NameObject
 
     writer = pypdf.PdfWriter()
-    page = writer.add_blank_page(width=300, height=200)
-    font = DictionaryObject(
-        {
-            NameObject("/Type"): NameObject("/Font"),
-            NameObject("/Subtype"): NameObject("/Type1"),
-            NameObject("/BaseFont"): NameObject("/Helvetica"),
-        }
-    )
-    fonts = DictionaryObject({NameObject("/F1"): writer._add_object(font)})
-    resources = DictionaryObject({NameObject("/Font"): writer._add_object(fonts)})
-    page[NameObject("/Resources")] = writer._add_object(resources)
+    for page_text in page_texts:
+        page = writer.add_blank_page(width=300, height=200)
+        font = DictionaryObject(
+            {
+                NameObject("/Type"): NameObject("/Font"),
+                NameObject("/Subtype"): NameObject("/Type1"),
+                NameObject("/BaseFont"): NameObject("/Helvetica"),
+            }
+        )
+        fonts = DictionaryObject({NameObject("/F1"): writer._add_object(font)})
+        resources = DictionaryObject({NameObject("/Font"): writer._add_object(fonts)})
+        page[NameObject("/Resources")] = writer._add_object(resources)
 
-    content = DecodedStreamObject()
-    content.set_data(b"BT /F1 12 Tf 72 120 Td (Text from PDF) Tj ET")
-    page[NameObject("/Contents")] = writer._add_object(content)
+        content = DecodedStreamObject()
+        content.set_data(f"BT /F1 12 Tf 72 120 Td ({page_text}) Tj ET".encode("ascii"))
+        page[NameObject("/Contents")] = writer._add_object(content)
 
     buffer = BytesIO()
     writer.write(buffer)
@@ -43,6 +44,45 @@ def test_extracts_text_from_pdf(tmp_path):
     assert result["text"] == "Text from PDF"
     assert result["chars"] == len("Text from PDF")
     assert result["truncated"] is False
+
+
+def test_pdf_character_limit_includes_page_separators(tmp_path):
+    inbox = tmp_path / "inbox"
+    inbox.mkdir()
+    pdf_path = inbox / "attachment.pdf"
+    _write_text_pdf(pdf_path, ("ab", "cd"))
+
+    result = extract_attachment_text(pdf_path, inbox, max_chars=5)
+
+    assert result["status"] == "extracted"
+    assert result["text"] == "ab\n\nc"
+    assert result["chars"] == 5
+    assert result["truncated"] is True
+
+
+def test_pdf_at_exact_character_limit_is_not_truncated(tmp_path):
+    inbox = tmp_path / "inbox"
+    inbox.mkdir()
+    pdf_path = inbox / "attachment.pdf"
+    _write_text_pdf(pdf_path, ("abcd",))
+
+    result = extract_attachment_text(pdf_path, inbox, max_chars=4)
+
+    assert result["text"] == "abcd"
+    assert result["chars"] == 4
+    assert result["truncated"] is False
+
+
+def test_pdf_page_limit_marks_result_truncated(tmp_path):
+    inbox = tmp_path / "inbox"
+    inbox.mkdir()
+    pdf_path = inbox / "attachment.pdf"
+    _write_text_pdf(pdf_path, ("first", "second"))
+
+    result = extract_attachment_text(pdf_path, inbox, max_pdf_pages=1)
+
+    assert result["text"] == "first"
+    assert result["truncated"] is True
 
 
 def test_extracts_markdown_without_removing_markup(tmp_path):
