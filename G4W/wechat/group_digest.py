@@ -30,6 +30,8 @@ _RELATIVE_DEADLINE = re.compile(
     r"(?:早上|上午|中午|下午|晚上)?(?:交付|提交|完成)?\Z"
 )
 _DAY_OFFSETS = {"前天": -2, "昨天": -1, "今天": 0, "明天": 1, "后天": 2, "大后天": 3}
+_DIGEST_USAGE = "用法：/群摘要 YYYY-MM-DD [YYYY-MM-DD] [负责人 自己|ID:<成员标识>|姓名:<姓名>]"
+_UNASSIGNED_OWNERS = {"未分配", "待定", "未明确标注", "未指定", "未指派", "待认领", "待确认", "无", "暂无", "none", "unassigned"}
 
 
 class GroupMessageStore:
@@ -98,6 +100,27 @@ def parse_date_range(arguments: str) -> tuple[date, date]:
     if end < start:
         raise ValueError("结束日期不能早于开始日期。")
     return start, end
+
+
+def parse_digest_arguments(arguments: str) -> tuple[date, date, str]:
+    parts = str(arguments or "").split()
+    selector = ""
+    if "负责人" in parts:
+        if len(parts) not in (3, 4) or parts[-2] != "负责人":
+            raise ValueError(_DIGEST_USAGE)
+        selector = parts[-1]
+        if selector != "自己" and not (
+            selector.startswith(("ID:", "姓名:")) and selector.partition(":")[2]
+        ):
+            raise ValueError(_DIGEST_USAGE)
+        parts = parts[:-2]
+    try:
+        start, end = parse_date_range(" ".join(parts))
+    except ValueError as error:
+        if str(error).startswith("用法："):
+            raise ValueError(_DIGEST_USAGE) from error
+        raise
+    return start, end, selector
 
 
 def _parse_message_timestamp(value) -> datetime | None:
@@ -202,6 +225,30 @@ def _message_fields(text: str) -> dict[str, list[str]]:
         if value and value not in fields[field]:
             fields[field].append(value)
     return fields
+
+
+def _action_blocks(text: str) -> list[tuple[dict[str, list[str]], str]]:
+    matches = list(_LABELED_FIELD.finditer(text))
+    tasks = [match for match in matches if match.group("label") in _FIELD_GROUPS["task"]]
+    if not tasks:
+        return []
+    owner_first = any(
+        match.start() < tasks[0].start() and match.group("label").casefold() in _FIELD_GROUPS["owner"]
+        for match in matches
+    )
+    boundaries = [0]
+    for previous, current in zip(tasks, tasks[1:]):
+        preceding_owners = [
+            match.start() for match in matches
+            if previous.start() < match.start() < current.start()
+            and match.group("label").casefold() in _FIELD_GROUPS["owner"]
+        ]
+        boundaries.append(preceding_owners[0] if owner_first and preceding_owners else current.start())
+    boundaries.append(len(text))
+    return [
+        (_message_fields(text[start:end]), text[start:end])
+        for start, end in zip(boundaries, boundaries[1:])
+    ]
 
 
 def _source_label(timestamp: datetime | None, sender_id: str, message_id: str = "") -> str:
@@ -336,12 +383,110 @@ def render_markdown(
     return "\n".join(lines).removesuffix("\n") + "\n"
 
 
+def _render_owner_actions(
+    group_id: str, start: date, end: date,
+    messages: list[tuple[datetime | None, str, str, str]],
+    selector: str, sender_id: str, member_names: dict[str, str], member_ids: set[str],
+    timezone_name: str,
+) -> str:
+    names: dict[str, set[str]] = {}
+    for member_id, name in member_names.items():
+        names.setdefault(name, set()).add(member_id)
+    selected_name = selector.removeprefix("姓名:") if selector.startswith("姓名:") else ""
+    target_id = sender_id if selector == "自己" else selector.removeprefix("ID:")
+    if selected_name:
+        candidates = names.get(selected_name, set())
+        if len(candidates) > 1:
+            raise ValueError("该姓名对应多名同群成员，存在同名歧义；请使用「负责人 ID:<成员标识>」明确选择。")
+        target_id = next(iter(candidates), "")
+    if target_id:
+        member_ids = member_ids | {target_id}
+
+    target_timezone = _digest_timezone(timezone_name)
+    date_label = start.isoformat() if start == end else f"{start.isoformat()} 至 {end.isoformat()}"
+    lines = [
+        f"# 群聊待办：{date_label}", "",
+        f"- 群 ID：`{_safe_inline(group_id).replace('`', '')}`",
+        f"- 负责人筛选：{_safe_inline(selector)}" + (f"（ID:{_safe_inline(target_id)}）" if selector == "自己" else ""),
+    ]
+    if target_timezone is not None:
+        lines.append(f"- 日期时区：{target_timezone.key}；相对日期以原消息时间为准，不补充具体时刻。")
+    else:
+        lines.append("- 日期时区：未配置或无效，不换算相对日期；日期范围筛选仍按 Asia/Shanghai。")
+    if selected_name and not target_id:
+        lines.append("- 仅按负责人原文姓名精确匹配，无法确认成员身份或排除同名；建议明确填写平台成员 ID。")
+
+    todos = []
+    unassigned_count = 0
+    unresolved_count = 0
+    unknown_time_count = 0
+    for timestamp, author_id, text, message_id in messages:
+        display_time = (
+            timestamp.astimezone(target_timezone or SHANGHAI)
+            if timestamp is not None and timestamp.tzinfo is not None else timestamp
+        )
+        for fields, evidence in _action_blocks(text):
+            owners = [
+                owner.strip() for value in fields["owner"] for owner in re.split(r"[、,，]", value)
+                if owner.strip() and owner.strip().casefold() not in _UNASSIGNED_OWNERS
+            ]
+            if not owners:
+                unassigned_count += 1
+                continue
+            matched = False
+            unresolved = False
+            for owner in owners:
+                if owner[:3].casefold() == "id:":
+                    owner_id = owner[3:]
+                elif owner in member_ids:
+                    owner_id = owner
+                else:
+                    candidates = names.get(owner, set())
+                    owner_id = next(iter(candidates)) if len(candidates) == 1 else ""
+                    unresolved = unresolved or not owner_id
+                    if not target_id and selected_name and owner == selected_name:
+                        matched = True
+                if target_id and owner_id == target_id:
+                    matched = True
+            unresolved_count += bool(unresolved)
+            if not matched:
+                continue
+            if timestamp is None or timestamp.tzinfo is None or timestamp.utcoffset() is None:
+                unknown_time_count += 1
+            deadline = "、".join(
+                _format_deadline(value, timestamp, target_timezone, timezone_name)
+                for value in fields["deadline"]
+            ) or "未明确标注"
+            source = _source_label(display_time, author_id, message_id)
+            for task in fields["task"]:
+                detail = f"{task}；负责人：{'、'.join(fields['owner'])}；期限：{deadline}"
+                todos.append((detail, source, evidence))
+    lines.extend([
+        f"- 匹配待办：{len(todos)} 条",
+        f"- 未分配事项：{unassigned_count} 条；未归给任何成员，可不带负责人条件查看详情。",
+        f"- 身份待确认：{unresolved_count} 条；包含同名或缺少可靠姓名映射的事项，不擅自归给提问者。",
+    ])
+    if unknown_time_count:
+        lines.append(f"- 日期范围待确认：{unknown_time_count} 条匹配事项的原消息时间缺失或无效，无法确认是否属于所选日期范围。")
+    lines.extend(["", "## 待办事项", ""])
+    if not todos:
+        lines.append("- 未找到该负责人匹配的待办事项。")
+    for detail, source, evidence in todos:
+        lines.extend([f"- {detail}（来源：{source}）", "  原文证据："])
+        lines.extend(f"  > {line}" if line else "  >" for line in evidence.splitlines())
+    return "\n".join(lines) + "\n"
+
+
 def create_group_digest(
     records: list[dict], account_id: str, group_id: str, arguments: str, state_dir: Path,
     *,
     timezone_name: str = "",
+    sender_id: str = "",
+    member_names: dict[str, str] | None = None,
 ) -> str:
-    start, end = parse_date_range(arguments)
+    start, end, selector = parse_digest_arguments(arguments)
+    if selector == "自己" and not sender_id:
+        raise ValueError("无法确认当前提问者的平台成员 ID，请使用「负责人 ID:<成员标识>」明确选择。")
     target_timezone = _digest_timezone(timezone_name)
     messages = _selected_messages(
         records, account_id, group_id, start, end, target_timezone or SHANGHAI,
@@ -353,6 +498,21 @@ def create_group_digest(
             reply += "日期时区未配置或无效，日期范围筛选仍按 Asia/Shanghai。"
         return reply
 
+    if selector:
+        member_ids = {
+            str(record.get("senderId") or "").strip() for record in records
+            if record.get("accountId") == account_id and record.get("groupId") == group_id
+        } | {sender_id}
+        known_names = {
+            member_id: name.strip() for member_id, name in (member_names or {}).items()
+            if member_id in member_ids and isinstance(name, str) and name.strip()
+        }
+        markdown = _render_owner_actions(
+            group_id, start, end, messages, selector, sender_id, known_names, member_ids, timezone_name,
+        )
+    else:
+        markdown = render_markdown(group_id, start, end, messages, timezone_name=timezone_name)
+
     group_label = re.sub(r"[^A-Za-z0-9._-]+", "_", group_id).strip("._-")[:48] or "group"
     group_hash = hashlib.sha256(group_id.encode("utf-8")).hexdigest()[:10]
     account_hash = hashlib.sha256(account_id.encode("utf-8")).hexdigest()[:10]
@@ -361,6 +521,5 @@ def create_group_digest(
     export_dir.mkdir(parents=True, exist_ok=True)
     filename = f"{group_label}-{group_hash}-{account_hash}-{start.isoformat()}-{end.isoformat()}-{generated_at}.md"
     destination = export_dir / filename
-    markdown = render_markdown(group_id, start, end, messages, timezone_name=timezone_name)
     destination.write_text(markdown, encoding="utf-8")
     return f"{markdown}📄 Markdown 导出路径：{destination}"
