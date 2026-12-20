@@ -108,7 +108,7 @@ def _message_datetime(value) -> datetime | None:
 
 def _selected_messages(
     records: list[dict], account_id: str, group_id: str, start: date, end: date,
-) -> list[tuple[datetime, str, str]]:
+) -> list[tuple[datetime, str, str, str]]:
     selected = []
     for record in records:
         if (
@@ -119,11 +119,13 @@ def _selected_messages(
         timestamp = _message_datetime(record.get("receivedAt"))
         if timestamp is None or not start <= timestamp.date() <= end:
             continue
-        text = str(record.get("text") or "").strip()
-        if not text:
+        text_value = record.get("text")
+        if not isinstance(text_value, str) or not text_value.strip():
             continue
+        text = text_value
         sender_id = str(record.get("senderId") or "未知成员").strip() or "未知成员"
-        selected.append((timestamp, sender_id, text))
+        message_id = str(record.get("messageId") or "").strip()
+        selected.append((timestamp, sender_id, text, message_id))
     selected.sort(key=lambda item: item[0])
     return selected
 
@@ -151,11 +153,20 @@ def _message_fields(text: str) -> dict[str, list[str]]:
     return fields
 
 
-def _source_label(timestamp: datetime, sender_id: str) -> str:
-    return f"{timestamp:%Y-%m-%d %H:%M:%S} · {_safe_inline(sender_id)}"
+def _source_label(timestamp: datetime, sender_id: str, message_id: str = "") -> str:
+    source = f"{timestamp:%Y-%m-%d %H:%M:%S} · {_safe_inline(sender_id)}"
+    safe_message_id = _safe_inline(message_id).replace("`", "")
+    if safe_message_id:
+        source += f" · 消息 ID：`{safe_message_id}`"
+    return source
 
 
-def render_markdown(group_id: str, start: date, end: date, messages: list[tuple[datetime, str, str]]) -> str:
+def render_markdown(
+    group_id: str,
+    start: date,
+    end: date,
+    messages: list[tuple[datetime, str, str, str]],
+) -> str:
     date_label = start.isoformat() if start == end else f"{start.isoformat()} 至 {end.isoformat()}"
     safe_group_id = _safe_inline(group_id).replace("`", "")
     lines = [
@@ -167,15 +178,15 @@ def render_markdown(group_id: str, start: date, end: date, messages: list[tuple[
     ]
 
     categorized = [
-        (timestamp, sender_id, text, _message_fields(text))
-        for timestamp, sender_id, text in messages
+        (timestamp, sender_id, text, message_id, _message_fields(text))
+        for timestamp, sender_id, text, message_id in messages
     ]
     topics = []
     decisions = []
     todos = []
     owners_and_deadlines = []
-    for timestamp, sender_id, text, fields in categorized:
-        source = _source_label(timestamp, sender_id)
+    for timestamp, sender_id, text, message_id, fields in categorized:
+        source = _source_label(timestamp, sender_id, message_id)
         for topic in fields["topic"]:
             topics.append((topic, source))
         for decision in fields["decision"]:
@@ -187,12 +198,11 @@ def render_markdown(group_id: str, start: date, end: date, messages: list[tuple[
         for task in fields["task"]:
             owner = "、".join(fields["owner"]) or "未明确标注"
             deadline = "、".join(fields["deadline"]) or "未明确标注"
-            todos.append((f"{task}；负责人：{owner}；期限：{deadline}", source))
+            todos.append((f"{task}；负责人：{owner}；期限：{deadline}", source, text))
 
     sections = (
         ("讨论主题", topics, "未找到明确标注的主题，请查看原始消息。"),
         ("已确认决定", decisions, "未找到明确标注的决定。"),
-        ("待办事项", todos, "未找到明确标注的待办事项。"),
         ("明确标注的负责人和期限", owners_and_deadlines, "未找到明确标注的负责人或期限。"),
     )
     for title, items, empty_message in sections:
@@ -203,9 +213,22 @@ def render_markdown(group_id: str, start: date, end: date, messages: list[tuple[
             lines.append(f"- {empty_message}")
         lines.append("")
 
+    lines.extend(["## 待办事项", ""])
+    if todos:
+        for detail, source, evidence in todos:
+            lines.append(f"- {detail}（来源：{source}）")
+            lines.append("  原文证据：")
+            lines.extend(
+                f"  > {line}" if line else "  >"
+                for line in evidence.splitlines()
+            )
+    else:
+        lines.append("- 未找到明确标注的待办事项。")
+    lines.append("")
+
     lines.extend(["## 原始消息", ""])
     current_day = None
-    for timestamp, sender_id, text in messages:
+    for timestamp, sender_id, text, _message_id in messages:
         if timestamp.date() != current_day:
             current_day = timestamp.date()
             lines.extend([f"### {current_day.isoformat()}", ""])

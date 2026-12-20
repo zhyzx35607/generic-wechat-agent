@@ -115,3 +115,17 @@ def test_build_handoff_is_deterministic_and_reports_empty_todos():
 
     assert first == second
     assert "未发现明确待办。" in first["markdown"]
+
+
+def test_build_handoff_preserves_missing_todo_values_when_redacting():
+    result = build_handoff({
+        "id": "conversation-missing-todo-values",
+        "messages": [{
+            "role": "operator",
+            "text": "我会处理订单。",
+            "platform_message_id": "operator-missing-values",
+        }],
+    })
+
+    assert "负责人：未明确" in result["markdown"]
+    assert "时间要求：未明确" in result["markdown"]

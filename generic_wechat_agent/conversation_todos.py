@@ -25,16 +25,25 @@ _OPERATOR_COMMITMENT = re.compile(
     r"(?:马上|尽快|稍后|随后|之后|待会)(?:为您|帮您)?|我帮您|我们帮您|"
     r"(?:今天|明天|后天|本周|下周).{0,12}(?:我|我们))"
 )
-_TIME_REQUIREMENT = re.compile(
+_DATE = r"(?:\d{4}[-/]\d{1,2}[-/]\d{1,2}|\d{4}年\d{1,2}月\d{1,2}日|\d{1,2}月\d{1,2}日|\d{1,2}日)"
+_RELATIVE_DATE = (
     r"(?:今天|明天|后天|大后天|本周[一二三四五六日天]?|下周[一二三四五六日天]?|"
-    r"这周[一二三四五六日天]?|下个月|月底|月初|"
-    r"(?:\d{1,2}月\d{1,2}日(?:之前|前|以内|内|以后|后)?)|"
-    r"(?:\d{1,2}日)|(?:\d{1,2}点(?:\d{1,2}分)?)|上午|下午|晚上|中午|"
+    r"这周[一二三四五六日天]?|星期[一二三四五六日天]|礼拜[一二三四五六日天]|"
+    r"周[一二三四五六日天]|下个月|月底|月初)"
+)
+_CLOCK_TIME = r"(?:(?:上午|下午|晚上|中午)\s*)?(?:\d{1,2}(?:点|时)(?:\s*\d{1,2}\s*分?)?|\d{1,2}:\d{2})"
+_DEADLINE_SUFFIX = r"(?:之前|前|以内|内|以后|后)?"
+_TIME_REQUIREMENT = re.compile(
+    rf"(?:{_DATE}(?:\s*{_CLOCK_TIME})?{_DEADLINE_SUFFIX}|"
+    rf"{_RELATIVE_DATE}(?:\s*{_CLOCK_TIME})?{_DEADLINE_SUFFIX}|"
+    rf"{_CLOCK_TIME}{_DEADLINE_SUFFIX}|上午|下午|晚上|中午|"
     r"尽快|马上|稍后|随后|待会|"
-    r"(?:\d+\s*(?:分钟|小时|天|周|个月)(?:内|后|以内)?))"
+    r"(?:\d+\s*(?:分钟|小时|天|周|个月)(?:内|后|以内)?)"
+    r")"
 )
 _ASSIGNEE = re.compile(
-    r"(?:由|交给|安排|请)(?!(?:今天|明天|后天|大后天|本周|这周|下周|月底|月初|上午|下午|晚上|中午))"
+    r"(?:跟进)?负责人\s*(?:是|为|[:：])\s*([\u4e00-\u9fff]{2,4})|"
+    r"(?:由|交给|安排|请)\s*(?!(?:今天|明天|后天|大后天|本周|这周|下周|月底|月初|上午|下午|晚上|中午))"
     r"([\u4e00-\u9fff]{2,4}?)(?:负责|跟进|处理|联系|核实|回复)|"
     r"([\u4e00-\u9fff]{2,4}?)(?:来负责|负责跟进|负责处理|来跟进)"
 )
@@ -83,8 +92,8 @@ def extract_conversation_todos(messages: Iterable[Mapping[str, Any]]) -> dict[st
         speaker = "客户" if role == "customer" else str(message.get("operator") or "客服").strip()
         items.append({
             "task": text,
-            "assignee": _explicit_value(_ASSIGNEE, text),
-            "time_requirement": _explicit_value(_TIME_REQUIREMENT, text),
+            "assignee": _explicit_value(_ASSIGNEE, text) or "未明确",
+            "time_requirement": _explicit_value(_TIME_REQUIREMENT, text) or "未明确",
             "source_message_id": str(source_message_id or ""),
             "source_text": raw_text,
             "speaker": speaker or "客服",

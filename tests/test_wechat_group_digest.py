@@ -82,6 +82,37 @@ def test_export_with_no_matching_messages_does_not_create_file(tmp_path):
     assert not (tmp_path / "group-digests").exists()
 
 
+def test_export_todos_keep_message_evidence_and_do_not_mix_owner_or_deadline(tmp_path):
+    assigned_text = "  待办：更新上线公告；负责人：林晓；期限：2026-12-23。  "
+    unassigned_text = "待办：检查灰度回滚记录。"
+    messages = [
+        _message(
+            "account-a", "group-a", "message-assigned", "2026-12-17T02:00:00Z",
+            assigned_text, "sender-a",
+        ),
+        _message(
+            "account-a", "group-a", "message-unassigned", "2026-12-17T02:05:00Z",
+            unassigned_text, "sender-b",
+        ),
+    ]
+
+    reply = create_group_digest(messages, "account-a", "group-a", "2026-12-17", tmp_path)
+    markdown = _exported_path(reply).read_text(encoding="utf-8")
+
+    assert (
+        "- 更新上线公告；负责人：林晓；期限：2026-12-23"
+        "（来源：2026-12-17 10:00:00 · sender-a · 消息 ID：`message-assigned`）"
+    ) in markdown
+    assert (
+        "- 检查灰度回滚记录；负责人：未明确标注；期限：未明确标注"
+        "（来源：2026-12-17 10:05:00 · sender-b · 消息 ID：`message-unassigned`）"
+    ) in markdown
+    assert f"  > {assigned_text}" in markdown
+    assert f"  > {unassigned_text}" in markdown
+    assert "## 原始消息" in markdown
+    assert assigned_text in markdown and unassigned_text in markdown
+
+
 def test_command_router_returns_export_path_and_handles_scope_and_usage(tmp_path):
     messages = GroupMessageStore(tmp_path / "group-messages.json")
     source = "主题：项目上线。决定：按计划上线。待办：准备公告。负责人：林晓。期限：2026-12-19。"
