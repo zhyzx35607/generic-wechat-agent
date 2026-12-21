@@ -55,9 +55,16 @@ export G4W_GROUP_DIGEST_TIMEZONE=Asia/Shanghai
 python scripts/demo_wechat_actions.py
 ```
 
-默认演示会合成多位成员、跨日期且带相对期限的群消息，在本地回放后按合成消息的日期范围执行 `/群摘要 <开始日期> <结束日期>`。要使用自己的聊天样例，可将消息保存为 UTF-8 JSON 文件；顶层可以是单个对象或对象数组，每条消息必须包含非空 `text`，可选 `group_id`、`sender_id`、`message_id`、`date`（`YYYY-MM-DD`）和 `hour`（0–23）。多条消息必须属于同一个群；指定日期时摘要日期范围取输入消息日期范围。示例：
+默认演示会合成多位成员在同一天发送、带相对期限的群消息，在本地回放后按合成消息的日期范围执行 `/群摘要 <开始日期> <结束日期>`。默认演示及微信回复保持不变；需要独立的、可直接复制到 Markdown 编辑器的待办清单时，可追加 `--export-markdown`，并按负责人和原消息日期筛选。
 
-```json
+以下命令在仓库根目录执行，自动生成不含真实账号信息的聊天样例，经正式群摘要处理链路筛选后，将待办另存为本地 UTF-8 Markdown 文件：
+
+```bash
+export TMPDIR="${TMPDIR:-/tmp}"
+mkdir -p "$TMPDIR"
+export G4W_GROUP_DIGEST_TIMEZONE=Asia/Shanghai
+G4W_ACTION_DEMO="$(mktemp -d "$TMPDIR/g4w-action-markdown-XXXXXX")"
+cat > "$G4W_ACTION_DEMO/聊天样例.json" <<'JSON'
 [
   {
     "group_id": "demo-project",
@@ -65,36 +72,73 @@ python scripts/demo_wechat_actions.py
     "message_id": "m-001",
     "date": "2026-12-18",
     "hour": 9,
-    "text": "待办：完成支付接口联调；负责人：ID:member-a；期限：明天"
+    "text": "待办：完成支付接口联调；负责人：合成负责人甲；期限：后天"
+  },
+  {
+    "group_id": "demo-project",
+    "sender_id": "member-a",
+    "message_id": "m-002",
+    "date": "2026-12-19",
+    "hour": 10,
+    "text": "待办：核对验收清单；负责人：合成负责人甲"
   },
   {
     "group_id": "demo-project",
     "sender_id": "member-b",
-    "message_id": "m-002",
+    "message_id": "m-003",
     "date": "2026-12-19",
     "hour": 14,
-    "text": "待办：补齐回归测试；负责人：ID:member-b；期限：后天"
+    "text": "待办：补齐回归测试；负责人：合成负责人乙；期限：明天"
   },
   {
     "group_id": "demo-project",
-    "sender_id": "member-c",
-    "message_id": "m-003",
+    "sender_id": "member-a",
+    "message_id": "m-004",
     "date": "2026-12-20",
     "hour": 11,
-    "text": "待办：更新上线说明；负责人：ID:member-c；期限：大后天"
+    "text": "待办：更新上线说明；负责人：合成负责人甲；期限：昨天"
+  },
+  {
+    "group_id": "demo-project",
+    "sender_id": "member-b",
+    "message_id": "m-005",
+    "date": "2026-12-18",
+    "hour": 16,
+    "text": "待办：整理监控告警；期限：后天"
   }
 ]
+JSON
+python scripts/demo_wechat_actions.py \
+  --input "$G4W_ACTION_DEMO/聊天样例.json" \
+  --owner '姓名:合成负责人甲' \
+  --start-date 2026-12-18 --end-date 2026-12-19 \
+  --export-markdown "$G4W_ACTION_DEMO/群聊待办.md"
+cat "$G4W_ACTION_DEMO/群聊待办.md"
 ```
 
-将示例保存为 `/tmp/wechat-chat.json` 后运行：
+该文件保留群、日期范围、负责人筛选、时区及完整来源证据，待办使用 Markdown 复选框；不会再次提取或猜测任务。上例只导出两项，待办部分如下：
 
-```bash
-python scripts/demo_wechat_actions.py --input /tmp/wechat-chat.json
+```markdown
+## 待办事项
+
+- [ ] 完成支付接口联调；负责人：合成负责人甲；期限：后天（2026-12-20）（来源：2026-12-18 09:00:00 · member-a · 消息 ID：`m-001`）
+  原文证据：
+  > 待办：完成支付接口联调；负责人：合成负责人甲；期限：后天
+- [ ] 核对验收清单；负责人：合成负责人甲；期限：未明确标注（来源：2026-12-19 10:00:00 · member-a · 消息 ID：`m-002`）
+  原文证据：
+  > 待办：核对验收清单；负责人：合成负责人甲
 ```
 
-演示使用本地 loopback iLink fixture 和固定离线回复，不会登录、连接或向真实微信发送消息，也不会调用模型或需要平台凭据。成功只表示本机回放链路通过，不代表微信平台接受投递或用户端可见，也不能替代真实账号下的实机验收。还可运行首次试用烟测：
+日期筛选依据配置时区下的**原消息日期**，不是截止日期：第一项原消息在 12 月 18 日，期限“后天”按原消息换算为 `2026-12-20`，仍会保留；`m-004` 虽然期限“昨天”指向 12 月 19 日，但原消息在 12 月 20 日，因此排除。`m-003` 属于另一位负责人，也不会导出；`m-005` 没有明确负责人，不会把发言者当作负责人。第二项没有期限，明确保留“未明确标注”，不会补造日期。按姓名筛选而未建立可靠成员映射时，仅按原文完整姓名精确匹配，不代表已确认成员身份。
+
+自备聊天样例应保存为 UTF-8 JSON；顶层可以是单个对象或对象数组，每条消息必须包含非空 `text`，可选字段为 `group_id`、`sender_id`、`message_id`、`date`（`YYYY-MM-DD`）和 `hour`（0–23）。多条消息必须属于同一个群；不传日期参数时，摘要日期范围取输入消息日期范围。`--owner` 还支持 `自己`、`ID:<成员标识>`；“自己”指本次命令的发送者，不是任务发言者。可追加 `--json` 获取自动化结果，`markdownExport.path` 和 `markdownExport.itemCount` 分别是导出路径与实际待办数量。
+
+无匹配待办时会明确提示，不会把提示文字伪装为任务；负责人、期限或日期依据不明时保留原有的未明确、身份待确认或日期不确定说明，不猜测补齐。导出只格式化本次正式筛选后的摘要，不会重新查询其他群或日期，也不会发送该导出文件、执行待办、修改原始消息或写回微信。导出的 Markdown 可能含聊天正文，分享前请人工核对并按需脱敏；文件保留在上面创建的临时目录中，可自行复制或删除。
+
+演示使用本地 loopback iLink fixture 和固定离线回复，不会登录、连接或向真实微信发送消息，也不会调用模型或需要平台凭据。成功或本地状态 `sent` 只表示本机回放链路通过，不代表微信平台接受投递或用户端可见，也不能替代真实账号下的实机验收。还可运行本地待办导出和首次试用烟测：
 
 ```bash
+python scripts/smoke_wechat_action_markdown_export.py
 python scripts/smoke_wechat_first_try.py
 ```
 
@@ -1003,6 +1047,7 @@ python scripts/smoke_conversation_notes.py
   python scripts/smoke_reply_quote_context.py
   python scripts/replay_quoted_translation.py
   python scripts/smoke_wechat_group_poll.py
+  python scripts/smoke_wechat_first_try.py
   python scripts/smoke_conversation_followup.py
   python scripts/smoke_conversation_export.py
   python scripts/smoke_conversation_markdown_export.py
@@ -1012,6 +1057,7 @@ python scripts/smoke_conversation_notes.py
   python scripts/smoke_wechat_chat_digest.py
   python scripts/smoke_wechat_action_dates.py
   python scripts/smoke_wechat_owner_action_filter.py
+  python scripts/smoke_wechat_action_markdown_export.py
   python scripts/smoke_wechat_session_markdown_export.py
   python scripts/smoke_wechat_conversation_search.py
   python scripts/smoke_wechat_search_context.py

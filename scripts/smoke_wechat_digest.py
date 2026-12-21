@@ -124,6 +124,7 @@ def serve_application(root: Path, base_url: str) -> None:
         shared_memory_root=root / "sop",
         workspace_root=root / "workspace",
         account_id=ACCOUNT_ID,
+        group_digest_timezone=os.environ.get("G4W_GROUP_DIGEST_TIMEZONE", "").strip(),
         weixin_base_url=base_url,
         weixin_cdn_base_url=base_url,
         xiaoyi_bridge_url=base_url,

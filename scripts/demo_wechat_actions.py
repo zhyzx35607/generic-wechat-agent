@@ -12,7 +12,11 @@ import subprocess
 import sys
 import tempfile
 
-import smoke_wechat_digest as replay_support
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+
+import smoke_wechat_digest as replay_support  # noqa: E402
+from G4W.wechat.group_digest import parse_digest_arguments  # noqa: E402
 
 
 GROUP_ID = "demo-wechat-actions-synthetic-group"
@@ -112,7 +116,26 @@ def load_messages(input_path: Path | None) -> list[dict]:
     return messages
 
 
-def replay(root: Path, inputs: list[dict]) -> dict:
+def digest_arguments(
+    inputs: list[dict], *, owner: str | None = None,
+    start_date: str | None = None, end_date: str | None = None,
+) -> str:
+    report_start = start_date if start_date is not None else min(item["date"] for item in inputs)
+    report_end = end_date if end_date is not None else max(item["date"] for item in inputs)
+    arguments = f"{report_start} {report_end}"
+    if owner is not None:
+        arguments += f" 负责人 {owner}"
+    parse_digest_arguments(arguments)
+    return arguments
+
+
+def replay(
+    root: Path, inputs: list[dict], *, owner: str | None = None,
+    start_date: str | None = None, end_date: str | None = None,
+    export_markdown: Path | None = None,
+) -> dict:
+    arguments = digest_arguments(inputs, owner=owner, start_date=start_date, end_date=end_date)
+    report_start, report_end, selector = parse_digest_arguments(arguments)
     root.mkdir(parents=True, exist_ok=True)
     fixture = replay_support.ILinkFixture(root)
     base_url = fixture.start()
@@ -171,9 +194,9 @@ def replay(root: Path, inputs: list[dict]) -> dict:
                 })
 
             group_id = inputs[0]["group_id"]
-            report_start = min(item["date"] for item in inputs)
-            report_end = max(item["date"] for item in inputs)
-            command_text = f"/群摘要 {report_start} {report_end}"
+            digest_dir = root / "state" / "group-digests"
+            previous_exports = set(digest_dir.glob("*.md")) if export_markdown is not None else set()
+            command_text = f"/群摘要 {arguments}"
             command_id = SUMMARY_MESSAGE_ID
             while command_id in {item["message_id"] for item in inputs}:
                 command_id = f"{command_id}-next"
@@ -182,7 +205,7 @@ def replay(root: Path, inputs: list[dict]) -> dict:
                 "group_id": group_id,
                 "sender_id": inputs[0]["sender_id"],
                 "text": command_text,
-                "date": report_end,
+                "date": report_end.isoformat(),
                 "hour": 23,
             }
             command = replay_support.raw_message(
@@ -214,7 +237,7 @@ def replay(root: Path, inputs: list[dict]) -> dict:
             process.send_signal(signal.SIGINT)
             if process.wait(timeout=10) != 0 or not (root / "stopped").exists():
                 raise AssertionError("G4WService 未正常停止")
-        return {
+        result = {
             "boundary": "所有消息均在本机回放；待办摘要由正式 /群摘要 命令及现有待办处理链路生成。普通消息离线应答使用演示后端。不会连接真实微信、调用外部模型或读取生产凭据；本地接收成功不代表微信平台投递成功。",
             "messages": results,
             "sentTexts": [
@@ -223,6 +246,36 @@ def replay(root: Path, inputs: list[dict]) -> dict:
             ],
             "sendmessageCalls": calls,
         }
+        if export_markdown is not None:
+            from G4W.wechat.group_digest import render_action_checklist
+
+            exports = set(digest_dir.glob("*.md")) - previous_exports
+            if len(exports) == 1:
+                with next(iter(exports)).open(encoding="utf-8", newline="") as stream:
+                    markdown = stream.read()
+            elif not exports:
+                date_label = report_start.isoformat() if report_start == report_end else f"{report_start} 至 {report_end}"
+                empty_reply = f"所选日期（{date_label}）没有本群已记录的消息，未生成摘要文件"
+                if reply != empty_reply:
+                    raise ValueError(f"未找到本次正式摘要的 Markdown 文件，且正式摘要未确认无结果：{reply!r}")
+                safe_group_id = " ".join(group_id.split()).replace("`", "")
+                markdown = "\n".join([
+                    f"# 群聊待办：{date_label}", "",
+                    f"- 群 ID：`{safe_group_id}`",
+                    f"- 负责人筛选：{selector or '全部（未筛选）'}",
+                    "", "## 待办事项", "", empty_reply, "",
+                ])
+            else:
+                raise ValueError("本次正式摘要生成了多个 Markdown 文件，无法确定待办清单来源。")
+            checklist = render_action_checklist(markdown)
+            destination = export_markdown.resolve()
+            destination.parent.mkdir(parents=True, exist_ok=True)
+            destination.write_text(checklist, encoding="utf-8")
+            result["markdownExport"] = {
+                "path": str(destination),
+                "itemCount": sum(line.startswith("- [ ] ") for line in checklist.split("\n")),
+            }
+        return result
     except Exception as error:
         detail = log_path.read_text(encoding="utf-8") if log_path.exists() else ""
         raise AssertionError(f"本地微信动作演示失败: {error}\nService log:\n{detail}") from error
@@ -254,15 +307,41 @@ def main() -> int:
         help="读取本地 UTF-8 JSON 聊天文件；省略时演示默认合成群聊待办",
     )
     parser.add_argument("--json", action="store_true", help="以 JSON 格式输出，供自动化检查使用")
+    parser.add_argument(
+        "--owner", metavar="负责人",
+        help="按负责人筛选：自己、ID:<成员标识> 或 姓名:<姓名>；省略时不筛选负责人",
+    )
+    parser.add_argument(
+        "--start-date", metavar="日期",
+        help="摘要起始日期，格式为 YYYY-MM-DD；省略时使用输入消息的最早日期",
+    )
+    parser.add_argument(
+        "--end-date", metavar="日期",
+        help="摘要结束日期，格式为 YYYY-MM-DD；省略时使用输入消息的最晚日期",
+    )
+    parser.add_argument(
+        "--export-markdown", type=Path, metavar="文件路径",
+        help="将正式摘要中已筛选的待办导出为本地 Markdown 清单；不会自动转发到微信",
+    )
     args = parser.parse_args()
     try:
         inputs = load_messages(args.input)
-    except ValueError as error:
+        digest_arguments(inputs, owner=args.owner, start_date=args.start_date, end_date=args.end_date)
+        if args.export_markdown is not None and args.input is not None:
+            if args.export_markdown.resolve() == args.input.resolve() or (
+                args.export_markdown.exists() and args.export_markdown.samefile(args.input)
+            ):
+                raise ValueError("--export-markdown 不能覆盖 --input 输入文件，包括指向它的链接。")
+    except (OSError, RuntimeError, ValueError) as error:
         parser.error(str(error))
 
     temp_root = Path(os.environ.get("TMPDIR") or tempfile.gettempdir())
     with tempfile.TemporaryDirectory(prefix="g4w-demo-wechat-actions-", dir=temp_root) as work_dir:
-        result = replay(Path(work_dir), inputs)
+        result = replay(
+            Path(work_dir), inputs, owner=args.owner,
+            start_date=args.start_date, end_date=args.end_date,
+            export_markdown=args.export_markdown,
+        )
     if args.json:
         print(json.dumps(result, ensure_ascii=False, indent=2))
         return 0
@@ -278,6 +357,10 @@ def main() -> int:
     for index, text in enumerate(result["sentTexts"], start=1):
         print(f"\n--- 发送 {index} ---")
         print(text)
+    if "markdownExport" in result:
+        exported = result["markdownExport"]
+        print(f"\nMarkdown 待办清单已导出到：{exported['path']}（{exported['itemCount']} 条）")
+        print("仅保存到本地，未自动转发；本地回放与导出成功不代表微信平台接受投递或用户端可见。")
     return 0
 
 
