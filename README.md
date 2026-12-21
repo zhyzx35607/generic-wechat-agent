@@ -43,6 +43,9 @@ python -m pip install -e .
 
 # 如需运行测试、lint 或日历解析验收（含 icalendar），改用：
 # python -m pip install -e '.[dev]'
+# python scripts/smoke_wechat_first_run_demo.py
+# python scripts/smoke_wechat_first_run.py
+# python scripts/smoke_wechat_todo_calendar.py
 ```
 
 群摘要的时区换算需要 Python `zoneinfo` 可读取的 IANA 时区数据库。若系统未提供该数据库（如部分 Windows 或精简环境），可在上述虚拟环境中执行 `python -m pip install tzdata`。
