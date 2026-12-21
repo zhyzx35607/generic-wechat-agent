@@ -107,7 +107,7 @@ def _run_demo(arguments: list[str], runtime_root: Path) -> dict:
     environment["TMPDIR"] = str(runtime_root)
     environment["G4W_GROUP_DIGEST_TIMEZONE"] = "Asia/Shanghai"
     process = subprocess.Popen(
-        ["python3", str(DEMO_SCRIPT), *arguments],
+        ["python3", str(DEMO_SCRIPT), *arguments, "--json"],
         cwd=REPO_ROOT,
         env=environment,
         stdout=subprocess.PIPE,
