@@ -1,0 +1,74 @@
+[
+  {
+    "group_id": "demo-action-source-context",
+    "sender_id": "synthetic-member-a",
+    "message_id": "synthetic-action-context-001",
+    "date": "2026-12-18",
+    "hour": 9,
+    "text": "讨论：本轮仅核对发布准备，不调整功能范围。"
+  },
+  {
+    "group_id": "demo-action-source-context",
+    "sender_id": "synthetic-member-a",
+    "message_id": "synthetic-action-source-002",
+    "date": "2026-12-18",
+    "hour": 10,
+    "text": "行动项：核对发布清单。负责人：合成负责人甲。期限：明天。"
+  },
+  {
+    "group_id": "demo-action-source-context",
+    "sender_id": "synthetic-member-b",
+    "message_id": "synthetic-action-context-003",
+    "date": "2026-12-18",
+    "hour": 11,
+    "text": "补充：清单只核对当前演示版本，不代表线上发布已经完成。"
+  },
+  {
+    "group_id": "demo-action-source-context",
+    "sender_id": "synthetic-member-b",
+    "message_id": "synthetic-action-context-004",
+    "date": "2026-12-19",
+    "hour": 9,
+    "text": "讨论：今天继续检查同名事项，负责人和原消息日期需要分别确认。"
+  },
+  {
+    "group_id": "demo-action-source-context",
+    "sender_id": "synthetic-member-b",
+    "message_id": "synthetic-action-source-005",
+    "date": "2026-12-19",
+    "hour": 10,
+    "text": "行动项：核对发布清单。负责人：合成负责人乙。期限：明天。"
+  },
+  {
+    "group_id": "demo-action-source-context",
+    "sender_id": "synthetic-member-a",
+    "message_id": "synthetic-action-context-006",
+    "date": "2026-12-19",
+    "hour": 11,
+    "text": "补充：这条是负责人乙的核对记录，与昨天同名事项分开跟进。"
+  },
+  {
+    "group_id": "demo-action-source-context",
+    "sender_id": "synthetic-member-a",
+    "message_id": "synthetic-action-context-007",
+    "date": "2026-12-20",
+    "hour": 9,
+    "text": "讨论：昨天的检查结果已单独记录，今天确认新的清单状态。"
+  },
+  {
+    "group_id": "demo-action-source-context",
+    "sender_id": "synthetic-member-a",
+    "message_id": "synthetic-action-source-008",
+    "date": "2026-12-20",
+    "hour": 10,
+    "text": "行动项：核对发布清单。负责人：合成负责人甲。期限：后天。"
+  },
+  {
+    "group_id": "demo-action-source-context",
+    "sender_id": "synthetic-member-b",
+    "message_id": "synthetic-action-context-009",
+    "date": "2026-12-20",
+    "hour": 11,
+    "text": "补充：本条核对结果只关联今天的来源消息。"
+  }
+]

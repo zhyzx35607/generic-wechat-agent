@@ -132,6 +132,7 @@ def digest_arguments(
 def replay(
     root: Path, inputs: list[dict], *, owner: str | None = None,
     start_date: str | None = None, end_date: str | None = None,
+    lookup_number: int | None = None,
     export_markdown: Path | None = None,
 ) -> dict:
     arguments = digest_arguments(inputs, owner=owner, start_date=start_date, end_date=end_date)
@@ -230,6 +231,39 @@ def replay(
                 "reply": reply,
             })
 
+            lookup_reply = None
+            if lookup_number is not None:
+                lookup_id = f"{command_id}-lookup"
+                lookup_input = {
+                    "message_id": lookup_id,
+                    "group_id": group_id,
+                    "sender_id": inputs[0]["sender_id"],
+                    "text": f"/群摘要 {arguments} 回查 {lookup_number}",
+                    "date": report_end.isoformat(),
+                    "hour": 23,
+                }
+                lookup_command = replay_support.raw_message(
+                    lookup_input["message_id"],
+                    lookup_input["group_id"],
+                    lookup_input["text"],
+                    lookup_input["date"],
+                    hour=lookup_input["hour"],
+                    sender_id=lookup_input["sender_id"],
+                )
+                event, delivery, lookup_reply, lookup_calls = replay_support.send_and_wait(
+                    fixture, process, root, lookup_command, include_calls=True,
+                )
+                calls.extend(lookup_calls)
+                results.append({
+                    "messageId": lookup_input["message_id"],
+                    "groupId": lookup_input["group_id"],
+                    "senderId": lookup_input["sender_id"],
+                    "text": lookup_input["text"],
+                    "eventType": event.get("type"),
+                    "deliveryStatus": delivery.get("status"),
+                    "reply": lookup_reply,
+                })
+
             if not calls:
                 raise AssertionError("本地协议端没有捕获到 sendmessage 请求")
             if fixture.errors:
@@ -246,6 +280,8 @@ def replay(
             ],
             "sendmessageCalls": calls,
         }
+        if lookup_reply is not None:
+            result["lookupReply"] = lookup_reply
         if export_markdown is not None:
             from G4W.wechat.group_digest import render_action_checklist
 
@@ -320,6 +356,10 @@ def main() -> int:
         help="摘要结束日期，格式为 YYYY-MM-DD；省略时使用输入消息的最晚日期",
     )
     parser.add_argument(
+        "--lookup-number", type=int, metavar="编号",
+        help="在正式待办清单回复后，按同一筛选条件回查待办编号及相邻原消息",
+    )
+    parser.add_argument(
         "--export-markdown", type=Path, metavar="文件路径",
         help="将正式摘要中已筛选的待办导出为本地 Markdown 清单；不会自动转发到微信",
     )
@@ -327,6 +367,8 @@ def main() -> int:
     try:
         inputs = load_messages(args.input)
         digest_arguments(inputs, owner=args.owner, start_date=args.start_date, end_date=args.end_date)
+        if args.lookup_number is not None and args.lookup_number < 1:
+            raise ValueError("--lookup-number 必须是大于零的整数。")
         if args.export_markdown is not None and args.input is not None:
             if args.export_markdown.resolve() == args.input.resolve() or (
                 args.export_markdown.exists() and args.export_markdown.samefile(args.input)
@@ -340,6 +382,7 @@ def main() -> int:
         result = replay(
             Path(work_dir), inputs, owner=args.owner,
             start_date=args.start_date, end_date=args.end_date,
+            lookup_number=args.lookup_number,
             export_markdown=args.export_markdown,
         )
     if args.json:
@@ -352,11 +395,17 @@ def main() -> int:
     for message in result["messages"][:-1]:
         print(f"\n[{message['date'] if 'date' in message else message['messageId']}] {message['senderId']}")
         print(message["text"])
-    print(f"\n正式摘要命令：{result['messages'][-1]['text']}")
+    command_messages = result["messages"][len(inputs):]
+    print(f"\n正式摘要命令：{command_messages[0]['text']}")
+    if len(command_messages) > 1:
+        print(f"正式来源回查命令：{command_messages[1]['text']}")
     print("\n实际发送内容（按本机 /sendmessage 捕获顺序）：")
     for index, text in enumerate(result["sentTexts"], start=1):
         print(f"\n--- 发送 {index} ---")
         print(text)
+    if "lookupReply" in result:
+        print("\n待办来源回查结果：")
+        print(result["lookupReply"])
     if "markdownExport" in result:
         exported = result["markdownExport"]
         print(f"\nMarkdown 待办清单已导出到：{exported['path']}（{exported['itemCount']} 条）")

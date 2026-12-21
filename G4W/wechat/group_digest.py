@@ -30,7 +30,7 @@ _RELATIVE_DEADLINE = re.compile(
     r"(?:早上|上午|中午|下午|晚上)?(?:交付|提交|完成)?\Z"
 )
 _DAY_OFFSETS = {"前天": -2, "昨天": -1, "今天": 0, "明天": 1, "后天": 2, "大后天": 3}
-_DIGEST_USAGE = "用法：/群摘要 YYYY-MM-DD [YYYY-MM-DD] [负责人 自己|ID:<成员标识>|姓名:<姓名>]"
+_DIGEST_USAGE = "用法：/群摘要 YYYY-MM-DD [YYYY-MM-DD] [负责人 自己|ID:<成员标识>|姓名:<姓名>] [回查 <编号>]"
 _UNASSIGNED_OWNERS = {"未分配", "待定", "未明确标注", "未指定", "未指派", "待认领", "待确认", "无", "暂无", "none", "unassigned"}
 
 
@@ -123,6 +123,23 @@ def parse_digest_arguments(arguments: str) -> tuple[date, date, str]:
     return start, end, selector
 
 
+def _parse_digest_request(arguments: str) -> tuple[date, date, str, int | None]:
+    parts = str(arguments or "").split()
+    lookup_number = None
+    if "回查" in parts:
+        if parts.count("回查") != 1 or len(parts) < 2 or parts[-2] != "回查":
+            raise ValueError(_DIGEST_USAGE)
+        number = parts[-1]
+        if not number.isdecimal():
+            raise ValueError(_DIGEST_USAGE)
+        lookup_number = int(number)
+        if lookup_number < 1:
+            raise ValueError("回查编号必须是大于零的整数。")
+        parts = parts[:-2]
+    start, end, selector = parse_digest_arguments(" ".join(parts))
+    return start, end, selector, lookup_number
+
+
 def _parse_message_timestamp(value) -> datetime | None:
     if not isinstance(value, str) or not value.strip():
         return None
@@ -206,6 +223,30 @@ def _selected_messages(
 
 def _quote_text(text: str) -> str:
     return "\n".join(f"> {line}" if line else ">" for line in text.splitlines())
+
+
+def _collect_digest_todos(
+    messages: list[tuple[datetime | None, str, str, str]],
+    target_timezone: tzinfo | None,
+    timezone_name: str,
+) -> list[tuple[str, str, str, str]]:
+    todos = []
+    for timestamp, sender_id, text, message_id in messages:
+        fields = _message_fields(text)
+        display_time = (
+            timestamp.astimezone(target_timezone)
+            if timestamp is not None and timestamp.tzinfo is not None and target_timezone is not None
+            else timestamp
+        )
+        source = _source_label(display_time, sender_id, message_id)
+        owner = "、".join(fields["owner"]) or "未明确标注"
+        deadline = "、".join(
+            _format_deadline(value, timestamp, target_timezone, timezone_name)
+            for value in fields["deadline"]
+        ) or "未明确标注"
+        for task in fields["task"]:
+            todos.append((f"{task}；负责人：{owner}；期限：{deadline}", source, text, message_id))
+    return todos
 
 
 def _safe_inline(value: str) -> str:
@@ -321,7 +362,7 @@ def render_markdown(
     ]
     topics = []
     decisions = []
-    todos = []
+    todos = _collect_digest_todos(messages, target_timezone, timezone_name)
     owners_and_deadlines = []
     for timestamp, sender_id, text, message_id, fields in categorized:
         source = _source_label(timestamp, sender_id, message_id)
@@ -335,13 +376,6 @@ def render_markdown(
             owners_and_deadlines.append((
                 f"期限：{_format_deadline(deadline, timestamp, target_timezone, timezone_name)}", source,
             ))
-        for task in fields["task"]:
-            owner = "、".join(fields["owner"]) or "未明确标注"
-            deadline = "、".join(
-                _format_deadline(value, timestamp, target_timezone, timezone_name)
-                for value in fields["deadline"]
-            ) or "未明确标注"
-            todos.append((f"{task}；负责人：{owner}；期限：{deadline}", source, text))
 
     sections = (
         ("讨论主题", topics, "未找到明确标注的主题，请查看原始消息。"),
@@ -358,7 +392,7 @@ def render_markdown(
 
     lines.extend(["## 待办事项", ""])
     if todos:
-        for detail, source, evidence in todos:
+        for detail, source, evidence, _message_id in todos:
             lines.append(f"- {detail}（来源：{source}）")
             lines.append("  原文证据：")
             lines.extend(
@@ -409,12 +443,11 @@ def render_action_checklist(markdown: str) -> str:
     return result + ("\n" if markdown.endswith("\n") else "")
 
 
-def _render_owner_actions(
-    group_id: str, start: date, end: date,
+def _collect_owner_actions(
     messages: list[tuple[datetime | None, str, str, str]],
     selector: str, sender_id: str, member_names: dict[str, str], member_ids: set[str],
     timezone_name: str,
-) -> str:
+) -> tuple[str, str, dict[str, set[str]], list[tuple[str, str, str, str]], int, int, int]:
     names: dict[str, set[str]] = {}
     for member_id, name in member_names.items():
         names.setdefault(name, set()).add(member_id)
@@ -429,19 +462,6 @@ def _render_owner_actions(
         member_ids = member_ids | {target_id}
 
     target_timezone = _digest_timezone(timezone_name)
-    date_label = start.isoformat() if start == end else f"{start.isoformat()} 至 {end.isoformat()}"
-    lines = [
-        f"# 群聊待办：{date_label}", "",
-        f"- 群 ID：`{_safe_inline(group_id).replace('`', '')}`",
-        f"- 负责人筛选：{_safe_inline(selector)}" + (f"（ID:{_safe_inline(target_id)}）" if selector == "自己" else ""),
-    ]
-    if target_timezone is not None:
-        lines.append(f"- 日期时区：{target_timezone.key}；相对日期以原消息时间为准，不补充具体时刻。")
-    else:
-        lines.append("- 日期时区：未配置或无效，不换算相对日期；日期范围筛选仍按 Asia/Shanghai。")
-    if selected_name and not target_id:
-        lines.append("- 仅按负责人原文姓名精确匹配，无法确认成员身份或排除同名；建议明确填写平台成员 ID。")
-
     todos = []
     unassigned_count = 0
     unresolved_count = 0
@@ -486,7 +506,36 @@ def _render_owner_actions(
             source = _source_label(display_time, author_id, message_id)
             for task in fields["task"]:
                 detail = f"{task}；负责人：{'、'.join(fields['owner'])}；期限：{deadline}"
-                todos.append((detail, source, evidence))
+                todos.append((detail, source, evidence, message_id))
+    return (
+        target_id, selected_name, names, todos,
+        unassigned_count, unresolved_count, unknown_time_count,
+    )
+
+
+def _render_owner_actions(
+    group_id: str, start: date, end: date,
+    messages: list[tuple[datetime | None, str, str, str]],
+    selector: str, sender_id: str, member_names: dict[str, str], member_ids: set[str],
+    timezone_name: str,
+) -> str:
+    (
+        target_id, selected_name, _names, todos,
+        unassigned_count, unresolved_count, unknown_time_count,
+    ) = _collect_owner_actions(messages, selector, sender_id, member_names, member_ids, timezone_name)
+    target_timezone = _digest_timezone(timezone_name)
+    date_label = start.isoformat() if start == end else f"{start.isoformat()} 至 {end.isoformat()}"
+    lines = [
+        f"# 群聊待办：{date_label}", "",
+        f"- 群 ID：`{_safe_inline(group_id).replace('`', '')}`",
+        f"- 负责人筛选：{_safe_inline(selector)}" + (f"（ID:{_safe_inline(target_id)}）" if selector == "自己" else ""),
+    ]
+    if target_timezone is not None:
+        lines.append(f"- 日期时区：{target_timezone.key}；相对日期以原消息时间为准，不补充具体时刻。")
+    else:
+        lines.append("- 日期时区：未配置或无效，不换算相对日期；日期范围筛选仍按 Asia/Shanghai。")
+    if selected_name and not target_id:
+        lines.append("- 仅按负责人原文姓名精确匹配，无法确认成员身份或排除同名；建议明确填写平台成员 ID。")
     lines.extend([
         f"- 匹配待办：{len(todos)} 条",
         f"- 未分配事项：{unassigned_count} 条；未归给任何成员，可不带负责人条件查看详情。",
@@ -497,10 +546,79 @@ def _render_owner_actions(
     lines.extend(["", "## 待办事项", ""])
     if not todos:
         lines.append("- 未找到该负责人匹配的待办事项。")
-    for detail, source, evidence in todos:
+    for todo_number, (detail, source, evidence, _message_id) in enumerate(todos, start=1):
         lines.extend([f"- {detail}（来源：{source}）", "  原文证据："])
         lines.extend(f"  > {line}" if line else "  >" for line in evidence.splitlines())
+        lines.append(f"  回查编号：{todo_number}")
     return "\n".join(lines) + "\n"
+
+
+def _render_todo_lookup(
+    messages: list[tuple[datetime | None, str, str, str]],
+    todos: list[tuple[str, str, str, str]],
+    lookup_number: int,
+    start: date,
+    end: date,
+    group_id: str,
+    selector: str,
+    timezone_name: str,
+) -> str:
+    date_label = start.isoformat() if start == end else f"{start.isoformat()} 至 {end.isoformat()}"
+    scope = f"日期 {date_label}"
+    if selector:
+        scope += f"、负责人筛选「{_safe_inline(selector)}」"
+    if lookup_number > len(todos):
+        return f"{scope}下没有待办编号 {lookup_number}，无法回查原文；请复用生成待办清单时的日期和负责人筛选条件。"
+
+    detail, source, _evidence, source_message_id = todos[lookup_number - 1]
+    if not source_message_id:
+        return f"待办编号 {lookup_number} 未关联可唯一定位的原始消息，无法回查原文；不会生成或推测原文内容。"
+    source_matches = [
+        (message_index, message)
+        for message_index, message in enumerate(messages)
+        if message[3] == source_message_id
+    ]
+    if len(source_matches) != 1:
+        return f"待办编号 {lookup_number} 对应的来源消息无法唯一定位，无法回查原文；不会生成或推测原文内容。"
+    message_index, source_message = source_matches[0]
+    timestamp, sender_id, text, message_id = source_message
+    if not isinstance(text, str) or not text.strip():
+        return f"待办编号 {lookup_number} 对应的来源消息原文不可用，无法回查原文；不会生成或推测原文内容。"
+
+    target_timezone = _digest_timezone(timezone_name) or SHANGHAI
+    display_time = (
+        timestamp.astimezone(target_timezone)
+        if timestamp is not None and timestamp.tzinfo is not None else timestamp
+    )
+    lines = [
+        f"# 群聊待办来源回查：{date_label}", "",
+        f"- 群 ID：`{_safe_inline(group_id).replace('`', '')}`",
+        f"- 待办编号：{lookup_number}",
+        f"- 负责人筛选：{_safe_inline(selector) if selector else '无'}",
+        f"- 待办事项：{detail}",
+        f"- 来源：{source}",
+        "", "## 原始消息", "",
+        f"### {_source_label(display_time, sender_id, message_id)}", "",
+        _quote_text(text),
+        "", "## 相邻消息上下文", "",
+    ]
+    neighbors = []
+    if message_index > 0:
+        neighbors.append(("上一条", messages[message_index - 1]))
+    if message_index + 1 < len(messages):
+        neighbors.append(("下一条", messages[message_index + 1]))
+    if not neighbors:
+        lines.append("所选日期范围内没有相邻的已记录消息。")
+    for relation, (neighbor_time, neighbor_sender, neighbor_text, neighbor_id) in neighbors:
+        display_time = (
+            neighbor_time.astimezone(target_timezone)
+            if neighbor_time is not None and neighbor_time.tzinfo is not None else neighbor_time
+        )
+        lines.extend([
+            f"### {relation} · {_source_label(display_time, neighbor_sender, neighbor_id)}", "",
+            _quote_text(neighbor_text), "",
+        ])
+    return "\n".join(lines).rstrip() + "\n"
 
 
 def create_group_digest(
@@ -510,7 +628,7 @@ def create_group_digest(
     sender_id: str = "",
     member_names: dict[str, str] | None = None,
 ) -> str:
-    start, end, selector = parse_digest_arguments(arguments)
+    start, end, selector, lookup_number = _parse_digest_request(arguments)
     if selector == "自己" and not sender_id:
         raise ValueError("无法确认当前提问者的平台成员 ID，请使用「负责人 ID:<成员标识>」明确选择。")
     target_timezone = _digest_timezone(timezone_name)
@@ -518,12 +636,9 @@ def create_group_digest(
         records, account_id, group_id, start, end, target_timezone or SHANGHAI,
     )
     date_label = start.isoformat() if start == end else f"{start.isoformat()} 至 {end.isoformat()}"
-    if not messages:
-        reply = f"所选日期（{date_label}）没有本群已记录的消息，未生成摘要文件。"
-        if target_timezone is None:
-            reply += "日期时区未配置或无效，日期范围筛选仍按 Asia/Shanghai。"
-        return reply
 
+    known_names = {}
+    member_ids = set()
     if selector:
         member_ids = {
             str(record.get("senderId") or "").strip() for record in records
@@ -533,6 +648,25 @@ def create_group_digest(
             member_id: name.strip() for member_id, name in (member_names or {}).items()
             if member_id in member_ids and isinstance(name, str) and name.strip()
         }
+
+    if lookup_number is not None:
+        if selector:
+            todos = _collect_owner_actions(
+                messages, selector, sender_id, known_names, member_ids, timezone_name,
+            )[3]
+        else:
+            todos = _collect_digest_todos(messages, target_timezone, timezone_name)
+        return _render_todo_lookup(
+            messages, todos, lookup_number, start, end, group_id, selector, timezone_name,
+        )
+
+    if not messages:
+        reply = f"所选日期（{date_label}）没有本群已记录的消息，未生成摘要文件。"
+        if target_timezone is None:
+            reply += "日期时区未配置或无效，日期范围筛选仍按 Asia/Shanghai。"
+        return reply
+
+    if selector:
         markdown = _render_owner_actions(
             group_id, start, end, messages, selector, sender_id, known_names, member_ids, timezone_name,
         )
