@@ -1,0 +1,19 @@
+SOURCE REPRODUCTION ONLY — NOT THE ORIGINAL GITHUB ACTIONS LOG
+Source commit: 11e96d12af4df7ce4aac86651c3c24b27a95d03d
+Input: repository tree exported from that commit with git archive
+Command: ruff check .
+Exit code: 1
+--- command output ---
+F401 [*] `datetime.timedelta` imported but unused
+ --> scripts/demo_wechat_actions.py:6:32
+  |
+5 | import argparse
+6 | from datetime import datetime, timedelta
+  |                                ^^^^^^^^^
+7 | import json
+8 | import os
+  |
+help: Remove unused import: `datetime.timedelta`
+
+Found 1 error.
+[*] 1 fixable with the `--fix` option.
