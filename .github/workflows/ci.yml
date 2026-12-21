@@ -27,6 +27,7 @@ jobs:
       - run: python scripts/smoke_wechat_group_poll.py
       - run: python scripts/smoke_wechat_first_try.py
       - run: python scripts/smoke_wechat_first_run_demo.py
+      - run: python scripts/smoke_wechat_first_run.py
       - run: python scripts/smoke_wechat_todo_calendar.py
       - run: python scripts/smoke_conversation_followup.py
       - run: python scripts/smoke_conversation_export.py

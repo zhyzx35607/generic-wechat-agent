@@ -4,4 +4,6 @@
 !LICENSE
 !G4W/
 !G4W/**
+!generic_wechat_agent/
+!generic_wechat_agent/**
 **/__pycache__/
