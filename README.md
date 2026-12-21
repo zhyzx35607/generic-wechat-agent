@@ -68,17 +68,18 @@ python3 scripts/demo_wechat_actions.py --input examples/action_source_context/me
 
 #### CI 红灯定位与本地回放验收
 
-原失败记录：[G4W CI #250 的 quality 作业](https://github.com/zhyzx35607/generic-wechat-agent/actions/runs/50770800898/job/156672718773)，失败提交为 `dede24033e20f06217a72ec2bc386ddccf94c86d`，第 31 步 `Run pytest -v` 退出码为 1。公开作业日志下载接口返回 HTTP 403，因此无法核验远端 traceback；以下是对该提交未修改副本的完整本地 `pytest -v` 复现，不冒充下载到的原始日志。唯一失败为 `tests/test_wechat_todo_source_context.py::test_owner_lookup_matches_chronological_numbering_after_input_reordering`，其余 748 项通过：
+原失败记录：[G4W CI #250 的 quality 作业](https://github.com/zhyzx35607/generic-wechat-agent/actions/runs/50770800898/job/156672718773)，失败提交为 `dede24033e20f06217a72ec2bc386ddccf94c86d`，第 31 步 `Run pytest -v` 退出码为 1。Actions 页面和公开日志接口没有提供远端 traceback（日志接口返回 HTTP 403，当前环境也没有已认证的 `gh` 会话），因此无法核验远端原始异常。为避免把依赖不齐的本地结果误当作 CI 结果，下面是在 Python 3.12 虚拟环境安装工作流开发依赖后，从失败提交归档运行完整 `pytest -v` 的记录；这是可复核的本地重现，不冒称为远端日志：
 
 ```text
-$ pytest -v tests/test_wechat_todo_source_context.py::test_owner_lookup_matches_chronological_numbering_after_input_reordering
+$ pytest -v  # dede2403 归档；已安装 CI 开发依赖
+tests/test_wechat_todo_source_context.py::test_owner_lookup_matches_chronological_numbering_after_input_reordering FAILED [ 96%]
 >       assert "### 待办事项：后续核对" in lookup
-E       AssertionError: assert '### 待办事项：后续核对' in ...
+E       AssertionError: assert '### 待办事项：后续核对' in '# 群聊待办来源回查：2026-12-17 ...\n\n## 原始消息\n\n### 2026-12-17 11:00:00 · member-b · 消息 ID：`later`\n\n> 待办：后续核对；负责人：ID:member-a。\n'
 tests/test_wechat_todo_source_context.py:155: AssertionError
-============= 1 failed, 748 passed, 1 warning in 154.58s =============
+============= 1 failed, 748 passed, 1 warning in 284.11s =============
 ```
 
-根因是 `G4W/wechat/group_digest.py` 的 `_render_todo_lookup()` 在“原始消息”段只输出 `### <时间、发送者、消息 ID>`，缺少现有测试要求的待办事项标题。对应修复提交 `6e2c53bf79132387b0de18860ca488a1b5fea90b` 恢复 `### 待办事项：{detail}`，并把来源标签放在 `####` 下；当前基线 `81f4b0e` 中该文件与此修复提交完全一致。本轮仅补充回放验收脚本和说明，不修改既有测试、工作流或重复修改业务实现。新烟测也校验这两级标题，防止原回归被仅有“PASS”字样掩盖。
+该本地重现的首个且唯一失败是 `tests/test_wechat_todo_source_context.py:155` 的 `AssertionError`：筛选和编号正确，但 `_render_todo_lookup()` 在“原始消息”段只输出 `### <时间、发送者、消息 ID>`，没有测试要求的 `### 待办事项：{detail}`。修复提交 `6e2c53bf79132387b0de18860ca488a1b5fea90b` 在 `G4W/wechat/group_digest.py::_render_todo_lookup()` 增加待办标题，并把来源标签降为 `####`；失败提交到修复提交的函数 diff 正是这两行，既有测试和夹具未改。该修复已包含在本轮起点基线，所以不需再改生产实现或夹具；按工作流依赖完整执行当前基线的 `pytest -v` 得到 `749 passed`，目标测试通过。本轮只增加回放验收脚本和说明，不改既有测试或工作流。
 
 运行以下独立烟测；它实际调用上面的正式演示入口，载入同一份 9 条合成消息，经过真实 `G4WService`、iLink 事件分发和本机发件箱。它不替换服务回复，不直调摘要函数，也不连接真实微信或在线模型：
 
