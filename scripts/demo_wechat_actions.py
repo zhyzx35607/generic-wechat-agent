@@ -1,0 +1,285 @@
+"""本地演示微信群消息经真实 G4WService/iLink 协议链路处理与回复。"""
+
+from __future__ import annotations
+
+import argparse
+from datetime import datetime
+import json
+import os
+from pathlib import Path
+import signal
+import subprocess
+import sys
+import tempfile
+
+import smoke_wechat_digest as replay_support
+
+
+GROUP_ID = "demo-wechat-actions-synthetic-group"
+SENDER_ID = "demo-wechat-actions-synthetic-user"
+SUMMARY_MESSAGE_ID = "demo-wechat-actions-summary-command"
+DEFAULT_ACTIONS = (
+    ("demo-wechat-actions-1", "demo-wechat-actions-owner-1", "整理支付迁移检查表", "合成负责人甲", "明天"),
+    ("demo-wechat-actions-2", "demo-wechat-actions-owner-2", "复核数据回滚步骤", "合成负责人乙", "后天"),
+    ("demo-wechat-actions-3", "demo-wechat-actions-owner-3", "提交灰度验收记录", "合成负责人丙", "大后天"),
+)
+DEFAULT_CONTEXT = "合成背景：请核对检查范围、版本编号、交接状态与风险记录，并逐项保留处理结果供其他成员复核。"
+
+
+def default_messages() -> list[dict]:
+    today = datetime.now(replay_support.SHANGHAI).date()
+    return [
+        {
+            "message_id": message_id,
+            "group_id": GROUP_ID,
+            "sender_id": sender_id,
+            "text": (
+                f"行动项：{task}。负责人：{owner}。期限：{deadline}。"
+                f"{DEFAULT_CONTEXT * 28}"
+            ),
+            "date": today.isoformat(),
+            "hour": 9 + index,
+        }
+        for index, (message_id, sender_id, task, owner, deadline) in enumerate(DEFAULT_ACTIONS, start=1)
+    ]
+
+
+def load_messages(input_path: Path | None) -> list[dict]:
+    date_default = datetime.now(replay_support.SHANGHAI).date().isoformat()
+    if input_path is None:
+        return default_messages()
+
+    try:
+        value = json.loads(input_path.read_text(encoding="utf-8"))
+    except (OSError, UnicodeError, json.JSONDecodeError) as error:
+        raise ValueError(f"无法读取 --input JSON 文件 {input_path}: {error}") from error
+
+    if isinstance(value, dict):
+        values = [value]
+    elif isinstance(value, list):
+        values = value
+    else:
+        raise ValueError("--input 顶层必须是单条消息对象或消息对象数组")
+    if not values:
+        raise ValueError("--input 消息数组不能为空")
+
+    messages = []
+    for index, item in enumerate(values, start=1):
+        if not isinstance(item, dict):
+            raise ValueError(f"--input 第 {index} 条消息必须是 JSON 对象")
+        unexpected = set(item) - {"text", "group_id", "sender_id", "message_id", "date", "hour"}
+        if unexpected:
+            names = ", ".join(sorted(unexpected))
+            raise ValueError(f"--input 第 {index} 条消息包含不支持的字段: {names}")
+
+        text = item.get("text")
+        if not isinstance(text, str) or not text.strip():
+            raise ValueError(f"--input 第 {index} 条消息的 text 必须是非空字符串")
+        message_id = item.get("message_id", f"demo-wechat-actions-{index}")
+        group_id = item.get("group_id", GROUP_ID)
+        sender_id = item.get("sender_id", SENDER_ID)
+        date = item.get("date", date_default)
+        hour = item.get("hour", 10)
+        for field_name, field_value in (
+            ("message_id", message_id),
+            ("group_id", group_id),
+            ("sender_id", sender_id),
+            ("date", date),
+        ):
+            if not isinstance(field_value, str) or not field_value.strip():
+                raise ValueError(f"--input 第 {index} 条消息的 {field_name} 必须是非空字符串")
+        try:
+            datetime.strptime(date, "%Y-%m-%d")
+        except ValueError as error:
+            raise ValueError(f"--input 第 {index} 条消息的 date 必须采用 YYYY-MM-DD 格式") from error
+        if isinstance(hour, bool) or not isinstance(hour, int) or not 0 <= hour <= 23:
+            raise ValueError(f"--input 第 {index} 条消息的 hour 必须是 0 到 23 的整数")
+        messages.append({
+            "message_id": message_id,
+            "group_id": group_id,
+            "sender_id": sender_id,
+            "text": text,
+            "date": date,
+            "hour": hour,
+        })
+
+    ids = [message["message_id"] for message in messages]
+    if len(set(ids)) != len(ids):
+        raise ValueError("--input 中的 message_id 必须唯一")
+    groups = {message["group_id"] for message in messages}
+    if len(groups) != 1:
+        raise ValueError("--input 中的消息必须属于同一个群")
+    return messages
+
+
+def replay(root: Path, inputs: list[dict]) -> dict:
+    root.mkdir(parents=True, exist_ok=True)
+    fixture = replay_support.ILinkFixture(root)
+    base_url = fixture.start()
+    log_path = root / "service.log"
+    process = None
+    results = []
+    calls = []
+    try:
+        with log_path.open("w", encoding="utf-8") as log:
+            repo_root = str(Path(__file__).resolve().parents[1])
+            environment = {
+                "HOME": str(root),
+                "PATH": os.defpath,
+                "PYTHONPATH": repo_root,
+                "PYTHONIOENCODING": "utf-8",
+                "TMPDIR": str(root),
+                "G4W_GROUP_DIGEST_TIMEZONE": "Asia/Shanghai",
+            }
+            process = subprocess.Popen(
+                [
+                    sys.executable,
+                    "-u",
+                    str(Path(replay_support.__file__).resolve()),
+                    "--work-dir",
+                    str(root),
+                    "--service",
+                    base_url,
+                ],
+                stdout=log,
+                stderr=subprocess.STDOUT,
+                env=environment,
+            )
+            replay_support.wait_for(lambda: (root / "ready").exists(), process, "本地 G4WService 启动")
+
+            for item in inputs:
+                message = replay_support.raw_message(
+                    item["message_id"],
+                    item["group_id"],
+                    item["text"],
+                    item["date"],
+                    hour=item["hour"],
+                    sender_id=item["sender_id"],
+                )
+                event, delivery, reply, message_calls = replay_support.send_and_wait(
+                    fixture, process, root, message, include_calls=True,
+                )
+                calls.extend(message_calls)
+                results.append({
+                    "messageId": item["message_id"],
+                    "groupId": item["group_id"],
+                    "senderId": item["sender_id"],
+                    "text": item["text"],
+                    "eventType": event.get("type"),
+                    "deliveryStatus": delivery.get("status"),
+                    "reply": reply,
+                })
+
+            group_id = inputs[0]["group_id"]
+            report_start = min(item["date"] for item in inputs)
+            report_end = max(item["date"] for item in inputs)
+            command_text = f"/群摘要 {report_start} {report_end}"
+            command_id = SUMMARY_MESSAGE_ID
+            while command_id in {item["message_id"] for item in inputs}:
+                command_id = f"{command_id}-next"
+            command_input = {
+                "message_id": command_id,
+                "group_id": group_id,
+                "sender_id": inputs[0]["sender_id"],
+                "text": command_text,
+                "date": report_end,
+                "hour": 23,
+            }
+            command = replay_support.raw_message(
+                command_input["message_id"],
+                command_input["group_id"],
+                command_input["text"],
+                command_input["date"],
+                hour=command_input["hour"],
+                sender_id=command_input["sender_id"],
+            )
+            event, delivery, reply, command_calls = replay_support.send_and_wait(
+                fixture, process, root, command, include_calls=True,
+            )
+            calls.extend(command_calls)
+            results.append({
+                "messageId": command_input["message_id"],
+                "groupId": command_input["group_id"],
+                "senderId": command_input["sender_id"],
+                "text": command_input["text"],
+                "eventType": event.get("type"),
+                "deliveryStatus": delivery.get("status"),
+                "reply": reply,
+            })
+
+            if not calls:
+                raise AssertionError("本地协议端没有捕获到 sendmessage 请求")
+            if fixture.errors:
+                raise AssertionError(f"本地 iLink fixture 报错: {fixture.errors}")
+            process.send_signal(signal.SIGINT)
+            if process.wait(timeout=10) != 0 or not (root / "stopped").exists():
+                raise AssertionError("G4WService 未正常停止")
+        return {
+            "boundary": "所有消息均在本机回放；待办摘要由正式 /群摘要 命令及现有待办处理链路生成。普通消息离线应答使用演示后端。不会连接真实微信、调用外部模型或读取生产凭据；本地接收成功不代表微信平台投递成功。",
+            "messages": results,
+            "sentTexts": [
+                call["request"]["item_list"][0]["text_item"]["text"]
+                for call in calls
+            ],
+            "sendmessageCalls": calls,
+        }
+    except Exception as error:
+        detail = log_path.read_text(encoding="utf-8") if log_path.exists() else ""
+        raise AssertionError(f"本地微信动作演示失败: {error}\nService log:\n{detail}") from error
+    finally:
+        if process is not None and process.poll() is None:
+            process.send_signal(signal.SIGINT)
+            try:
+                process.wait(timeout=5)
+            except subprocess.TimeoutExpired:
+                process.kill()
+                process.wait(timeout=5)
+        fixture.close()
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(
+        description=__doc__,
+        epilog=(
+            "--input JSON 格式：单个对象或对象数组。每个对象必须有非空 text；可选字段为 "
+            "group_id、sender_id、message_id、date（YYYY-MM-DD）和 hour（0–23）。\n"
+            '示例：{"text":"行动项：补齐回归测试。负责人：合成负责人甲。期限：明天。"}。'
+        ),
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+    )
+    parser.add_argument(
+        "--input",
+        type=Path,
+        metavar="JSON_FILE",
+        help="读取本地 UTF-8 JSON 聊天文件；省略时演示默认合成群聊待办",
+    )
+    parser.add_argument("--json", action="store_true", help="以 JSON 格式输出，供自动化检查使用")
+    args = parser.parse_args()
+    try:
+        inputs = load_messages(args.input)
+    except ValueError as error:
+        parser.error(str(error))
+
+    temp_root = Path(os.environ.get("TMPDIR") or tempfile.gettempdir())
+    with tempfile.TemporaryDirectory(prefix="g4w-demo-wechat-actions-", dir=temp_root) as work_dir:
+        result = replay(Path(work_dir), inputs)
+    if args.json:
+        print(json.dumps(result, ensure_ascii=False, indent=2))
+        return 0
+
+    print("本地微信待办试用（仅连接本机接收端；未登录或发送到真实微信）")
+    print(f"说明：{result['boundary']}")
+    print("\n原始消息：")
+    for message in result["messages"][:-1]:
+        print(f"\n[{message['date'] if 'date' in message else message['messageId']}] {message['senderId']}")
+        print(message["text"])
+    print(f"\n正式摘要命令：{result['messages'][-1]['text']}")
+    print("\n实际发送内容（按本机 /sendmessage 捕获顺序）：")
+    for index, text in enumerate(result["sentTexts"], start=1):
+        print(f"\n--- 发送 {index} ---")
+        print(text)
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
