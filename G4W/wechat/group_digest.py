@@ -598,7 +598,8 @@ def _render_todo_lookup(
         f"- 待办事项：{detail}",
         f"- 来源：{source}",
         "", "## 原始消息", "",
-        f"### {_source_label(display_time, sender_id, message_id)}", "",
+        f"### 待办事项：{detail}", "",
+        f"#### {_source_label(display_time, sender_id, message_id)}", "",
         _quote_text(text),
         "", "## 相邻消息上下文", "",
     ]
