@@ -27,7 +27,9 @@ def main() -> int:
         formatter_class=argparse.ArgumentDefaultsHelpFormatter,
         epilog=(
             "本演示只回放仓库内合成消息到本机 iLink/G4WService fixture；不会读取真实聊天、"
-            "登录微信或向真实群聊发消息。示例：python scripts/demo_group_todos.py --workspace /tmp/group-todo-demo"
+            "登录微信或向真实群聊发消息。示例：python scripts/demo_group_todos.py --workspace ./本地待办演示；"
+            "日历示例：python scripts/demo_group_todos.py --workspace ./本地待办演示 "
+            "--export-calendar ./群聊待办.ics（沿用日期和负责人筛选；省略该参数不导出日历）"
         ),
     )
     parser.add_argument("-h", "--help", action="help", help="显示本帮助并退出")
@@ -59,6 +61,10 @@ def main() -> int:
     parser.add_argument(
         "--export-markdown", type=Path, metavar="PATH",
         help="Markdown 清单导出位置（默认写入工作区/runs/demo-outputs/群聊待办清单.md）",
+    )
+    parser.add_argument(
+        "--export-calendar", type=Path, metavar="文件路径",
+        help="调用正式群摘要日历命令，将同一筛选条件下实际生成的 .ics 文件保存到本地；不自动导入或转发",
     )
     parser.add_argument("--no-export", action="store_true", help="不导出 Markdown 清单")
     args = parser.parse_args()
@@ -111,6 +117,10 @@ def main() -> int:
         command.extend(["--lookup-number", str(lookup_number)])
     if export_path is not None:
         command.extend(["--export-markdown", str(export_path)])
+    calendar_path = None
+    if args.export_calendar is not None:
+        calendar_path = args.export_calendar.expanduser().resolve()
+        command.extend(["--export-calendar", str(calendar_path)])
 
     print("群聊待办首次体验｜合成数据，仅本机回放", flush=True)
     print("安全边界：不读取真实聊天、不登录微信、不向真实群聊发消息。", flush=True)
@@ -128,6 +138,8 @@ def main() -> int:
     print(f"- 负责人筛选：{owner if owner is not None else '全部负责人（已关闭筛选）'}", flush=True)
     print(f"- 来源回查：{lookup_number if lookup_number is not None else '关闭'}", flush=True)
     print(f"- Markdown 导出：{export_path if export_path is not None else '关闭'}", flush=True)
+    if calendar_path is not None:
+        print(f"- 日历导出：{calendar_path}（由同一正式群摘要链路生成）", flush=True)
     print("\n接下来调用现有 demo_wechat_actions.py，由正式群摘要链路处理并输出待办、来源和回查：", flush=True)
     print(f"$ {shlex.join(command)}\n", flush=True)
 

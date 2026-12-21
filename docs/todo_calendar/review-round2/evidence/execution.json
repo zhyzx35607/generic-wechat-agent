@@ -1,0 +1,205 @@
+{
+  "startedAtUtc": "2026-12-21T18:14:52.837654+00:00",
+  "reviewedCommit": "4a02eff02fefeacef8e39d2f988bc381c4839c81",
+  "parentCommit": "9dddfcaec9c39595d87407eecea9448541da93f2",
+  "workflow": ".github/workflows/ci.yml",
+  "python": "3.12.3",
+  "platform": "Linux-6.8.0-155-generic-x86_64-with-glibc2.39",
+  "environment": "全新 .venv-ci；仅在本机重放 run 步骤，不冒充 GitHub Actions 远程结果",
+  "packageSource": "公开镜像预下载的完整本地包索引；见 package-source.json；不改原命令、超时或构建隔离",
+  "commandCount": 31,
+  "redactions": [
+    "仓库绝对路径",
+    "包索引主机与 URL 凭据",
+    "临时目录"
+  ],
+  "finishedAtUtc": "2026-12-21T18:38:08.503744+00:00",
+  "results": [
+    {
+      "step": 1,
+      "command": "python -m pip install --upgrade pip",
+      "exitCode": 0,
+      "seconds": 34.384
+    },
+    {
+      "step": 2,
+      "command": "pip install -e '.[dev]'",
+      "exitCode": 0,
+      "seconds": 106.576
+    },
+    {
+      "step": 3,
+      "command": "ruff check .",
+      "exitCode": 0,
+      "seconds": 0.134
+    },
+    {
+      "step": 4,
+      "command": "python tools/check_public_tree.py",
+      "exitCode": 0,
+      "seconds": 7.034
+    },
+    {
+      "step": 5,
+      "command": "python scripts/smoke_reply_quote_context.py",
+      "exitCode": 0,
+      "seconds": 2.879
+    },
+    {
+      "step": 6,
+      "command": "python scripts/replay_quoted_translation.py",
+      "exitCode": 0,
+      "seconds": 12.507
+    },
+    {
+      "step": 7,
+      "command": "python scripts/smoke_wechat_group_poll.py",
+      "exitCode": 0,
+      "seconds": 5.407
+    },
+    {
+      "step": 8,
+      "command": "python scripts/smoke_wechat_first_try.py",
+      "exitCode": 0,
+      "seconds": 15.707
+    },
+    {
+      "step": 9,
+      "command": "python scripts/smoke_wechat_first_run_demo.py",
+      "exitCode": 0,
+      "seconds": 187.492
+    },
+    {
+      "step": 10,
+      "command": "python scripts/smoke_wechat_todo_calendar.py",
+      "exitCode": 0,
+      "seconds": 26.217
+    },
+    {
+      "step": 11,
+      "command": "python scripts/smoke_conversation_followup.py",
+      "exitCode": 0,
+      "seconds": 22.597
+    },
+    {
+      "step": 12,
+      "command": "python scripts/smoke_conversation_export.py",
+      "exitCode": 0,
+      "seconds": 13.287
+    },
+    {
+      "step": 13,
+      "command": "python scripts/smoke_conversation_markdown_export.py",
+      "exitCode": 0,
+      "seconds": 7.475
+    },
+    {
+      "step": 14,
+      "command": "python scripts/smoke_conversation_search.py",
+      "exitCode": 0,
+      "seconds": 9.613
+    },
+    {
+      "step": 15,
+      "command": "python scripts/smoke_conversation_message_search.py",
+      "exitCode": 0,
+      "seconds": 6.613
+    },
+    {
+      "step": 16,
+      "command": "python scripts/smoke_conversation_daily_digest.py",
+      "exitCode": 0,
+      "seconds": 2.295
+    },
+    {
+      "step": 17,
+      "command": "python scripts/smoke_wechat_chat_digest.py",
+      "exitCode": 0,
+      "seconds": 10.985
+    },
+    {
+      "step": 18,
+      "command": "python scripts/smoke_wechat_action_dates.py",
+      "exitCode": 0,
+      "seconds": 30.238
+    },
+    {
+      "step": 19,
+      "command": "python scripts/smoke_wechat_owner_action_filter.py",
+      "exitCode": 0,
+      "seconds": 60.672
+    },
+    {
+      "step": 20,
+      "command": "python scripts/smoke_wechat_action_source_context.py",
+      "exitCode": 0,
+      "seconds": 58.014
+    },
+    {
+      "step": 21,
+      "command": "python scripts/smoke_wechat_action_markdown_export.py",
+      "exitCode": 0,
+      "seconds": 67.119
+    },
+    {
+      "step": 22,
+      "command": "python scripts/smoke_wechat_session_markdown_export.py",
+      "exitCode": 0,
+      "seconds": 7.298
+    },
+    {
+      "step": 23,
+      "command": "python scripts/smoke_wechat_conversation_search.py",
+      "exitCode": 0,
+      "seconds": 19.203
+    },
+    {
+      "step": 24,
+      "command": "python scripts/smoke_wechat_search_context.py",
+      "exitCode": 0,
+      "seconds": 34.418
+    },
+    {
+      "step": 25,
+      "command": "python scripts/smoke_message_bookmarks.py",
+      "exitCode": 0,
+      "seconds": 13.589
+    },
+    {
+      "step": 26,
+      "command": "python scripts/smoke_conversation_message_bookmarks.py",
+      "exitCode": 0,
+      "seconds": 26.612
+    },
+    {
+      "step": 27,
+      "command": "python scripts/smoke_conversation_notes.py",
+      "exitCode": 0,
+      "seconds": 7.462
+    },
+    {
+      "step": 28,
+      "command": "python scripts/smoke_handoff_export.py",
+      "exitCode": 0,
+      "seconds": 11.006
+    },
+    {
+      "step": 29,
+      "command": "python scripts/smoke_unanswered_triage.py",
+      "exitCode": 0,
+      "seconds": 13.026
+    },
+    {
+      "step": 30,
+      "command": "pytest -v",
+      "exitCode": 0,
+      "seconds": 420.333
+    },
+    {
+      "step": 31,
+      "command": "python -m benchmarks.long_horizon_eval --check",
+      "exitCode": 0,
+      "seconds": 153.32
+    }
+  ]
+}

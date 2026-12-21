@@ -1,0 +1,53 @@
+$ python scripts/smoke_wechat_first_run_demo.py
+
+=== 建立独立虚拟环境 ===
+工作目录：<临时目录>/wechat-first-run-smoke-pnuytpid/workspace
+命令：["<仓库根目录>/.venv-ci/bin/python", "-m", "venv", "<临时目录>/wechat-first-run-smoke-pnuytpid/venv"]
+--- 标准输出 ---
+（无输出）
+--- 标准错误 ---
+（无输出）
+退出码：0
+
+=== 按项目 setuptools 配置安装非 editable 项目 ===
+工作目录：<临时目录>/wechat-first-run-smoke-pnuytpid/workspace
+命令：["<临时目录>/wechat-first-run-smoke-pnuytpid/venv/bin/python", "-m", "pip", "install", "--disable-pip-version-check", "--no-input", "<仓库根目录>"]
+--- 标准输出 ---
+Processing <仓库根目录>
+  Installing build dependencies: started
+  Installing build dependencies: finished with status 'error'
+--- 标准错误 ---
+  error: subprocess-exited-with-error
+  
+  × pip subprocess to install build dependencies did not run successfully.
+  │ exit code: 1
+  ╰─> [7 lines of output]
+      WARNING: Retrying (Retry(total=4, connect=None, read=None, redirect=None, status=None)) after connection broken by 'NewConnectionError('<pip._vendor.urllib3.connection.HTTPSConnection object at 0x7cc9f4eeddc0>: Failed to establish a new connection: [Errno 111] Connection refused')': /simple/setuptools/
+      WARNING: Retrying (Retry(total=3, connect=None, read=None, redirect=None, status=None)) after connection broken by 'NewConnectionError('<pip._vendor.urllib3.connection.HTTPSConnection object at 0x7cc9f4eee1e0>: Failed to establish a new connection: [Errno 111] Connection refused')': /simple/setuptools/
+      WARNING: Retrying (Retry(total=2, connect=None, read=None, redirect=None, status=None)) after connection broken by 'NewConnectionError('<pip._vendor.urllib3.connection.HTTPSConnection object at 0x7cc9f4eee480>: Failed to establish a new connection: [Errno 111] Connection refused')': /simple/setuptools/
+      WARNING: Retrying (Retry(total=1, connect=None, read=None, redirect=None, status=None)) after connection broken by 'NewConnectionError('<pip._vendor.urllib3.connection.HTTPSConnection object at 0x7cc9f4eee690>: Failed to establish a new connection: [Errno 111] Connection refused')': /simple/setuptools/
+      WARNING: Retrying (Retry(total=0, connect=None, read=None, redirect=None, status=None)) after connection broken by 'NewConnectionError('<pip._vendor.urllib3.connection.HTTPSConnection object at 0x7cc9f4eee870>: Failed to establish a new connection: [Errno 111] Connection refused')': /simple/setuptools/
+      ERROR: Could not find a version that satisfies the requirement setuptools>=77 (from versions: none)
+      ERROR: No matching distribution found for setuptools>=77
+      [end of output]
+  
+  note: This error originates from a subprocess, and is likely not a problem with pip.
+error: subprocess-exited-with-error
+
+× pip subprocess to install build dependencies did not run successfully.
+│ exit code: 1
+╰─> See above for output.
+
+note: This error originates from a subprocess, and is likely not a problem with pip.
+退出码：1
+Traceback (most recent call last):
+  File "<仓库根目录>/scripts/smoke_wechat_first_run_demo.py", line 244, in <module>
+    raise SystemExit(main())
+                     ^^^^^^
+  File "<仓库根目录>/scripts/smoke_wechat_first_run_demo.py", line 199, in main
+    _run_command(
+  File "<仓库根目录>/scripts/smoke_wechat_first_run_demo.py", line 66, in _run_command
+    raise RuntimeError(
+RuntimeError: 子命令失败，退出码 1：["<临时目录>/wechat-first-run-smoke-pnuytpid/venv/bin/python", "-m", "pip", "install", "--disable-pip-version-check", "--no-input", "<仓库根目录>"]
+
+EXIT_CODE=1

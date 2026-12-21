@@ -1,0 +1,4 @@
+$ python scripts/smoke_conversation_daily_digest.py
+每日会话摘要冒烟验证通过：上海日期边界、活动会话计数、摘录及空日期均正常。
+
+EXIT_CODE=0

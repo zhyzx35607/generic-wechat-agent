@@ -2,13 +2,16 @@
 
 from __future__ import annotations
 
+from dataclasses import dataclass
 from datetime import date, datetime, timedelta, timezone, tzinfo
 import hashlib
+import os
 import re
 from pathlib import Path
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from ..core.storage import JsonStore
+from .todo_calendar import CalendarTodo, render_todo_calendar
 
 
 SHANGHAI = timezone(timedelta(hours=8), name="Asia/Shanghai")
@@ -30,8 +33,21 @@ _RELATIVE_DEADLINE = re.compile(
     r"(?:早上|上午|中午|下午|晚上)?(?:交付|提交|完成)?\Z"
 )
 _DAY_OFFSETS = {"前天": -2, "昨天": -1, "今天": 0, "明天": 1, "后天": 2, "大后天": 3}
-_DIGEST_USAGE = "用法：/群摘要 YYYY-MM-DD [YYYY-MM-DD] [负责人 自己|ID:<成员标识>|姓名:<姓名>] [回查 <编号>]"
+_DIGEST_USAGE = "用法：/群摘要 YYYY-MM-DD [YYYY-MM-DD] [负责人 自己|ID:<成员标识>|姓名:<姓名>] [回查 <编号> | 导出日历]"
 _UNASSIGNED_OWNERS = {"未分配", "待定", "未明确标注", "未指定", "未指派", "待认领", "待确认", "无", "暂无", "none", "unassigned"}
+
+
+@dataclass(frozen=True)
+class DigestTodo:
+    task: str
+    owners: tuple[str, ...]
+    deadlines: tuple[str, ...]
+    timestamp: datetime | None
+    source: str
+    evidence: str
+    message_id: str
+    task_index: int
+    detail: str
 
 
 class GroupMessageStore:
@@ -123,10 +139,18 @@ def parse_digest_arguments(arguments: str) -> tuple[date, date, str]:
     return start, end, selector
 
 
-def _parse_digest_request(arguments: str) -> tuple[date, date, str, int | None]:
+def _parse_digest_request(arguments: str) -> tuple[date, date, str, int | None, bool]:
     parts = str(arguments or "").split()
+    export_calendar = False
+    if "导出日历" in parts:
+        if parts.count("导出日历") != 1 or parts[-1] != "导出日历":
+            raise ValueError(_DIGEST_USAGE)
+        export_calendar = True
+        parts = parts[:-1]
     lookup_number = None
     if "回查" in parts:
+        if export_calendar:
+            raise ValueError("导出日历与回查 <编号> 不能同时使用。")
         if parts.count("回查") != 1 or len(parts) < 2 or parts[-2] != "回查":
             raise ValueError(_DIGEST_USAGE)
         number = parts[-1]
@@ -137,7 +161,7 @@ def _parse_digest_request(arguments: str) -> tuple[date, date, str, int | None]:
             raise ValueError("回查编号必须是大于零的整数。")
         parts = parts[:-2]
     start, end, selector = parse_digest_arguments(" ".join(parts))
-    return start, end, selector, lookup_number
+    return start, end, selector, lookup_number, export_calendar
 
 
 def _parse_message_timestamp(value) -> datetime | None:
@@ -229,23 +253,38 @@ def _collect_digest_todos(
     messages: list[tuple[datetime | None, str, str, str]],
     target_timezone: tzinfo | None,
     timezone_name: str,
-) -> list[tuple[str, str, str, str]]:
+    *,
+    display_timezone: tzinfo | None = None,
+) -> list[DigestTodo]:
     todos = []
     for timestamp, sender_id, text, message_id in messages:
         fields = _message_fields(text)
+        source_timezone = display_timezone if display_timezone is not None else target_timezone
         display_time = (
-            timestamp.astimezone(target_timezone)
-            if timestamp is not None and timestamp.tzinfo is not None and target_timezone is not None
+            timestamp.astimezone(source_timezone)
+            if timestamp is not None and timestamp.tzinfo is not None and source_timezone is not None
             else timestamp
         )
         source = _source_label(display_time, sender_id, message_id)
-        owner = "、".join(fields["owner"]) or "未明确标注"
+        owners = tuple(fields["owner"])
+        owner = "、".join(owners) or "未明确标注"
+        deadlines = tuple(fields["deadline"])
         deadline = "、".join(
             _format_deadline(value, timestamp, target_timezone, timezone_name)
-            for value in fields["deadline"]
+            for value in deadlines
         ) or "未明确标注"
-        for task in fields["task"]:
-            todos.append((f"{task}；负责人：{owner}；期限：{deadline}", source, text, message_id))
+        for task_index, task in enumerate(fields["task"], start=1):
+            todos.append(DigestTodo(
+                task=task,
+                owners=owners,
+                deadlines=deadlines,
+                timestamp=timestamp,
+                source=source,
+                evidence=text,
+                message_id=message_id,
+                task_index=task_index,
+                detail=f"{task}；负责人：{owner}；期限：{deadline}",
+            ))
     return todos
 
 
@@ -326,6 +365,7 @@ def render_markdown(
     messages: list[tuple[datetime | None, str, str] | tuple[datetime | None, str, str, str]],
     *,
     timezone_name: str = "",
+    todos: list[DigestTodo] | None = None,
 ) -> str:
     target_timezone = _digest_timezone(timezone_name)
     messages = [
@@ -362,7 +402,8 @@ def render_markdown(
     ]
     topics = []
     decisions = []
-    todos = _collect_digest_todos(messages, target_timezone, timezone_name)
+    if todos is None:
+        todos = _collect_digest_todos(messages, target_timezone, timezone_name)
     owners_and_deadlines = []
     for timestamp, sender_id, text, message_id, fields in categorized:
         source = _source_label(timestamp, sender_id, message_id)
@@ -392,12 +433,12 @@ def render_markdown(
 
     lines.extend(["## 待办事项", ""])
     if todos:
-        for detail, source, evidence, _message_id in todos:
-            lines.append(f"- {detail}（来源：{source}）")
+        for todo in todos:
+            lines.append(f"- {todo.detail}（来源：{todo.source}）")
             lines.append("  原文证据：")
             lines.extend(
                 f"  > {line}" if line else "  >"
-                for line in evidence.splitlines()
+                for line in todo.evidence.splitlines()
             )
     else:
         lines.append("- 未找到明确标注的待办事项。")
@@ -447,7 +488,7 @@ def _collect_owner_actions(
     messages: list[tuple[datetime | None, str, str, str]],
     selector: str, sender_id: str, member_names: dict[str, str], member_ids: set[str],
     timezone_name: str,
-) -> tuple[str, str, dict[str, set[str]], list[tuple[str, str, str, str]], int, int, int]:
+) -> tuple[str, str, dict[str, set[str]], list[DigestTodo], int, int, int]:
     names: dict[str, set[str]] = {}
     for member_id, name in member_names.items():
         names.setdefault(name, set()).add(member_id)
@@ -471,7 +512,10 @@ def _collect_owner_actions(
             timestamp.astimezone(target_timezone or SHANGHAI)
             if timestamp is not None and timestamp.tzinfo is not None else timestamp
         )
+        task_index = 0
         for fields, evidence in _action_blocks(text):
+            first_task_index = task_index + 1
+            task_index += len(fields["task"])
             owners = [
                 owner.strip() for value in fields["owner"] for owner in re.split(r"[、,，]", value)
                 if owner.strip() and owner.strip().casefold() not in _UNASSIGNED_OWNERS
@@ -504,9 +548,21 @@ def _collect_owner_actions(
                 for value in fields["deadline"]
             ) or "未明确标注"
             source = _source_label(display_time, author_id, message_id)
-            for task in fields["task"]:
+            task_deadlines = tuple(fields["deadline"])
+            task_owners = tuple(fields["owner"])
+            for task_offset, task in enumerate(fields["task"]):
                 detail = f"{task}；负责人：{'、'.join(fields['owner'])}；期限：{deadline}"
-                todos.append((detail, source, evidence, message_id))
+                todos.append(DigestTodo(
+                    task=task,
+                    owners=task_owners,
+                    deadlines=task_deadlines,
+                    timestamp=timestamp,
+                    source=source,
+                    evidence=evidence,
+                    message_id=message_id,
+                    task_index=first_task_index + task_offset,
+                    detail=detail,
+                ))
     return (
         target_id, selected_name, names, todos,
         unassigned_count, unresolved_count, unknown_time_count,
@@ -518,11 +574,15 @@ def _render_owner_actions(
     messages: list[tuple[datetime | None, str, str, str]],
     selector: str, sender_id: str, member_names: dict[str, str], member_ids: set[str],
     timezone_name: str,
+    collected: tuple[str, str, dict[str, set[str]], list[DigestTodo], int, int, int] | None = None,
 ) -> str:
+    selection = collected or _collect_owner_actions(
+        messages, selector, sender_id, member_names, member_ids, timezone_name,
+    )
     (
         target_id, selected_name, _names, todos,
         unassigned_count, unresolved_count, unknown_time_count,
-    ) = _collect_owner_actions(messages, selector, sender_id, member_names, member_ids, timezone_name)
+    ) = selection
     target_timezone = _digest_timezone(timezone_name)
     date_label = start.isoformat() if start == end else f"{start.isoformat()} 至 {end.isoformat()}"
     lines = [
@@ -546,16 +606,16 @@ def _render_owner_actions(
     lines.extend(["", "## 待办事项", ""])
     if not todos:
         lines.append("- 未找到该负责人匹配的待办事项。")
-    for todo_number, (detail, source, evidence, _message_id) in enumerate(todos, start=1):
-        lines.extend([f"- {detail}（来源：{source}）", "  原文证据："])
-        lines.extend(f"  > {line}" if line else "  >" for line in evidence.splitlines())
+    for todo_number, todo in enumerate(todos, start=1):
+        lines.extend([f"- {todo.detail}（来源：{todo.source}）", "  原文证据："])
+        lines.extend(f"  > {line}" if line else "  >" for line in todo.evidence.splitlines())
         lines.append(f"  回查编号：{todo_number}")
     return "\n".join(lines) + "\n"
 
 
 def _render_todo_lookup(
     messages: list[tuple[datetime | None, str, str, str]],
-    todos: list[tuple[str, str, str, str]],
+    todos: list[DigestTodo],
     lookup_number: int,
     start: date,
     end: date,
@@ -570,7 +630,10 @@ def _render_todo_lookup(
     if lookup_number > len(todos):
         return f"{scope}下没有待办编号 {lookup_number}，无法回查原文；请复用生成待办清单时的日期和负责人筛选条件。"
 
-    detail, source, _evidence, source_message_id = todos[lookup_number - 1]
+    todo = todos[lookup_number - 1]
+    detail = todo.detail
+    source = todo.source
+    source_message_id = todo.message_id
     if not source_message_id:
         return f"待办编号 {lookup_number} 未关联可唯一定位的原始消息，无法回查原文；不会生成或推测原文内容。"
     source_matches = [
@@ -629,7 +692,7 @@ def create_group_digest(
     sender_id: str = "",
     member_names: dict[str, str] | None = None,
 ) -> str:
-    start, end, selector, lookup_number = _parse_digest_request(arguments)
+    start, end, selector, lookup_number, export_calendar = _parse_digest_request(arguments)
     if selector == "自己" and not sender_id:
         raise ValueError("无法确认当前提问者的平台成员 ID，请使用「负责人 ID:<成员标识>」明确选择。")
     target_timezone = _digest_timezone(timezone_name)
@@ -665,14 +728,26 @@ def create_group_digest(
         reply = f"所选日期（{date_label}）没有本群已记录的消息，未生成摘要文件。"
         if target_timezone is None:
             reply += "日期时区未配置或无效，日期范围筛选仍按 Asia/Shanghai。"
+        if export_calendar:
+            reply += "\n已导出：0 条；跳过：0 条。没有可导出的明确日期，未生成日历文件。"
         return reply
 
     if selector:
+        owner_selection = _collect_owner_actions(
+            messages, selector, sender_id, known_names, member_ids, timezone_name,
+        )
         markdown = _render_owner_actions(
             group_id, start, end, messages, selector, sender_id, known_names, member_ids, timezone_name,
+            collected=owner_selection,
         )
+        todos = owner_selection[3]
     else:
-        markdown = render_markdown(group_id, start, end, messages, timezone_name=timezone_name)
+        todos = _collect_digest_todos(
+            messages, target_timezone, timezone_name, display_timezone=target_timezone or SHANGHAI,
+        )
+        markdown = render_markdown(
+            group_id, start, end, messages, timezone_name=timezone_name, todos=todos,
+        )
 
     group_label = re.sub(r"[^A-Za-z0-9._-]+", "_", group_id).strip("._-")[:48] or "group"
     group_hash = hashlib.sha256(group_id.encode("utf-8")).hexdigest()[:10]
@@ -683,4 +758,44 @@ def create_group_digest(
     filename = f"{group_label}-{group_hash}-{account_hash}-{start.isoformat()}-{end.isoformat()}-{generated_at}.md"
     destination = export_dir / filename
     destination.write_text(markdown, encoding="utf-8")
-    return f"{markdown}📄 Markdown 导出路径：{destination}"
+    reply = f"{markdown}📄 Markdown 导出路径：{destination}"
+    if not export_calendar:
+        return reply
+
+    calendar_export = render_todo_calendar(
+        (
+            CalendarTodo(
+                task=todo.task,
+                owner="、".join(todo.owners) or "未明确标注",
+                deadline=todo.deadlines[0] if len(todo.deadlines) == 1 else None,
+                source=todo.source,
+                evidence=todo.evidence,
+                message_id=todo.message_id,
+                received_at=todo.timestamp,
+                task_index=todo.task_index,
+            )
+            for todo in todos
+        ),
+        account_id=account_id,
+        group_id=group_id,
+        timezone_name=timezone_name,
+        generated_at=datetime.now(SHANGHAI),
+    )
+    reply += f"\n已导出：{calendar_export.exported_count} 条；跳过：{calendar_export.skipped_count} 条（无明确可用日期）。"
+    if calendar_export.exported_count == 0:
+        return reply + "没有可导出的明确日期，未生成日历文件。"
+
+    calendar_dir = Path(state_dir) / "group-calendars"
+    calendar_dir.mkdir(mode=0o700, parents=True, exist_ok=True)
+    if calendar_dir.is_symlink():
+        raise ValueError("日历导出目录不能是符号链接。")
+    os.chmod(calendar_dir, 0o700)
+    calendar_destination = calendar_dir / f"{filename.removesuffix('.md')}.ics"
+    descriptor = os.open(calendar_destination, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+    with os.fdopen(descriptor, "wb") as calendar_file:
+        calendar_file.write(calendar_export.content)
+    os.chmod(calendar_destination, 0o600)
+    return (
+        f"{reply}\n日历文件仅保存在本机私有目录，不生成公开链接或自动转发。"
+        f"\n📅 日历导出路径：{calendar_destination}"
+    )

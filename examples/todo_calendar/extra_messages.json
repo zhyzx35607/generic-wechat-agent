@@ -1,0 +1,18 @@
+[
+  {
+    "group_id": "first-run-synthetic-group",
+    "sender_id": "synthetic-member-a",
+    "message_id": "calendar-synthetic-undated-action",
+    "date": "2026-12-18",
+    "hour": 15,
+    "text": "行动项：确认演示交接说明。负责人：合成负责人甲。"
+  },
+  {
+    "group_id": "calendar-other-synthetic-group",
+    "sender_id": "synthetic-member-a",
+    "message_id": "calendar-synthetic-other-group-action",
+    "date": "2026-12-18",
+    "hour": 16,
+    "text": "行动项：核对另群独立检查项。负责人：合成负责人甲。期限：明天。"
+  }
+]

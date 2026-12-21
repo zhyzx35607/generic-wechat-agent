@@ -1,0 +1,4 @@
+$ python scripts/smoke_reply_quote_context.py
+通过：非目标群消息静默；目标群引用正文与 2 个 @ 对象进入上下文；固定回复已投递。边界：本地 iLink/G4WService 回放与离线固定回复，未验证模型理解或真实微信投递。
+
+EXIT_CODE=0

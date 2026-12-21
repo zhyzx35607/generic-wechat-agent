@@ -1,0 +1,4 @@
+evidence/*.patch -text whitespace=-blank-at-eol
+evidence/*.diff -text whitespace=-blank-at-eol
+evidence/**/*.ics -text whitespace=cr-at-eol
+evidence/**/*.txt -text whitespace=-blank-at-eol,-blank-at-eof

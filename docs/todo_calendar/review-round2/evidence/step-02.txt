@@ -1,0 +1,71 @@
+$ pip install -e '.[dev]'
+Looking in indexes: <本地包索引>/
+Obtaining file://<仓库根目录>
+  Installing build dependencies: started
+  Installing build dependencies: finished with status 'done'
+  Checking if build backend supports build_editable: started
+  Checking if build backend supports build_editable: finished with status 'done'
+  Getting requirements to build editable: started
+  Getting requirements to build editable: finished with status 'done'
+  Preparing editable metadata (pyproject.toml): started
+  Preparing editable metadata (pyproject.toml): finished with status 'done'
+Processing ./.tmp/todo-calendar-round2/wheelhouse/numpy-2.5.5-cp312-cp312-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl (from generic-wechat-agent==2.0.0)
+Processing ./.tmp/todo-calendar-round2/wheelhouse/requests-2.34.2-py3-none-any.whl (from generic-wechat-agent==2.0.0)
+Processing ./.tmp/todo-calendar-round2/wheelhouse/fastapi-0.115.14-py3-none-any.whl (from generic-wechat-agent==2.0.0)
+Processing ./.tmp/todo-calendar-round2/wheelhouse/uvicorn-0.58.0-py3-none-any.whl (from uvicorn[standard]>=0.30->generic-wechat-agent==2.0.0)
+Processing ./.tmp/todo-calendar-round2/wheelhouse/cryptography-51.0.1-cp311-abi3-manylinux_2_34_x86_64.whl (from generic-wechat-agent==2.0.0)
+Processing ./.tmp/todo-calendar-round2/wheelhouse/qrcode-8.3.1-py3-none-any.whl (from generic-wechat-agent==2.0.0)
+Processing ./.tmp/todo-calendar-round2/wheelhouse/pytest-9.2.0-py3-none-any.whl (from generic-wechat-agent==2.0.0)
+Processing ./.tmp/todo-calendar-round2/wheelhouse/pytest_asyncio-1.5.0-py3-none-any.whl (from generic-wechat-agent==2.0.0)
+Processing ./.tmp/todo-calendar-round2/wheelhouse/httpx-0.29.0-py3-none-any.whl (from generic-wechat-agent==2.0.0)
+Processing ./.tmp/todo-calendar-round2/wheelhouse/icalendar-7.3.3-py3-none-any.whl (from generic-wechat-agent==2.0.0)
+Processing ./.tmp/todo-calendar-round2/wheelhouse/ruff-0.17.8-py3-none-manylinux2014_x86_64.manylinux_2_17_x86_64.whl (from generic-wechat-agent==2.0.0)
+Processing ./.tmp/todo-calendar-round2/wheelhouse/starlette-0.46.2-py3-none-any.whl (from fastapi<0.116,>=0.115->generic-wechat-agent==2.0.0)
+Processing ./.tmp/todo-calendar-round2/wheelhouse/pydantic-2.14.4-py3-none-any.whl (from fastapi<0.116,>=0.115->generic-wechat-agent==2.0.0)
+Processing ./.tmp/todo-calendar-round2/wheelhouse/typing_extensions-4.16.0-py3-none-any.whl (from fastapi<0.116,>=0.115->generic-wechat-agent==2.0.0)
+Processing ./.tmp/todo-calendar-round2/wheelhouse/annotated_types-0.8.0-py3-none-any.whl (from pydantic!=1.8,!=1.8.1,!=2.0.0,!=2.0.1,!=2.1.0,<3.0.0,>=1.7.4->fastapi<0.116,>=0.115->generic-wechat-agent==2.0.0)
+Processing ./.tmp/todo-calendar-round2/wheelhouse/pydantic_core-2.50.5-cp312-cp312-manylinux2014_x86_64.manylinux_2_17_x86_64.whl (from pydantic!=1.8,!=1.8.1,!=2.0.0,!=2.0.1,!=2.1.0,<3.0.0,>=1.7.4->fastapi<0.116,>=0.115->generic-wechat-agent==2.0.0)
+Processing ./.tmp/todo-calendar-round2/wheelhouse/typing_inspection-0.4.5-py3-none-any.whl (from pydantic!=1.8,!=1.8.1,!=2.0.0,!=2.0.1,!=2.1.0,<3.0.0,>=1.7.4->fastapi<0.116,>=0.115->generic-wechat-agent==2.0.0)
+Processing ./.tmp/todo-calendar-round2/wheelhouse/anyio-4.16.0-py3-none-any.whl (from starlette<0.47.0,>=0.40.0->fastapi<0.116,>=0.115->generic-wechat-agent==2.0.0)
+Processing ./.tmp/todo-calendar-round2/wheelhouse/idna-3.22-py3-none-any.whl (from anyio<5,>=3.6.2->starlette<0.47.0,>=0.40.0->fastapi<0.116,>=0.115->generic-wechat-agent==2.0.0)
+Processing ./.tmp/todo-calendar-round2/wheelhouse/cffi-2.1.1-cp312-cp312-manylinux2014_x86_64.manylinux_2_17_x86_64.whl (from cryptography>=41->generic-wechat-agent==2.0.0)
+Processing ./.tmp/todo-calendar-round2/wheelhouse/pycparser-3.12-py3-none-any.whl (from cffi>=2.0.0->cryptography>=41->generic-wechat-agent==2.0.0)
+Processing ./.tmp/todo-calendar-round2/wheelhouse/certifi-2026.11.20-py3-none-any.whl (from httpx>=0.27->generic-wechat-agent==2.0.0)
+Processing ./.tmp/todo-calendar-round2/wheelhouse/httpcore-1.0.9-py3-none-any.whl (from httpx>=0.27->generic-wechat-agent==2.0.0)
+Processing ./.tmp/todo-calendar-round2/wheelhouse/h11-0.16.0-py3-none-any.whl (from httpcore==1.*->httpx>=0.27->generic-wechat-agent==2.0.0)
+Processing ./.tmp/todo-calendar-round2/wheelhouse/python_dateutil-4.0.0-py3-none-any.whl (from icalendar>=6.1->generic-wechat-agent==2.0.0)
+Processing ./.tmp/todo-calendar-round2/wheelhouse/tzdata-2026.6-py2.py3-none-any.whl (from icalendar>=6.1->generic-wechat-agent==2.0.0)
+Processing ./.tmp/todo-calendar-round2/wheelhouse/iniconfig-2.3.1-py3-none-any.whl (from pytest>=8.0->generic-wechat-agent==2.0.0)
+Processing ./.tmp/todo-calendar-round2/wheelhouse/packaging-26.4-py3-none-any.whl (from pytest>=8.0->generic-wechat-agent==2.0.0)
+Processing ./.tmp/todo-calendar-round2/wheelhouse/pluggy-1.7.0-py3-none-any.whl (from pytest>=8.0->generic-wechat-agent==2.0.0)
+Processing ./.tmp/todo-calendar-round2/wheelhouse/pygments-2.21.0-py3-none-any.whl (from pytest>=8.0->generic-wechat-agent==2.0.0)
+Processing ./.tmp/todo-calendar-round2/wheelhouse/charset_normalizer-3.5.3-cp312-cp312-manylinux1_x86_64.manylinux_2_28_x86_64.manylinux_2_5_x86_64.whl (from requests>=2.31->generic-wechat-agent==2.0.0)
+Processing ./.tmp/todo-calendar-round2/wheelhouse/urllib3-2.8.1-py3-none-any.whl (from requests>=2.31->generic-wechat-agent==2.0.0)
+Processing ./.tmp/todo-calendar-round2/wheelhouse/click-8.5.1-py3-none-any.whl (from uvicorn>=0.30->uvicorn[standard]>=0.30->generic-wechat-agent==2.0.0)
+Processing ./.tmp/todo-calendar-round2/wheelhouse/httptools-0.9.0-cp312-cp312-manylinux1_x86_64.manylinux_2_28_x86_64.manylinux_2_5_x86_64.whl (from uvicorn[standard]>=0.30->generic-wechat-agent==2.0.0)
+Processing ./.tmp/todo-calendar-round2/wheelhouse/python_dotenv-1.2.4-py3-none-any.whl (from uvicorn[standard]>=0.30->generic-wechat-agent==2.0.0)
+Processing ./.tmp/todo-calendar-round2/wheelhouse/pyyaml-6.0.5-cp312-cp312-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl (from uvicorn[standard]>=0.30->generic-wechat-agent==2.0.0)
+Processing ./.tmp/todo-calendar-round2/wheelhouse/uvloop-0.24.0-cp312-cp312-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl (from uvicorn[standard]>=0.30->generic-wechat-agent==2.0.0)
+Processing ./.tmp/todo-calendar-round2/wheelhouse/watchfiles-1.3.0-cp310-abi3-manylinux_2_17_x86_64.manylinux2014_x86_64.whl (from uvicorn[standard]>=0.30->generic-wechat-agent==2.0.0)
+Processing ./.tmp/todo-calendar-round2/wheelhouse/websockets-17.4-cp312-cp312-manylinux1_x86_64.manylinux_2_28_x86_64.manylinux_2_5_x86_64.whl (from uvicorn[standard]>=0.30->generic-wechat-agent==2.0.0)
+Building wheels for collected packages: generic-wechat-agent
+  Building editable for generic-wechat-agent (pyproject.toml): started
+  Building editable for generic-wechat-agent (pyproject.toml): finished with status 'done'
+  <临时目录>/pip-build-env-nd_sf8ij/overlay/lib/python3.12/site-packages/setuptools/command/editable_wheel.py:354: BuildBackendWarning: Editable installation.
+  !!
+  
+          ********************************************************************************
+          Please be careful with folders in your working directory with the same
+          name as your package as they may take precedence during imports.
+          ********************************************************************************
+  
+  !!
+    with strategy, WheelFile(wheel_path, "w") as wheel_obj:
+  Created wheel for generic-wechat-agent: filename=generic_wechat_agent-2.0.0-0.editable-py3-none-any.whl size=37924 sha256=59681403e03a478c633b1e1134ffefeae0bb8fb7d49f30ab4799d9e9d6d837cf
+  Stored in directory: <临时目录>/pip-ephem-wheel-cache-jgpubn34/wheels/57/54/c1/0162fc8d3a0b3fcfc2a9e479b616f24284993e64b884da8b32
+Successfully built generic-wechat-agent
+Installing collected packages: websockets, uvloop, urllib3, tzdata, typing-extensions, ruff, qrcode, pyyaml, python-dotenv, pygments, pycparser, pluggy, packaging, numpy, iniconfig, idna, httptools, h11, click, charset_normalizer, certifi, annotated-types, uvicorn, typing-inspection, requests, python-dateutil, pytest, pydantic-core, httpcore, cffi, anyio, watchfiles, starlette, pytest-asyncio, pydantic, icalendar, httpx, cryptography, fastapi, generic-wechat-agent
+
+Successfully installed annotated-types-0.8.0 anyio-4.16.0 certifi-2026.11.20 cffi-2.1.1 charset_normalizer-3.5.3 click-8.5.1 cryptography-51.0.1 fastapi-0.115.14 generic-wechat-agent-2.0.0 h11-0.16.0 httpcore-1.0.9 httptools-0.9.0 httpx-0.29.0 icalendar-7.3.3 idna-3.22 iniconfig-2.3.1 numpy-2.5.5 packaging-26.4 pluggy-1.7.0 pycparser-3.12 pydantic-2.14.4 pydantic-core-2.50.5 pygments-2.21.0 pytest-9.2.0 pytest-asyncio-1.5.0 python-dateutil-4.0.0 python-dotenv-1.2.4 pyyaml-6.0.5 qrcode-8.3.1 requests-2.34.2 ruff-0.17.8 starlette-0.46.2 typing-extensions-4.16.0 typing-inspection-0.4.5 tzdata-2026.6 urllib3-2.8.1 uvicorn-0.58.0 uvloop-0.24.0 watchfiles-1.3.0 websockets-17.4
+
+EXIT_CODE=0

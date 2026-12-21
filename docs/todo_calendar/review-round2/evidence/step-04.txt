@@ -1,0 +1,4 @@
+$ python tools/check_public_tree.py
+Public checkout gate: 0 findings
+
+EXIT_CODE=0

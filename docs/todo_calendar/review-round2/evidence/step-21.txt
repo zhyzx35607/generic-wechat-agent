@@ -1,0 +1,19 @@
+$ python scripts/smoke_wechat_action_markdown_export.py
+{
+  "default": {
+    "messageCount": 7,
+    "defaultSummaryVerified": true
+  },
+  "filteredExport": {
+    "exportedItemCount": 2,
+    "rawEvidenceVerified": true
+  },
+  "emptyResults": {
+    "emptyOwnerAndDateResultsVerified": true
+  },
+  "validation": {
+    "invalidArgumentsRejectedBeforeReplay": true
+  }
+}
+
+EXIT_CODE=0

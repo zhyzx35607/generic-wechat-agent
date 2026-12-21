@@ -1,0 +1,41 @@
+BEGIN:VCALENDAR
+VERSION:2.0
+PRODID:-//G4W//群待办日历//ZH
+CALSCALE:GREGORIAN
+BEGIN:VEVENT
+UID:48d7d913e2083c6899373a9ff8e06f0c01c983e03d381d231936c8284b7e8bd3@g4w.lo
+ cal
+DTSTAMP:20261221T181929Z
+DTSTART;VALUE=DATE:20261219
+DTEND;VALUE=DATE:20261220
+SUMMARY:整理支付迁移检查表
+DESCRIPTION:负责人：合成负责人甲\n来源：2026-12-18 09:00:00 ·
+  synthetic-member-b · 消息 ID：`first-run-action-002`\n消息 ID：fir
+ st-run-action-002\n原文证据：\n行动项：整理支付迁移检查
+ 表。负责人：合成负责人甲。期限：明天。
+END:VEVENT
+BEGIN:VEVENT
+UID:c09629d87e1a854137e0bef8e599768569c738bf4fc0ee8914a72f179dd0fc28@g4w.lo
+ cal
+DTSTAMP:20261221T181929Z
+DTSTART;VALUE=DATE:20261220
+DTEND;VALUE=DATE:20261221
+SUMMARY:复核数据回滚步骤
+DESCRIPTION:负责人：合成负责人乙\n来源：2026-12-18 10:00:00 ·
+  synthetic-member-a · 消息 ID：`first-run-action-003`\n消息 ID：fir
+ st-run-action-003\n原文证据：\n行动项：复核数据回滚步骤
+ 。负责人：合成负责人乙。期限：后天。
+END:VEVENT
+BEGIN:VEVENT
+UID:f300771f755e59d57b783ff3d032a1375db71ab6477241e61788987cf0ee0157@g4w.lo
+ cal
+DTSTAMP:20261221T181929Z
+DTSTART;VALUE=DATE:20261221
+DTEND;VALUE=DATE:20261222
+SUMMARY:提交灰度验收记录
+DESCRIPTION:负责人：合成负责人甲\n来源：2026-12-18 13:00:00 ·
+  synthetic-member-c · 消息 ID：`first-run-action-005`\n消息 ID：fir
+ st-run-action-005\n原文证据：\n行动项：提交灰度验收记录
+ 。负责人：合成负责人甲。期限：大后天。
+END:VEVENT
+END:VCALENDAR

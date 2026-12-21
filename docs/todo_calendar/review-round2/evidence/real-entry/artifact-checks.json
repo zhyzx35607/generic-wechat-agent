@@ -1,0 +1,87 @@
+{
+  "auditedAtUtc": "2026-12-21T18:24:42.501073+00:00",
+  "reviewedCommit": "4a02eff02fefeacef8e39d2f988bc381c4839c81",
+  "independentReader": "icalendar 7.3.3",
+  "defaultCommandCreatesNoCalendar": true,
+  "unfilteredAndOwnerFilteredSkipExactlyOneUndatedTodo": true,
+  "files": [
+    {
+      "file": "unfiltered.ics",
+      "sha256": "483732b1ade9fe455c1a21cace44ddfa009597c4463611998443a6c23e6fe3aa",
+      "eventCount": 3,
+      "crlfOnly": true,
+      "maximumPhysicalLineOctets": 75,
+      "allPhysicalLinesValidUtf8": true,
+      "descriptionNewlinesAndOriginalEvidenceRoundTripExact": true,
+      "events": [
+        {
+          "title": "整理支付迁移检查表",
+          "sourceMessageId": "first-run-action-002",
+          "sourceSenderId": "synthetic-member-b",
+          "sourceLocalTimestamp": "2026-12-18 09:00:00",
+          "sourceTimezone": "Asia/Shanghai",
+          "start": "2026-12-19",
+          "exclusiveEnd": "2026-12-20",
+          "descriptionRoundTripExact": true,
+          "decodedDescription": "负责人：合成负责人甲\n来源：2026-12-18 09:00:00 · synthetic-member-b · 消息 ID：`first-run-action-002`\n消息 ID：first-run-action-002\n原文证据：\n行动项：整理支付迁移检查表。负责人：合成负责人甲。期限：明天。"
+        },
+        {
+          "title": "复核数据回滚步骤",
+          "sourceMessageId": "first-run-action-003",
+          "sourceSenderId": "synthetic-member-a",
+          "sourceLocalTimestamp": "2026-12-18 10:00:00",
+          "sourceTimezone": "Asia/Shanghai",
+          "start": "2026-12-20",
+          "exclusiveEnd": "2026-12-21",
+          "descriptionRoundTripExact": true,
+          "decodedDescription": "负责人：合成负责人乙\n来源：2026-12-18 10:00:00 · synthetic-member-a · 消息 ID：`first-run-action-003`\n消息 ID：first-run-action-003\n原文证据：\n行动项：复核数据回滚步骤。负责人：合成负责人乙。期限：后天。"
+        },
+        {
+          "title": "提交灰度验收记录",
+          "sourceMessageId": "first-run-action-005",
+          "sourceSenderId": "synthetic-member-c",
+          "sourceLocalTimestamp": "2026-12-18 13:00:00",
+          "sourceTimezone": "Asia/Shanghai",
+          "start": "2026-12-21",
+          "exclusiveEnd": "2026-12-22",
+          "descriptionRoundTripExact": true,
+          "decodedDescription": "负责人：合成负责人甲\n来源：2026-12-18 13:00:00 · synthetic-member-c · 消息 ID：`first-run-action-005`\n消息 ID：first-run-action-005\n原文证据：\n行动项：提交灰度验收记录。负责人：合成负责人甲。期限：大后天。"
+        }
+      ]
+    },
+    {
+      "file": "sample.ics",
+      "sha256": "1c684ade7b2e485dc8894a1b6b3b009b48d2b774212014028ced31255c660e19",
+      "eventCount": 2,
+      "crlfOnly": true,
+      "maximumPhysicalLineOctets": 75,
+      "allPhysicalLinesValidUtf8": true,
+      "descriptionNewlinesAndOriginalEvidenceRoundTripExact": true,
+      "events": [
+        {
+          "title": "整理支付迁移检查表",
+          "sourceMessageId": "first-run-action-002",
+          "sourceSenderId": "synthetic-member-b",
+          "sourceLocalTimestamp": "2026-12-18 09:00:00",
+          "sourceTimezone": "Asia/Shanghai",
+          "start": "2026-12-19",
+          "exclusiveEnd": "2026-12-20",
+          "descriptionRoundTripExact": true,
+          "decodedDescription": "负责人：合成负责人甲\n来源：2026-12-18 09:00:00 · synthetic-member-b · 消息 ID：`first-run-action-002`\n消息 ID：first-run-action-002\n原文证据：\n行动项：整理支付迁移检查表。负责人：合成负责人甲。期限：明天。"
+        },
+        {
+          "title": "提交灰度验收记录",
+          "sourceMessageId": "first-run-action-005",
+          "sourceSenderId": "synthetic-member-c",
+          "sourceLocalTimestamp": "2026-12-18 13:00:00",
+          "sourceTimezone": "Asia/Shanghai",
+          "start": "2026-12-21",
+          "exclusiveEnd": "2026-12-22",
+          "descriptionRoundTripExact": true,
+          "decodedDescription": "负责人：合成负责人甲\n来源：2026-12-18 13:00:00 · synthetic-member-c · 消息 ID：`first-run-action-005`\n消息 ID：first-run-action-005\n原文证据：\n行动项：提交灰度验收记录。负责人：合成负责人甲。期限：大后天。"
+        }
+      ]
+    }
+  ],
+  "boundary": "审查正式入口保存的合成样例；真实服务目录权限由现有自动化测试验证，样例拷贝的权限不冒充服务目录权限；不代表手机端导入结果。"
+}

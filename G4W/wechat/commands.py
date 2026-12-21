@@ -42,7 +42,7 @@ COMMAND_GROUPS = [
     ("👥", "群聊配置", [
         ("🔔", "/群唤醒 status|mention|reply|keyword <词1,词2>|always|off", "查看或设置当前群的唤醒方式（请由群管理员使用）"),
         ("🗳️", "/投票 <问题> <选项一>｜<选项二> | /投票 <编号> [选项]", "创建群投票、投票或查看结果"),
-        ("📝", "/群摘要 YYYY-MM-DD [YYYY-MM-DD] [负责人 自己|ID:<成员标识>|姓名:<姓名>] [回查 <编号>]", "查看已记录的群聊摘要或筛选待办，并按编号回查原文与相邻消息"),
+        ("📝", "/群摘要 YYYY-MM-DD [YYYY-MM-DD] [负责人 自己|ID:<成员标识>|姓名:<姓名>] [回查 <编号> | 导出日历]", "查看群摘要、筛选待办、按编号回查来源，或显式导出本地 .ics 日历"),
         ("🔎", "/群搜 <关键词> YYYY-MM-DD [YYYY-MM-DD]", "搜索当前群指定日期范围内已记录的消息"),
     ]),
     ("⚡️", "能力", [
@@ -77,6 +77,12 @@ def help_text() -> str:
     for group_emoji, group_name, commands in COMMAND_GROUPS:
         lines.extend(["", f"{group_emoji} 【{group_name}】"])
         lines.extend(f"  {emoji} {command} - {summary}" for emoji, command, summary in commands)
+    lines.extend([
+        "", "📅 群待办日历示例：",
+        "  /群摘要 2026-12-18 负责人 姓名:合成负责人甲 导出日历",
+        "  沿用当前群、日期和负责人筛选，仅导出期限明确的待办；不猜测日期，也不会自动转发。",
+        "  不加「导出日历」仍按原方式生成摘要；日历导出与「回查」不能同时使用。",
+    ])
     return "\n".join(lines)
 
 

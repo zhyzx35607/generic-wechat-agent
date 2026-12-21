@@ -1,0 +1,196 @@
+STARTED_AT_UTC=2026-12-21T18:24:33.909342+00:00
+
+从仓库根目录执行；Python 环境已按工作流安装项目及 dev 依赖。下列 heredoc 可直接复现审计。
+
+$ python - <<'PY'
+import hashlib
+import json
+from pathlib import Path
+import re
+import subprocess
+
+
+root = Path.cwd()
+evidence = root / "docs/todo_calendar/review-round2/evidence"
+
+
+def git(*arguments):
+    return subprocess.check_output(["git", *arguments])
+
+
+commit = git("rev-parse", "4a02eff").decode().strip()
+parent = git("rev-parse", "4a02eff^").decode().strip()
+test_paths = git("ls-tree", "-r", "--name-only", parent, "tests").decode().splitlines()
+lines = ["path\tparent_blob\tcommit_blob\tunchanged"]
+for relative in test_paths:
+    previous = git("rev-parse", f"{parent}:{relative}").decode().strip()
+    current = git("rev-parse", f"{commit}:{relative}").decode().strip()
+    assert previous == current, relative
+    lines.append(f"{relative}\t{previous}\t{current}\ttrue")
+(evidence / "tests-preservation.tsv").write_text("\n".join(lines) + "\n", encoding="utf-8")
+
+patch = git("diff", "--no-ext-diff", "--no-renames", "--full-index", parent, commit)
+assert patch == (evidence / "commit-4a02eff.patch").read_bytes()
+restricted = git("diff", "--no-ext-diff", "--no-renames", "--full-index", parent, commit,
+                 "--", ".github/workflows", "tests", "pyproject.toml")
+assert restricted == (evidence / "tests-and-ci.diff").read_bytes()
+
+pattern = r"^      - run: (.+)$"
+old_commands = re.findall(pattern, git("show", f"{parent}:.github/workflows/ci.yml").decode(), re.MULTILINE)
+new_commands = re.findall(pattern, git("show", f"{commit}:.github/workflows/ci.yml").decode(), re.MULTILINE)
+added = [command for command in new_commands if command not in old_commands]
+assert added == ["python scripts/smoke_wechat_todo_calendar.py"]
+assert [command for command in new_commands if command in old_commands] == old_commands
+new_tests = git("diff", "--name-only", "--diff-filter=A", parent, commit, "--", "tests").decode().splitlines()
+changed_old_tests = git("diff", "--name-only", "--diff-filter=MD", parent, commit, "--", "tests").decode().splitlines()
+assert not changed_old_tests
+result = {
+    "commit": commit,
+    "parent": parent,
+    "fullPatchCommand": "git diff --no-ext-diff --no-renames --full-index 4a02eff^ 4a02eff",
+    "fullPatchByteIdentical": True,
+    "fullPatchSha256": hashlib.sha256(patch).hexdigest(),
+    "testsAndCiDiffByteIdentical": True,
+    "existingTestFileCount": len(test_paths),
+    "existingTestBlobsUnchanged": True,
+    "modifiedOrDeletedExistingTests": changed_old_tests,
+    "addedTests": new_tests,
+    "previousWorkflowCommands": len(old_commands),
+    "workflowCommands": len(new_commands),
+    "previousWorkflowCommandsPreservedInOrder": True,
+    "addedWorkflowCommands": added,
+    "round2Scope": "仅补交审查文档和执行证据，不改产品、工作流或测试代码",
+}
+(evidence / "commit-audit.json").write_text(json.dumps(result, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+print(json.dumps(result, ensure_ascii=False, indent=2))
+PY
+{
+  "commit": "4a02eff02fefeacef8e39d2f988bc381c4839c81",
+  "parent": "9dddfcaec9c39595d87407eecea9448541da93f2",
+  "fullPatchCommand": "git diff --no-ext-diff --no-renames --full-index 4a02eff^ 4a02eff",
+  "fullPatchByteIdentical": true,
+  "fullPatchSha256": "e720ece12b5906a80177734bdd4f3969cde0c10b42cb9778f32c67580cb51e93",
+  "testsAndCiDiffByteIdentical": true,
+  "existingTestFileCount": 81,
+  "existingTestBlobsUnchanged": true,
+  "modifiedOrDeletedExistingTests": [],
+  "addedTests": [
+    "tests/test_demo_todo_calendar.py",
+    "tests/test_todo_calendar_serialization.py",
+    "tests/test_wechat_calendar_entry.py",
+    "tests/test_wechat_todo_calendar.py",
+    "tests/test_wechat_todo_calendar_smoke.py"
+  ],
+  "previousWorkflowCommands": 30,
+  "workflowCommands": 31,
+  "previousWorkflowCommandsPreservedInOrder": true,
+  "addedWorkflowCommands": [
+    "python scripts/smoke_wechat_todo_calendar.py"
+  ],
+  "round2Scope": "仅补交审查文档和执行证据，不改产品、工作流或测试代码"
+}
+
+EXIT_CODE=0
+
+$ python - <<'PY'
+from datetime import date, datetime, timedelta, timezone
+from importlib.metadata import version
+import hashlib
+import json
+from pathlib import Path
+import subprocess
+
+from icalendar import Calendar
+
+
+root = Path.cwd()
+evidence = root / "docs/todo_calendar/review-round2/evidence/real-entry"
+fixtures = json.loads((root / "examples/group_todo_demo/messages.json").read_text())
+sources = {message["message_id"]: message for message in fixtures}
+expected = {
+    "整理支付迁移检查表": ("first-run-action-002", "合成负责人甲", date(2026, 12, 19)),
+    "复核数据回滚步骤": ("first-run-action-003", "合成负责人乙", date(2026, 12, 20)),
+    "提交灰度验收记录": ("first-run-action-005", "合成负责人甲", date(2026, 12, 21)),
+}
+files = []
+for filename, titles in (
+    ("unfiltered.ics", set(expected)),
+    ("sample.ics", {"整理支付迁移检查表", "提交灰度验收记录"}),
+):
+    payload = (evidence / filename).read_bytes()
+    physical_lines = payload.split(b"\r\n")
+    assert payload.endswith(b"\r\n")
+    assert b"\r" not in payload.replace(b"\r\n", b"")
+    assert b"\n" not in payload.replace(b"\r\n", b"")
+    assert max(map(len, physical_lines)) <= 75
+    for physical_line in physical_lines:
+        physical_line.decode("utf-8")
+    calendar = Calendar.from_ical(payload)
+    assert not calendar.errors
+    events = calendar.walk("VEVENT")
+    assert {str(event["SUMMARY"]) for event in events} == titles
+    records = []
+    for event in events:
+        assert not event.errors
+        title = str(event["SUMMARY"])
+        message_id, owner, start = expected[title]
+        source = sources[message_id]
+        source_stamp = f"{source['date']} {source['hour']:02d}:00:00"
+        source_label = f"{source_stamp} · {source['sender_id']} · 消息 ID：`{message_id}`"
+        description = str(event["DESCRIPTION"])
+        expected_description = (
+            f"负责人：{owner}\n来源：{source_label}"
+            f"\n消息 ID：{message_id}\n原文证据：\n{source['text']}"
+        )
+        assert description == expected_description
+        assert b"\\n" in payload
+        assert type(event.decoded("DTSTART")) is date
+        assert type(event.decoded("DTEND")) is date
+        assert event.decoded("DTSTART") == start
+        assert event.decoded("DTEND") == start + timedelta(days=1)
+        assert event["DTSTART"].params["VALUE"] == "DATE"
+        assert event["DTEND"].params["VALUE"] == "DATE"
+        records.append({
+            "title": title,
+            "sourceMessageId": message_id,
+            "sourceSenderId": source["sender_id"],
+            "sourceLocalTimestamp": source_stamp,
+            "sourceTimezone": "Asia/Shanghai",
+            "start": start.isoformat(),
+            "exclusiveEnd": (start + timedelta(days=1)).isoformat(),
+            "descriptionRoundTripExact": True,
+            "decodedDescription": description,
+        })
+    files.append({
+        "file": filename,
+        "sha256": hashlib.sha256(payload).hexdigest(),
+        "eventCount": len(events),
+        "crlfOnly": True,
+        "maximumPhysicalLineOctets": max(map(len, physical_lines)),
+        "allPhysicalLinesValidUtf8": True,
+        "descriptionNewlinesAndOriginalEvidenceRoundTripExact": True,
+        "events": records,
+    })
+
+result = json.loads((evidence / "result.json").read_text())
+default, unfiltered, filtered = result["commands"]
+assert default["calendarCount"] == 0
+assert (unfiltered["eventCount"], filtered["eventCount"]) == (3, 2)
+assert unfiltered["skippedUndatedCount"] == filtered["skippedUndatedCount"] == 1
+output = {
+    "auditedAtUtc": datetime.now(timezone.utc).isoformat(),
+    "reviewedCommit": subprocess.check_output(["git", "rev-parse", "4a02eff"], text=True).strip(),
+    "independentReader": f"icalendar {version('icalendar')}",
+    "defaultCommandCreatesNoCalendar": True,
+    "unfilteredAndOwnerFilteredSkipExactlyOneUndatedTodo": True,
+    "files": files,
+    "boundary": "审查正式入口保存的合成样例；真实服务目录权限由现有自动化测试验证，样例拷贝的权限不冒充服务目录权限；不代表手机端导入结果。",
+}
+(evidence / "artifact-checks.json").write_text(
+    json.dumps(output, ensure_ascii=False, indent=2) + "\n", encoding="utf-8",
+)
+print(f"实际 ICS 独立解析通过：{len(files)} 个文件，共 {sum(item['eventCount'] for item in files)} 个事件；来源、原文及换行逐字匹配。")
+PY
+实际 ICS 独立解析通过：2 个文件，共 5 个事件；来源、原文及换行逐字匹配。
+
+EXIT_CODE=0
