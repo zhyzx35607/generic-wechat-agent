@@ -1,0 +1,50 @@
+CHECKED_AT_UTC=2026-12-21T18:44:15.913342+00:00
+
+PASS：31/31 条 workflow run 命令原文、原序及全 0 退出码，与逐条和合并日志一致。
+
+PASS：pytest 807 passed；长程评估 100/100 场景通过；正式业务入口冒烟退出码 0。
+
+PASS：完整补丁逐字节一致；本轮没有产品、工作流或测试代码差异。
+
+SHA256(commit-4a02eff.patch)=e720ece12b5906a80177734bdd4f3969cde0c10b42cb9778f32c67580cb51e93
+
+$ python tools/check_public_tree.py
+Public checkout gate: 0 findings
+EXIT_CODE=0
+
+$ git diff --check
+EXIT_CODE=0
+
+$ git diff --cached --check
+EXIT_CODE=0
+
+$ git check-attr text whitespace -- docs/todo_calendar/review-round2/evidence/commit-4a02eff.patch docs/todo_calendar/review-round2/evidence/real-entry/sample.ics docs/todo_calendar/review-round2/evidence/workflow-ci.txt G4W/wechat/todo_calendar.py tests/test_wechat_calendar_entry.py
+docs/todo_calendar/review-round2/evidence/commit-4a02eff.patch: text: unset
+docs/todo_calendar/review-round2/evidence/commit-4a02eff.patch: whitespace: -blank-at-eol
+docs/todo_calendar/review-round2/evidence/real-entry/sample.ics: text: unset
+docs/todo_calendar/review-round2/evidence/real-entry/sample.ics: whitespace: cr-at-eol
+docs/todo_calendar/review-round2/evidence/workflow-ci.txt: text: unset
+docs/todo_calendar/review-round2/evidence/workflow-ci.txt: whitespace: -blank-at-eol,-blank-at-eof
+G4W/wechat/todo_calendar.py: text: unspecified
+G4W/wechat/todo_calendar.py: whitespace: unspecified
+tests/test_wechat_calendar_entry.py: text: unspecified
+tests/test_wechat_calendar_entry.py: whitespace: unspecified
+EXIT_CODE=0
+
+原始完整补丁保留父提交已存在的公开临时目录演示命令；仅对此文件该条公开示例作精确例外，未整体跳过任何文件或凭据规则。
+
+PASS：55 个新增审查文件的非示例绝对路径、URL 凭据、微信 app ID 形式及私钥残留扫描均为 0。
+
+$ gitleaks detect --no-git --source <仓库根目录>/docs/todo_calendar/review-round2 --redact --no-banner --report-format json --report-path <仓库根目录>/.tmp/todo-calendar-round2/gitleaks-new-evidence.json
+6:44PM INF scan completed in 5.09s
+6:44PM INF no leaks found
+EXIT_CODE=0
+
+PASS：本轮新增审查目录的独立 Gitleaks 扫描原始退出码 0、0 命中。
+
+$ gitleaks detect --no-git --source <仓库根目录>/.tmp/todo-calendar-round2/public-tree-whwn1hov --redact --no-banner --report-format json --report-path <仓库根目录>/.tmp/todo-calendar-round2/gitleaks-report.json
+6:45PM INF scan completed in 26.3s
+6:45PM WRN leaks found: 4
+EXIT_CODE=1
+
+PASS：Gitleaks 扫描 614 个公开文件，原始退出码 1、命中 4 处；均为父提交逐字未变的合成消息 ID 或备注查找词，逐项来源核验后 4 处误报、0 处待处理；未加忽略名单、baseline 或修改扫描规则。详见 secret-scan-review.json。

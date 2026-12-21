@@ -1,0 +1,4 @@
+$ python scripts/smoke_wechat_group_poll.py
+PASS: group poll create, vote, duplicate refusal, results, and scope isolation
+
+EXIT_CODE=0

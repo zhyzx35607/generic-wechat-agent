@@ -1,0 +1,25 @@
+{
+  "commit": "4a02eff02fefeacef8e39d2f988bc381c4839c81",
+  "parent": "9dddfcaec9c39595d87407eecea9448541da93f2",
+  "fullPatchCommand": "git diff --no-ext-diff --no-renames --full-index 4a02eff^ 4a02eff",
+  "fullPatchByteIdentical": true,
+  "fullPatchSha256": "e720ece12b5906a80177734bdd4f3969cde0c10b42cb9778f32c67580cb51e93",
+  "testsAndCiDiffByteIdentical": true,
+  "existingTestFileCount": 81,
+  "existingTestBlobsUnchanged": true,
+  "modifiedOrDeletedExistingTests": [],
+  "addedTests": [
+    "tests/test_demo_todo_calendar.py",
+    "tests/test_todo_calendar_serialization.py",
+    "tests/test_wechat_calendar_entry.py",
+    "tests/test_wechat_todo_calendar.py",
+    "tests/test_wechat_todo_calendar_smoke.py"
+  ],
+  "previousWorkflowCommands": 30,
+  "workflowCommands": 31,
+  "previousWorkflowCommandsPreservedInOrder": true,
+  "addedWorkflowCommands": [
+    "python scripts/smoke_wechat_todo_calendar.py"
+  ],
+  "round2Scope": "仅补交审查文档和执行证据，不改产品、工作流或测试代码"
+}

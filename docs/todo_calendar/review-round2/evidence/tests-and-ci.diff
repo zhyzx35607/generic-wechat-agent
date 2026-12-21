@@ -1,0 +1,803 @@
+diff --git a/.github/workflows/ci.yml b/.github/workflows/ci.yml
+index 5e4b84870dc6edf66541623da99cba51208a7873..1ceba33d0a6e8fecfd10bfe8b15b1bff32832057 100644
+--- a/.github/workflows/ci.yml
++++ b/.github/workflows/ci.yml
+@@ -27,6 +27,7 @@ jobs:
+       - run: python scripts/smoke_wechat_group_poll.py
+       - run: python scripts/smoke_wechat_first_try.py
+       - run: python scripts/smoke_wechat_first_run_demo.py
++      - run: python scripts/smoke_wechat_todo_calendar.py
+       - run: python scripts/smoke_conversation_followup.py
+       - run: python scripts/smoke_conversation_export.py
+       - run: python scripts/smoke_conversation_markdown_export.py
+diff --git a/pyproject.toml b/pyproject.toml
+index 1e3de08860e6d5aee5a66b782f3bba46311ec6a0..b3495f3ecdf72bd99a5dd901db3508646fa5b7ab 100644
+--- a/pyproject.toml
++++ b/pyproject.toml
+@@ -23,6 +23,7 @@ dev = [
+     "pytest>=8.0",
+     "pytest-asyncio>=0.23",
+     "httpx>=0.27",
++    "icalendar>=6.1",
+     "ruff>=0.11",
+ ]
+ 
+diff --git a/tests/test_demo_todo_calendar.py b/tests/test_demo_todo_calendar.py
+new file mode 100644
+index 0000000000000000000000000000000000000000..67c9da740e97be586f3ffe2450c7bba230441215
+--- /dev/null
++++ b/tests/test_demo_todo_calendar.py
+@@ -0,0 +1,181 @@
++import importlib
++import os
++from pathlib import Path
++import sys
++from types import SimpleNamespace
++
++import pytest
++
++
++ROOT = Path(__file__).resolve().parents[1]
++
++
++@pytest.fixture
++def demo_modules(monkeypatch):
++    monkeypatch.syspath_prepend(str(ROOT / "scripts"))
++    actions = importlib.import_module("demo_wechat_actions")
++    wrapper = importlib.import_module("demo_group_todos")
++    return actions, wrapper
++
++
++def _messages(*, deadline=True):
++    task = "行动项：整理本地演示检查表。负责人：合成负责人甲。"
++    if deadline:
++        task += "期限：明天。"
++    return [{
++        "message_id": "demo-calendar-task",
++        "group_id": "demo-calendar-group",
++        "sender_id": "demo-calendar-sender",
++        "text": task,
++        "date": "2026-12-18",
++        "hour": 9,
++    }]
++
++
++def test_replay_exports_only_after_explicit_calendar_request(tmp_path, demo_modules):
++    actions, _wrapper = demo_modules
++    ordinary_root = tmp_path / "ordinary"
++    ordinary = actions.replay(ordinary_root, _messages())
++
++    assert "calendarCommand" not in ordinary
++    assert "calendarReply" not in ordinary
++    assert "calendarExport" not in ordinary
++    assert not list((ordinary_root / "state").rglob("*.ics"))
++
++    calendar_root = tmp_path / "calendar"
++    destination = tmp_path / "artifacts" / "todos.ics"
++    exported = actions.replay(
++        calendar_root,
++        _messages(),
++        owner="姓名:合成负责人甲",
++        export_calendar=destination,
++    )
++
++    assert exported["calendarCommand"] == (
++        "/群摘要 2026-12-18 2026-12-18 负责人 姓名:合成负责人甲 导出日历"
++    )
++    assert "已导出：1 条" in exported["calendarReply"]
++    assert exported["calendarExport"] == {"path": str(destination.resolve()), "eventCount": 1}
++    service_exports = list((calendar_root / "state").rglob("*.ics"))
++    assert len(service_exports) == 1
++    assert destination.read_bytes() == service_exports[0].read_bytes()
++
++
++def test_replay_with_no_clear_deadline_leaves_calendar_destination_untouched(
++    tmp_path, demo_modules,
++):
++    actions, _wrapper = demo_modules
++    root = tmp_path / "calendar"
++    destination = tmp_path / "existing.ics"
++    destination.write_bytes(b"keep existing calendar")
++
++    exported = actions.replay(root, _messages(deadline=False), export_calendar=destination)
++
++    assert exported["calendarExport"] == {"path": None, "eventCount": 0}
++    assert "已导出：0 条；跳过：1 条" in exported["calendarReply"]
++    assert "未生成日历文件" in exported["calendarReply"]
++    assert destination.read_bytes() == b"keep existing calendar"
++    assert not list((root / "state").rglob("*.ics"))
++
++
++def test_action_demo_rejects_calendar_output_aliasing_input(
++    tmp_path, monkeypatch, capsys, demo_modules,
++):
++    actions, _wrapper = demo_modules
++    input_path = tmp_path / "messages.json"
++    input_path.write_text('[{"text":"合成输入"}]', encoding="utf-8")
++    link_path = tmp_path / "messages-link.json"
++    os.link(input_path, link_path)
++
++    for destination in (input_path, link_path):
++        monkeypatch.setattr(
++            sys,
++            "argv",
++            ["demo_wechat_actions.py", "--input", str(input_path), "--export-calendar", str(destination)],
++        )
++        with pytest.raises(SystemExit) as error:
++            actions.main()
++        assert error.value.code == 2
++        assert "不能覆盖 --input" in capsys.readouterr().err
++
++
++def test_action_demo_rejects_calendar_and_markdown_output_aliases(
++    tmp_path, monkeypatch, capsys, demo_modules,
++):
++    actions, _wrapper = demo_modules
++    input_path = tmp_path / "messages.json"
++    input_path.write_text('[{"text":"合成输入"}]', encoding="utf-8")
++    markdown_path = tmp_path / "todos.md"
++    markdown_path.write_text("existing", encoding="utf-8")
++    calendar_link = tmp_path / "todos.ics"
++    os.link(markdown_path, calendar_link)
++    monkeypatch.setattr(
++        sys,
++        "argv",
++        [
++            "demo_wechat_actions.py",
++            "--input", str(input_path),
++            "--export-markdown", str(markdown_path),
++            "--export-calendar", str(calendar_link),
++        ],
++    )
++
++    with pytest.raises(SystemExit) as error:
++        actions.main()
++
++    assert error.value.code == 2
++    assert "不能使用同一个输出文件" in capsys.readouterr().err
++
++
++def test_group_todos_wrapper_forwards_calendar_without_changing_existing_filters(
++    tmp_path, monkeypatch, capsys, demo_modules,
++):
++    _actions, wrapper = demo_modules
++    commands = []
++
++    def capture_run(command, **kwargs):
++        commands.append(command)
++        return SimpleNamespace(returncode=0)
++
++    monkeypatch.setattr(wrapper.subprocess, "run", capture_run)
++    workspace = tmp_path / "workspace"
++    destination = tmp_path / "calendar.ics"
++    monkeypatch.setattr(
++        sys,
++        "argv",
++        [
++            "demo_group_todos.py",
++            "--workspace", str(workspace),
++            "--start-date", "2026-12-17",
++            "--end-date", "2026-12-19",
++            "--owner", "姓名:合成负责人乙",
++            "--lookup-number", "4",
++            "--no-export",
++            "--export-calendar", str(destination),
++        ],
++    )
++
++    assert wrapper.main() == 0
++    command = commands[0]
++    assert command[command.index("--start-date") + 1] == "2026-12-17"
++    assert command[command.index("--end-date") + 1] == "2026-12-19"
++    assert command[command.index("--owner") + 1] == "姓名:合成负责人乙"
++    assert command[command.index("--lookup-number") + 1] == "4"
++    assert command[command.index("--export-calendar") + 1] == str(destination.resolve())
++    assert "--export-markdown" not in command
++    assert str(destination.resolve()) in capsys.readouterr().out
++
++
++def test_demo_help_describes_calendar_as_explicit_local_export(
++    monkeypatch, capsys, demo_modules,
++):
++    actions, wrapper = demo_modules
++    for module in (actions, wrapper):
++        monkeypatch.setattr(sys, "argv", [module.__name__ + ".py", "--help"])
++        with pytest.raises(SystemExit) as error:
++            module.main()
++        assert error.value.code == 0
++        help_text = capsys.readouterr().out
++        assert "--export-calendar" in help_text
++        assert "省略该参数不导出日历" in help_text or "省略时不导出日历" in help_text
++
+diff --git a/tests/test_todo_calendar_serialization.py b/tests/test_todo_calendar_serialization.py
+new file mode 100644
+index 0000000000000000000000000000000000000000..faf6aadc251fc853731b146143b2887594a823f4
+--- /dev/null
++++ b/tests/test_todo_calendar_serialization.py
+@@ -0,0 +1,229 @@
++from dataclasses import replace
++from datetime import date, datetime, timedelta, timezone
++import re
++
++import pytest
++
++from G4W.wechat.todo_calendar import CalendarTodo, render_todo_calendar, resolve_calendar_deadline
++
++
++STAMP = datetime(2026, 12, 21, 12, 30, tzinfo=timezone.utc)
++
++
++def _todo(**values):
++    defaults = {
++        "task": "发布验收报告",
++        "owner": "林晓",
++        "deadline": date(2026, 12, 23),
++        "source": "2026-12-17 10:00:00 · member-a · 消息 ID：`message-a`",
++        "evidence": "待办：发布验收报告；负责人：林晓；期限：2026-12-23。",
++        "message_id": "message-a",
++        "received_at": datetime(2026, 12, 17, 2, tzinfo=timezone.utc),
++    }
++    return CalendarTodo(**(defaults | values))
++
++
++def _render(todos, **options):
++    return render_todo_calendar(
++        todos, account_id="account-a", group_id="group-a", generated_at=STAMP, **options,
++    )
++
++
++def _unfold(content):
++    return re.sub(r"\r\n[ \t]", "", content.decode("utf-8"))
++
++
++def _property(content, name):
++    return next(line for line in _unfold(content).split("\r\n") if line.startswith(f"{name}:"))
++
++
++def test_calendar_renders_chinese_all_day_event_with_source_and_evidence():
++    todo = _todo()
++
++    result = _render([todo])
++    calendar = _unfold(result.content)
++
++    assert result.exported_count == 1
++    assert result.skipped_count == 0
++    assert calendar.startswith("BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:")
++    assert calendar.endswith("END:VEVENT\r\nEND:VCALENDAR\r\n")
++    assert "DTSTART;VALUE=DATE:20261223\r\nDTEND;VALUE=DATE:20261224\r\n" in calendar
++    assert "SUMMARY:发布验收报告\r\n" in calendar
++    assert "DESCRIPTION:负责人：林晓\\n来源：" + todo.source in calendar
++    assert "\\n消息 ID：message-a\\n原文证据：\\n" + todo.evidence in calendar
++    assert "DTSTAMP:20261221T123000Z\r\n" in calendar
++    assert "BEGIN:VALARM" not in calendar
++    assert "URL:" not in calendar
++
++
++@pytest.mark.parametrize("deadline", ["2026-12-31", date(2026, 12, 31)])
++def test_all_day_end_is_exclusive_and_can_cross_a_year(deadline):
++    result = _render([_todo(deadline=deadline)])
++
++    assert "DTSTART;VALUE=DATE:20261231\r\nDTEND;VALUE=DATE:20270101" in _unfold(result.content)
++
++
++@pytest.mark.parametrize(
++    ("deadline", "expected"),
++    [
++        ("2026-12-23T09:30:00+08:00", "20261223T013000Z"),
++        ("2026-12-23T09:30Z", "20261223T093000Z"),
++        (datetime(2026, 12, 23, 9, 30, tzinfo=timezone(timedelta(hours=-5))), "20261223T143000Z"),
++    ],
++)
++def test_explicit_times_are_converted_to_utc_without_inventing_duration(deadline, expected):
++    result = _render([_todo(deadline=deadline)])
++    calendar = _unfold(result.content)
++
++    assert f"DTSTART:{expected}\r\n" in calendar
++    assert "DTEND" not in calendar
++    assert "DURATION" not in calendar
++
++
++def test_explicit_local_time_uses_only_configured_timezone():
++    todo = _todo(deadline="2026-12-23 09:30")
++
++    missing = _render([todo])
++    configured = _render([todo], timezone_name="Asia/Shanghai")
++
++    assert missing.exported_count == 0
++    assert missing.skipped_count == 1
++    assert "DTSTART:20261223T013000Z\r\n" in _unfold(configured.content)
++
++
++@pytest.mark.parametrize("deadline", ["2026-03-08T02:30", "2026-11-01T01:30"])
++def test_nonexistent_or_ambiguous_local_times_are_not_guessed(deadline):
++    result = _render([_todo(deadline=deadline)], timezone_name="America/New_York")
++
++    assert result.exported_count == 0
++    assert result.skipped_count == 1
++
++
++@pytest.mark.parametrize(
++    ("received_at", "timezone_name", "deadline", "expected"),
++    [
++        ("2026-12-31T12:00:00+08:00", "Asia/Shanghai", "明天交付", date(2027, 1, 1)),
++        ("2026-12-18T02:00:00Z", "America/New_York", "明天", date(2026, 12, 18)),
++        ("2026-12-17T15:59:00Z", "Asia/Shanghai", "明天", date(2026, 12, 18)),
++        ("2026-12-17T16:01:00Z", "Asia/Shanghai", "明天", date(2026, 12, 19)),
++        ("2026-12-17T02:00:00Z", "Asia/Shanghai", "今天上午提交", date(2026, 12, 17)),
++    ],
++)
++def test_raw_relative_deadlines_use_message_local_day(received_at, timezone_name, deadline, expected):
++    result = resolve_calendar_deadline(
++        deadline, received_at=datetime.fromisoformat(received_at), timezone_name=timezone_name,
++    )
++
++    assert result == expected
++    assert not isinstance(result, datetime)
++
++
++@pytest.mark.parametrize(
++    "deadline",
++    [None, "", "未明确标注", "待确认", "2026-02-30", "2026-12-23T25:30Z", "下周五", "12月23日", "2026-12-23、2026-12-24", "明天（2026-12-23）", "9999-12-31"],
++)
++def test_uncertain_invalid_or_unrepresentable_deadlines_are_counted_and_skipped(deadline):
++    result = _render([_todo(), _todo(task="不能安排的任务", deadline=deadline)])
++
++    assert result.exported_count == 1
++    assert result.skipped_count == 1
++    assert _unfold(result.content).count("BEGIN:VEVENT\r\n") == 1
++    assert "不能安排的任务" not in _unfold(result.content)
++
++
++@pytest.mark.parametrize(
++    ("received_at", "timezone_name"),
++    [
++        (None, "Asia/Shanghai"),
++        (datetime(2026, 12, 17, 10), "Asia/Shanghai"),
++        (STAMP, ""),
++        (STAMP, "Mars/Olympus"),
++    ],
++)
++def test_relative_deadlines_need_valid_source_time_and_timezone(received_at, timezone_name):
++    result = _render([_todo(deadline="明天", received_at=received_at)], timezone_name=timezone_name)
++
++    assert result.exported_count == 0
++    assert result.skipped_count == 1
++
++
++def test_text_escaping_prevents_property_injection_and_preserves_original_evidence():
++    task = "核对,版本;路径\\清单\r\nBEGIN:VEVENT"
++    evidence = "第一行\r\n第二行\r第三行\nEND:VCALENDAR,;\\"
++    result = _render([_todo(task=task, owner="林,晓;\\", evidence=evidence)])
++    calendar = _unfold(result.content)
++
++    assert "SUMMARY:核对\\,版本\\;路径\\\\清单\\nBEGIN:VEVENT\r\n" in calendar
++    assert "负责人：林\\,晓\\;\\\\\\n" in calendar
++    assert "原文证据：\\n第一行\\n第二行\\n第三行\\nEND:VCALENDAR\\,\\;\\\\\r\n" in calendar
++    assert calendar.split("\r\n").count("BEGIN:VEVENT") == 1
++    assert calendar.count("\r\nEND:VCALENDAR\r\n") == 1
++
++
++def test_utf8_lines_fold_by_octets_without_splitting_chinese_or_emoji():
++    task = "中文发布清单🙂" * 40
++    result = _render([_todo(task=task, evidence="证据📌" * 100)])
++
++    assert result.content.endswith(b"\r\n")
++    assert b"\n" not in result.content.replace(b"\r\n", b"")
++    assert b"\r" not in result.content.replace(b"\r\n", b"")
++    assert b"\r\n " in result.content
++    for line in result.content.split(b"\r\n"):
++        assert len(line) <= 75
++        line.decode("utf-8")
++    assert f"SUMMARY:{task}\r\n" in _unfold(result.content)
++
++
++def test_uid_is_stable_across_exports_and_dtstamp_uses_export_time():
++    todo = _todo()
++    first = _render([todo])
++    second = render_todo_calendar(
++        [_todo(task="另一事项"), todo], account_id="account-a", group_id="group-a",
++        generated_at=STAMP + timedelta(days=2),
++    )
++
++    assert _property(first.content, "UID") in _unfold(second.content)
++    assert _property(first.content, "DTSTAMP") == "DTSTAMP:20261221T123000Z"
++    assert "DTSTAMP:20261223T123000Z\r\n" in _unfold(second.content)
++
++
++@pytest.mark.parametrize(
++    "change",
++    [{"account_id": "account-b"}, {"group_id": "group-b"}],
++)
++def test_uid_separates_accounts_and_groups(change):
++    options = {"account_id": "account-a", "group_id": "group-a", "generated_at": STAMP}
++    first = _render([_todo()])
++    second = render_todo_calendar([_todo()], **(options | change))
++
++    assert _property(first.content, "UID") != _property(second.content, "UID")
++
++
++@pytest.mark.parametrize("changes", [{"task": "其他待办"}, {"message_id": "message-b"}])
++def test_uid_distinguishes_tasks_and_original_messages(changes):
++    first = _render([_todo()])
++    second = _render([replace(_todo(), **changes)])
++
++    assert _property(first.content, "UID") != _property(second.content, "UID")
++
++
++def test_uid_distinguishes_identical_tasks_in_one_message():
++    first = _todo(task_index=1)
++    second = _todo(task_index=2)
++
++    result = _render([first, second])
++    uids = [line for line in _unfold(result.content).split("\r\n") if line.startswith("UID:")]
++
++    assert len(uids) == 2
++    assert len(set(uids)) == 2
++
++
++def test_missing_source_timestamp_uses_explicit_export_stamp_not_deadline_time():
++    result = _render([_todo(received_at=None)])
++
++    assert "DTSTAMP:20261221T123000Z\r\n" in _unfold(result.content)
++
++
++def test_serializer_rejects_timezone_free_export_stamp():
++    with pytest.raises(ValueError, match="必须包含时区"):
++        render_todo_calendar([], account_id="account-a", group_id="group-a", generated_at=datetime(2026, 12, 21))
+diff --git a/tests/test_wechat_calendar_entry.py b/tests/test_wechat_calendar_entry.py
+new file mode 100644
+index 0000000000000000000000000000000000000000..058d7da0d673749b6c88f403cb54064d1ace9c90
+--- /dev/null
++++ b/tests/test_wechat_calendar_entry.py
+@@ -0,0 +1,128 @@
++from datetime import date, datetime
++from pathlib import Path
++
++import pytest
++
++from G4W.wechat.group_digest import (
++    _collect_owner_actions,
++    _parse_digest_request,
++    create_group_digest,
++    parse_digest_arguments,
++)
++
++
++def _message(message_id, text, timestamp="2026-12-17T02:00:00Z"):
++    return {
++        "accountId": "account-a",
++        "groupId": "group-a",
++        "messageId": message_id,
++        "senderId": "reporter",
++        "receivedAt": timestamp,
++        "text": text,
++    }
++
++
++def _calendar_path(reply):
++    prefix = "📅 日历导出路径："
++    line = next(line for line in reply.splitlines() if line.startswith(prefix))
++    path = Path(line.removeprefix(prefix))
++    assert path.suffix == ".ics"
++    return path
++
++
++def test_calendar_suffix_is_optional_and_keeps_public_parser_unchanged():
++    assert parse_digest_arguments("2026-12-17") == (
++        date(2026, 12, 17), date(2026, 12, 17), "",
++    )
++    assert _parse_digest_request("2026-12-17 导出日历") == (
++        date(2026, 12, 17), date(2026, 12, 17), "", None, True,
++    )
++    assert _parse_digest_request("2026-12-17 负责人 ID:member-a 导出日历") == (
++        date(2026, 12, 17), date(2026, 12, 17), "ID:member-a", None, True,
++    )
++
++
++@pytest.mark.parametrize(
++    "arguments",
++    [
++        "2026-12-17 回查 1 导出日历",
++        "2026-12-17 导出日历 回查 1",
++    ],
++)
++def test_calendar_suffix_cannot_be_combined_with_todo_lookup(arguments):
++    with pytest.raises(ValueError):
++        _parse_digest_request(arguments)
++
++
++def test_default_digest_does_not_create_calendar_file(tmp_path):
++    reply = create_group_digest(
++        [_message("dated", "待办：提交公告；负责人：member-a；期限：2026-12-23。")],
++        "account-a", "group-a", "2026-12-17", tmp_path,
++        timezone_name="Asia/Shanghai",
++    )
++
++    assert "日历导出路径" not in reply
++    assert "已导出：" not in reply
++    assert not (tmp_path / "group-calendars").exists()
++
++
++def test_explicit_calendar_export_reports_counts_and_private_path(tmp_path):
++    reply = create_group_digest(
++        [
++            _message("dated", "待办：提交公告；负责人：member-a；期限：2026-12-23。"),
++            _message("undated", "待办：检查灰度；负责人：member-a。"),
++        ],
++        "account-a", "group-a", "2026-12-17 导出日历", tmp_path,
++        timezone_name="Asia/Shanghai",
++    )
++    path = _calendar_path(reply)
++
++    assert "已导出：1 条；跳过：1 条" in reply
++    assert path.parent == tmp_path / "group-calendars"
++    assert path.read_bytes().count(b"BEGIN:VEVENT") == 1
++    assert path.parent.stat().st_mode & 0o777 == 0o700
++    assert path.stat().st_mode & 0o777 == 0o600
++    assert "不生成公开链接或自动转发" in reply
++
++
++def test_calendar_export_without_resolvable_deadlines_does_not_write_ics(tmp_path):
++    reply = create_group_digest(
++        [_message("undated", "待办：检查灰度；负责人：member-a。")],
++        "account-a", "group-a", "2026-12-17 导出日历", tmp_path,
++    )
++
++    assert "已导出：0 条；跳过：1 条" in reply
++    assert "没有可导出的明确日期，未生成日历文件" in reply
++    assert "日历导出路径" not in reply
++    assert not (tmp_path / "group-calendars").exists()
++
++
++def test_empty_calendar_export_reports_zero_counts_without_creating_digest_or_calendar(tmp_path):
++    reply = create_group_digest(
++        [], "account-a", "group-a", "2026-12-17 导出日历", tmp_path,
++    )
++
++    assert "已导出：0 条；跳过：0 条" in reply
++    assert "没有可导出的明确日期，未生成日历文件" in reply
++    assert not (tmp_path / "group-digests").exists()
++    assert not (tmp_path / "group-calendars").exists()
++
++
++def test_owner_task_indexes_keep_positions_of_filtered_tasks():
++    messages = [(
++        datetime.fromisoformat("2026-12-17T10:00:00+08:00"),
++        "reporter",
++        "待办：他人事项；负责人：ID:member-b。"
++        "待办：本人第一项；负责人：ID:member-a。"
++        "待办：本人第二项；负责人：ID:member-a。",
++        "message-a",
++    )]
++
++    selection = _collect_owner_actions(
++        messages, "ID:member-a", "", {}, {"member-a", "member-b"}, "Asia/Shanghai",
++    )
++
++    assert [(todo.task, todo.task_index) for todo in selection[3]] == [
++        ("本人第一项", 2),
++        ("本人第二项", 3),
++    ]
+diff --git a/tests/test_wechat_todo_calendar.py b/tests/test_wechat_todo_calendar.py
+new file mode 100644
+index 0000000000000000000000000000000000000000..11d4c7a94108b8f0dfd1837061e9e734c85b4d74
+--- /dev/null
++++ b/tests/test_wechat_todo_calendar.py
+@@ -0,0 +1,175 @@
++from datetime import datetime, timezone
++from pathlib import Path
++from types import SimpleNamespace
++
++from icalendar import Calendar
++
++from G4W.wechat.commands import CommandRouter
++from G4W.wechat.group_digest import GroupMessageStore
++
++
++def _message(
++    message_id,
++    text,
++    *,
++    sender_id="member-a",
++    received_at="2026-12-17T02:00:00Z",
++    account_id="account-a",
++    group_id="group-a",
++):
++    return {
++        "accountId": account_id,
++        "groupId": group_id,
++        "messageId": message_id,
++        "senderId": sender_id,
++        "receivedAt": received_at,
++        "text": text,
++    }
++
++
++def _router(tmp_path, messages, *, sender_id="member-a", member_names=None):
++    store = GroupMessageStore(tmp_path / "group-messages.json")
++    for message in messages:
++        store.record(
++            message["accountId"],
++            message["groupId"],
++            message["messageId"],
++            message["senderId"],
++            message["receivedAt"],
++            message["text"],
++        )
++
++    profiles = SimpleNamespace(
++        read=lambda: {
++            "senders": {
++                member_id: {"userName": name}
++                for member_id, name in (member_names or {}).items()
++            }
++        }
++    )
++    service = SimpleNamespace(
++        group_messages=store,
++        config=SimpleNamespace(state_dir=tmp_path, group_digest_timezone="Asia/Shanghai"),
++        controller=SimpleNamespace(profiles=profiles),
++        conversations=SimpleNamespace(binding_key=lambda *_args: "binding-a"),
++    )
++    router = CommandRouter(service)
++    binding = {"accountId": "account-a", "senderId": sender_id, "groupId": "group-a"}
++    return router, binding, store
++
++
++def _path_from_reply(reply, prefix):
++    line = next(line for line in reply.splitlines() if line.startswith(prefix))
++    return Path(line.removeprefix(prefix))
++
++
++def _events(calendar_path):
++    calendar = Calendar.from_ical(calendar_path.read_bytes())
++    return calendar, calendar.walk("VEVENT")
++
++
++def test_calendar_export_is_opt_in_and_router_exports_date_and_time_events(tmp_path):
++    messages = [
++        _message(
++            "date-task",
++            "待办：发布验收报告；负责人：ID:member-a；期限：2026-12-23。",
++        ),
++        _message(
++            "timed-task",
++            "待办：参加发布复盘；负责人：ID:member-a；期限：2026-12-24T09:30:00+08:00。",
++        ),
++        _message(
++            "other-group-task",
++            "待办：其他群任务；负责人：ID:member-a；期限：2026-12-25。",
++            group_id="group-b",
++        ),
++        _message(
++            "other-account-task",
++            "待办：其他账号任务；负责人：ID:member-a；期限：2026-12-26。",
++            account_id="account-b",
++        ),
++    ]
++    router, binding, store = _router(tmp_path, messages)
++    original_store = (tmp_path / "group-messages.json").read_bytes()
++
++    default_reply = router.execute(binding, "/群摘要 2026-12-17")
++    default_markdown_path = _path_from_reply(default_reply, "📄 Markdown 导出路径：")
++
++    assert default_markdown_path.is_file()
++    assert not (tmp_path / "group-calendars").exists()
++    assert "导出日历" not in default_reply
++
++    export_reply = router.execute(binding, "/群摘要 2026-12-17 导出日历")
++    markdown_path = _path_from_reply(export_reply, "📄 Markdown 导出路径：")
++    calendar_path = _path_from_reply(export_reply, "📅 日历导出路径：")
++    calendar, events = _events(calendar_path)
++    event_by_summary = {str(event["SUMMARY"]): event for event in events}
++
++    assert markdown_path.read_text(encoding="utf-8") == default_markdown_path.read_text(encoding="utf-8")
++    assert calendar_path.parent == tmp_path / "group-calendars"
++    assert "已导出：2 条；跳过：0 条" in export_reply
++    assert set(event_by_summary) == {"发布验收报告", "参加发布复盘"}
++    assert event_by_summary["发布验收报告"]["DTSTART"].dt.isoformat() == "2026-12-23"
++    assert event_by_summary["发布验收报告"]["DTEND"].dt.isoformat() == "2026-12-24"
++    assert event_by_summary["参加发布复盘"]["DTSTART"].dt == datetime(2026, 12, 24, 1, 30, tzinfo=timezone.utc)
++    assert "原文证据" in str(event_by_summary["发布验收报告"]["DESCRIPTION"])
++    assert "其他群任务" not in calendar.to_ical().decode("utf-8")
++    assert "其他账号任务" not in calendar.to_ical().decode("utf-8")
++    assert (tmp_path / "group-messages.json").read_bytes() == original_store
++    assert store.list_for_group("account-a", "group-a") == messages[:2]
++
++
++def test_calendar_export_respects_owner_selectors_from_the_formal_router(tmp_path):
++    messages = [
++        _message(
++            "owner-a-task",
++            "待办：准备负责人甲的发布材料；负责人：ID:member-a；期限：2026-12-23。",
++        ),
++        _message(
++            "owner-b-task",
++            "待办：准备负责人乙的发布材料；负责人：ID:member-b；期限：2026-12-24。",
++            sender_id="member-b",
++        ),
++    ]
++    router, binding, _store = _router(
++        tmp_path, messages, member_names={"member-a": "林晓", "member-b": "陈平"},
++    )
++
++    for selector in ("自己", "ID:member-a", "姓名:林晓"):
++        reply = router.execute(
++            binding,
++            f"/群摘要 2026-12-17 负责人 {selector} 导出日历",
++        )
++        calendar_path = _path_from_reply(reply, "📅 日历导出路径：")
++        _calendar, events = _events(calendar_path)
++
++        assert [str(event["SUMMARY"]) for event in events] == ["准备负责人甲的发布材料"]
++        assert "已导出：1 条；跳过：0 条" in reply
++
++
++def test_calendar_export_rejects_combining_lookup_and_export_before_writing_files(tmp_path):
++    router, binding, _store = _router(
++        tmp_path,
++        [_message("lookup-task", "待办：回查冲突；负责人：ID:member-a；期限：2026-12-23。")],
++    )
++
++    reply = router.execute(binding, "/群摘要 2026-12-17 回查 1 导出日历")
++
++    assert "导出日历与回查 <编号> 不能同时使用" in reply
++    assert not (tmp_path / "group-digests").exists()
++    assert not (tmp_path / "group-calendars").exists()
++
++
++def test_calendar_export_with_no_eligible_deadlines_does_not_create_calendar_file(tmp_path):
++    router, binding, _store = _router(
++        tmp_path,
++        [_message("undated-task", "待办：没有明确期限的工作；负责人：ID:member-a。")],
++    )
++
++    reply = router.execute(binding, "/群摘要 2026-12-17 导出日历")
++
++    assert "已导出：0 条；跳过：1 条" in reply
++    assert "没有可导出的明确日期，未生成日历文件" in reply
++    assert "📅 日历导出路径：" not in reply
++    assert not (tmp_path / "group-calendars").exists()
++    assert _path_from_reply(reply, "📄 Markdown 导出路径：").is_file()
+diff --git a/tests/test_wechat_todo_calendar_smoke.py b/tests/test_wechat_todo_calendar_smoke.py
+new file mode 100644
+index 0000000000000000000000000000000000000000..c03eb5ac6ee0e70471b57a2382ebc8e19b998edc
+--- /dev/null
++++ b/tests/test_wechat_todo_calendar_smoke.py
+@@ -0,0 +1,36 @@
++from __future__ import annotations
++
++import json
++import os
++from pathlib import Path
++import subprocess
++import sys
++
++from icalendar import Calendar
++
++
++ROOT = Path(__file__).resolve().parents[1]
++
++
++def test_todo_calendar_smoke_replays_formal_entry_and_saves_real_files(tmp_path):
++    completed = subprocess.run(
++        [
++            sys.executable, "-B", str(ROOT / "scripts/smoke_wechat_todo_calendar.py"),
++            "--output-dir", str(tmp_path),
++        ],
++        cwd=ROOT,
++        env=os.environ.copy(),
++        capture_output=True,
++        text=True,
++        encoding="utf-8",
++        timeout=120,
++        check=False,
++    )
++    assert completed.returncode == 0, f"真实入口冒烟失败：{completed.stderr}\n{completed.stdout}"
++    result = json.loads(completed.stdout)
++    assert result["sourceMessagesUnchanged"] is True
++    assert result["receivedMessageCount"] == 9
++    assert [item.get("eventCount", 0) for item in result["commands"]] == [0, 3, 2]
++    assert len(Calendar.from_ical((tmp_path / "sample.ics").read_bytes()).walk("VEVENT")) == 2
++    assert len(Calendar.from_ical((tmp_path / "unfiltered.ics").read_bytes()).walk("VEVENT")) == 3
++    assert json.loads((tmp_path / "result.json").read_text(encoding="utf-8")) == result

@@ -1,0 +1,32 @@
+step	exit_code	command
+01	0	python -m pip install --upgrade pip
+02	0	pip install -e '.[dev]'
+03	0	ruff check .
+04	0	python tools/check_public_tree.py
+05	0	python scripts/smoke_reply_quote_context.py
+06	0	python scripts/replay_quoted_translation.py
+07	0	python scripts/smoke_wechat_group_poll.py
+08	0	python scripts/smoke_wechat_first_try.py
+09	0	python scripts/smoke_wechat_first_run_demo.py
+10	0	python scripts/smoke_wechat_todo_calendar.py
+11	0	python scripts/smoke_conversation_followup.py
+12	0	python scripts/smoke_conversation_export.py
+13	0	python scripts/smoke_conversation_markdown_export.py
+14	0	python scripts/smoke_conversation_search.py
+15	0	python scripts/smoke_conversation_message_search.py
+16	0	python scripts/smoke_conversation_daily_digest.py
+17	0	python scripts/smoke_wechat_chat_digest.py
+18	0	python scripts/smoke_wechat_action_dates.py
+19	0	python scripts/smoke_wechat_owner_action_filter.py
+20	0	python scripts/smoke_wechat_action_source_context.py
+21	0	python scripts/smoke_wechat_action_markdown_export.py
+22	0	python scripts/smoke_wechat_session_markdown_export.py
+23	0	python scripts/smoke_wechat_conversation_search.py
+24	0	python scripts/smoke_wechat_search_context.py
+25	0	python scripts/smoke_message_bookmarks.py
+26	0	python scripts/smoke_conversation_message_bookmarks.py
+27	0	python scripts/smoke_conversation_notes.py
+28	0	python scripts/smoke_handoff_export.py
+29	0	python scripts/smoke_unanswered_triage.py
+30	0	pytest -v
+31	0	python -m benchmarks.long_horizon_eval --check

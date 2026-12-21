@@ -1,0 +1,39 @@
+$ python scripts/replay_quoted_translation.py
+{
+  "status": "passed",
+  "cases": [
+    "default Chinese translation of a multiline quote with Chinese text and URL",
+    "explicit target-language translation",
+    "filtered group context persisted but not delivered to the model",
+    "different sender /help command kept out of the translation request",
+    "missing quote and quote without readable text avoid model calls",
+    "model HTTP 500 produces the standard translation failure reply"
+  ],
+  "modelRequests": [
+    {
+      "model": "offline-replay",
+      "targetLanguage": "中文",
+      "sourceText": "Please review the project update below.\n\n发布日期暂定为周五，若有变动会另行通知。\nhttps://example.com/releases?q=canary&lang=zh\n\nKeep the rollback checklist available."
+    },
+    {
+      "model": "offline-replay",
+      "targetLanguage": "法语",
+      "sourceText": "The maintenance window begins at 01:30 UTC."
+    },
+    {
+      "model": "offline-replay",
+      "targetLanguage": "日语",
+      "sourceText": "A synthetic model failure case."
+    }
+  ],
+  "filteredMessageRecorded": true,
+  "filteredMessageDispatched": false,
+  "replies": [
+    "🌐 中文译文：\n请查看以下项目更新。\n\n发布日期暂定为周五，如有变动将另行通知。\nhttps://example.com/releases?q=canary&lang=zh\n\n请保留回滚检查清单。",
+    "🌐 法语译文：\nLa fenêtre de maintenance commence à 01:30 UTC.",
+    "⚠️ 翻译暂时失败，请稍后重试。"
+  ],
+  "boundary": "Uses the real G4WService, command router, controller, translation runner, and iLink outbox. Only iLink and the model HTTP endpoint are local fixtures; no real WeChat or external model endpoint is contacted."
+}
+
+EXIT_CODE=0

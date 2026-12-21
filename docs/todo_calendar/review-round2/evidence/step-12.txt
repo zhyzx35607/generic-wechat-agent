@@ -1,0 +1,4 @@
+$ python scripts/smoke_conversation_export.py
+会话导出冒烟验证通过：真实 CLI/API、直接会话 Markdown 导出、日期边界、联系人和会话隔离、搜索导出及无匹配提示均正常。
+
+EXIT_CODE=0

@@ -1,0 +1,12 @@
+$ python -m pip install --upgrade pip
+Looking in indexes: <本地包索引>/
+Requirement already satisfied: pip in ./.venv-ci/lib/python3.12/site-packages (24.0)
+Processing ./.tmp/todo-calendar-round2/wheelhouse/pip-26.3.1-py3-none-any.whl
+Installing collected packages: pip
+  Attempting uninstall: pip
+    Found existing installation: pip 24.0
+    Uninstalling pip-24.0:
+      Successfully uninstalled pip-24.0
+Successfully installed pip-26.3.1
+
+EXIT_CODE=0
