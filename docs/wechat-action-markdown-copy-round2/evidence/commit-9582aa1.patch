@@ -1,0 +1,914 @@
+diff --git a/.github/workflows/ci.yml b/.github/workflows/ci.yml
+index b2211a0b12d35626c7ecf1c7321255d92aaadea6..35d4e4456e61dc5cf9b6c3a61f0949b07defc79b 100644
+--- a/.github/workflows/ci.yml
++++ b/.github/workflows/ci.yml
+@@ -25,6 +25,7 @@ jobs:
+       - run: python scripts/smoke_reply_quote_context.py
+       - run: python scripts/replay_quoted_translation.py
+       - run: python scripts/smoke_wechat_group_poll.py
++      - run: python scripts/smoke_wechat_first_try.py
+       - run: python scripts/smoke_conversation_followup.py
+       - run: python scripts/smoke_conversation_export.py
+       - run: python scripts/smoke_conversation_markdown_export.py
+@@ -34,6 +35,7 @@ jobs:
+       - run: python scripts/smoke_wechat_chat_digest.py
+       - run: python scripts/smoke_wechat_action_dates.py
+       - run: python scripts/smoke_wechat_owner_action_filter.py
++      - run: python scripts/smoke_wechat_action_markdown_export.py
+       - run: python scripts/smoke_wechat_session_markdown_export.py
+       - run: python scripts/smoke_wechat_conversation_search.py
+       - run: python scripts/smoke_wechat_search_context.py
+diff --git a/G4W/wechat/group_digest.py b/G4W/wechat/group_digest.py
+index 1e4bb52d26ee43ddc13302ff160708089bd43658..f6f2e9d47edd3e64e8cce2bbee34188d5b36461b 100644
+--- a/G4W/wechat/group_digest.py
++++ b/G4W/wechat/group_digest.py
+@@ -209,7 +209,7 @@ def _quote_text(text: str) -> str:
+ 
+ 
+ def _safe_inline(value: str) -> str:
+-    return re.sub(r"[\r\n\t\x00-\x1f\x7f]+", " ", value).strip()
++    return re.sub(r"[\r\n\t\x00-\x1f\x7f\u0085\u2028\u2029]+", " ", value).strip()
+ 
+ 
+ def _message_fields(text: str) -> dict[str, list[str]]:
+@@ -220,7 +220,7 @@ def _message_fields(text: str) -> dict[str, list[str]]:
+         for label in values
+     }
+     for match in _LABELED_FIELD.finditer(text):
+-        value = match.group("value").strip(" \t，,；;")
++        value = _safe_inline(match.group("value").strip(" \t，,；;"))
+         field = labels[match.group("label").casefold()]
+         if value and value not in fields[field]:
+             fields[field].append(value)
+@@ -383,6 +383,32 @@ def render_markdown(
+     return "\n".join(lines).removesuffix("\n") + "\n"
+ 
+ 
++def render_action_checklist(markdown: str) -> str:
++    """Format a complete, generated group digest without re-extracting its actions."""
++    lines = markdown.split("\n")
++    if not lines or not lines[0].startswith(("# 群聊摘要：", "# 群聊待办：")):
++        raise ValueError("待办清单需要完整的正式群摘要 Markdown。")
++    try:
++        header_end = next(index for index, line in enumerate(lines) if line.startswith("## "))
++        section_start = next(
++            index for index, line in enumerate(lines)
++            if line == "## 待办事项"
++        )
++    except StopIteration as error:
++        raise ValueError("群摘要 Markdown 缺少待办事项章节。") from error
++    section_end = next(
++        (index for index in range(section_start + 1, len(lines)) if lines[index].startswith("## ")),
++        len(lines),
++    )
++    title = "# 群聊待办清单：" + lines[0].partition("：")[2]
++    actions = [
++        "- [ ] " + line[2:] if line.startswith("- ") and "（来源：" in line else line
++        for line in lines[section_start:section_end]
++    ]
++    result = "\n".join([title, *lines[1:header_end], *actions])
++    return result + ("\n" if markdown.endswith("\n") else "")
++
++
+ def _render_owner_actions(
+     group_id: str, start: date, end: date,
+     messages: list[tuple[datetime | None, str, str, str]],
+diff --git a/README.md b/README.md
+index b7ab98989e59dc29ea1769fa0dd703879a759ed1..5b7349cc8db85d04e855fa5da3e1581c401e7169 100644
+--- a/README.md
++++ b/README.md
+@@ -55,9 +55,16 @@ export G4W_GROUP_DIGEST_TIMEZONE=Asia/Shanghai
+ python scripts/demo_wechat_actions.py
+ ```
+ 
+-默认演示会合成多位成员、跨日期且带相对期限的群消息，在本地回放后按合成消息的日期范围执行 `/群摘要 <开始日期> <结束日期>`。要使用自己的聊天样例，可将消息保存为 UTF-8 JSON 文件；顶层可以是单个对象或对象数组，每条消息必须包含非空 `text`，可选 `group_id`、`sender_id`、`message_id`、`date`（`YYYY-MM-DD`）和 `hour`（0–23）。多条消息必须属于同一个群；指定日期时摘要日期范围取输入消息日期范围。示例：
++默认演示会合成多位成员在同一天发送、带相对期限的群消息，在本地回放后按合成消息的日期范围执行 `/群摘要 <开始日期> <结束日期>`。默认演示及微信回复保持不变；需要独立的、可直接复制到 Markdown 编辑器的待办清单时，可追加 `--export-markdown`，并按负责人和原消息日期筛选。
+ 
+-```json
++以下命令在仓库根目录执行，自动生成不含真实账号信息的聊天样例，经正式群摘要处理链路筛选后，将待办另存为本地 UTF-8 Markdown 文件：
++
++```bash
++export TMPDIR="${TMPDIR:-/tmp}"
++mkdir -p "$TMPDIR"
++export G4W_GROUP_DIGEST_TIMEZONE=Asia/Shanghai
++G4W_ACTION_DEMO="$(mktemp -d "$TMPDIR/g4w-action-markdown-XXXXXX")"
++cat > "$G4W_ACTION_DEMO/聊天样例.json" <<'JSON'
+ [
+   {
+     "group_id": "demo-project",
+@@ -65,36 +72,73 @@ python scripts/demo_wechat_actions.py
+     "message_id": "m-001",
+     "date": "2026-12-18",
+     "hour": 9,
+-    "text": "待办：完成支付接口联调；负责人：ID:member-a；期限：明天"
++    "text": "待办：完成支付接口联调；负责人：合成负责人甲；期限：后天"
+   },
+   {
+     "group_id": "demo-project",
+-    "sender_id": "member-b",
++    "sender_id": "member-a",
+     "message_id": "m-002",
+     "date": "2026-12-19",
+-    "hour": 14,
+-    "text": "待办：补齐回归测试；负责人：ID:member-b；期限：后天"
++    "hour": 10,
++    "text": "待办：核对验收清单；负责人：合成负责人甲"
+   },
+   {
+     "group_id": "demo-project",
+-    "sender_id": "member-c",
++    "sender_id": "member-b",
+     "message_id": "m-003",
++    "date": "2026-12-19",
++    "hour": 14,
++    "text": "待办：补齐回归测试；负责人：合成负责人乙；期限：明天"
++  },
++  {
++    "group_id": "demo-project",
++    "sender_id": "member-a",
++    "message_id": "m-004",
+     "date": "2026-12-20",
+     "hour": 11,
+-    "text": "待办：更新上线说明；负责人：ID:member-c；期限：大后天"
++    "text": "待办：更新上线说明；负责人：合成负责人甲；期限：昨天"
++  },
++  {
++    "group_id": "demo-project",
++    "sender_id": "member-b",
++    "message_id": "m-005",
++    "date": "2026-12-18",
++    "hour": 16,
++    "text": "待办：整理监控告警；期限：后天"
+   }
+ ]
++JSON
++python scripts/demo_wechat_actions.py \
++  --input "$G4W_ACTION_DEMO/聊天样例.json" \
++  --owner '姓名:合成负责人甲' \
++  --start-date 2026-12-18 --end-date 2026-12-19 \
++  --export-markdown "$G4W_ACTION_DEMO/群聊待办.md"
++cat "$G4W_ACTION_DEMO/群聊待办.md"
+ ```
+ 
+-将示例保存为 `/tmp/wechat-chat.json` 后运行：
++该文件保留群、日期范围、负责人筛选、时区及完整来源证据，待办使用 Markdown 复选框；不会再次提取或猜测任务。上例只导出两项，待办部分如下：
+ 
+-```bash
+-python scripts/demo_wechat_actions.py --input /tmp/wechat-chat.json
++```markdown
++## 待办事项
++
++- [ ] 完成支付接口联调；负责人：合成负责人甲；期限：后天（2026-12-20）（来源：2026-12-18 09:00:00 · member-a · 消息 ID：`m-001`）
++  原文证据：
++  > 待办：完成支付接口联调；负责人：合成负责人甲；期限：后天
++- [ ] 核对验收清单；负责人：合成负责人甲；期限：未明确标注（来源：2026-12-19 10:00:00 · member-a · 消息 ID：`m-002`）
++  原文证据：
++  > 待办：核对验收清单；负责人：合成负责人甲
+ ```
+ 
+-演示使用本地 loopback iLink fixture 和固定离线回复，不会登录、连接或向真实微信发送消息，也不会调用模型或需要平台凭据。成功只表示本机回放链路通过，不代表微信平台接受投递或用户端可见，也不能替代真实账号下的实机验收。还可运行首次试用烟测：
++日期筛选依据配置时区下的**原消息日期**，不是截止日期：第一项原消息在 12 月 18 日，期限“后天”按原消息换算为 `2026-12-20`，仍会保留；`m-004` 虽然期限“昨天”指向 12 月 19 日，但原消息在 12 月 20 日，因此排除。`m-003` 属于另一位负责人，也不会导出；`m-005` 没有明确负责人，不会把发言者当作负责人。第二项没有期限，明确保留“未明确标注”，不会补造日期。按姓名筛选而未建立可靠成员映射时，仅按原文完整姓名精确匹配，不代表已确认成员身份。
++
++自备聊天样例应保存为 UTF-8 JSON；顶层可以是单个对象或对象数组，每条消息必须包含非空 `text`，可选字段为 `group_id`、`sender_id`、`message_id`、`date`（`YYYY-MM-DD`）和 `hour`（0–23）。多条消息必须属于同一个群；不传日期参数时，摘要日期范围取输入消息日期范围。`--owner` 还支持 `自己`、`ID:<成员标识>`；“自己”指本次命令的发送者，不是任务发言者。可追加 `--json` 获取自动化结果，`markdownExport.path` 和 `markdownExport.itemCount` 分别是导出路径与实际待办数量。
++
++无匹配待办时会明确提示，不会把提示文字伪装为任务；负责人、期限或日期依据不明时保留原有的未明确、身份待确认或日期不确定说明，不猜测补齐。导出只格式化本次正式筛选后的摘要，不会重新查询其他群或日期，也不会发送该导出文件、执行待办、修改原始消息或写回微信。导出的 Markdown 可能含聊天正文，分享前请人工核对并按需脱敏；文件保留在上面创建的临时目录中，可自行复制或删除。
++
++演示使用本地 loopback iLink fixture 和固定离线回复，不会登录、连接或向真实微信发送消息，也不会调用模型或需要平台凭据。成功或本地状态 `sent` 只表示本机回放链路通过，不代表微信平台接受投递或用户端可见，也不能替代真实账号下的实机验收。还可运行本地待办导出和首次试用烟测：
+ 
+ ```bash
++python scripts/smoke_wechat_action_markdown_export.py
+ python scripts/smoke_wechat_first_try.py
+ ```
+ 
+@@ -1003,6 +1047,7 @@ python scripts/smoke_conversation_notes.py
+   python scripts/smoke_reply_quote_context.py
+   python scripts/replay_quoted_translation.py
+   python scripts/smoke_wechat_group_poll.py
++  python scripts/smoke_wechat_first_try.py
+   python scripts/smoke_conversation_followup.py
+   python scripts/smoke_conversation_export.py
+   python scripts/smoke_conversation_markdown_export.py
+@@ -1012,6 +1057,7 @@ python scripts/smoke_conversation_notes.py
+   python scripts/smoke_wechat_chat_digest.py
+   python scripts/smoke_wechat_action_dates.py
+   python scripts/smoke_wechat_owner_action_filter.py
++  python scripts/smoke_wechat_action_markdown_export.py
+   python scripts/smoke_wechat_session_markdown_export.py
+   python scripts/smoke_wechat_conversation_search.py
+   python scripts/smoke_wechat_search_context.py
+diff --git a/scripts/demo_wechat_actions.py b/scripts/demo_wechat_actions.py
+index 23dd06e97e24d8418138e6dcb63aa4eed9e48ee6..1ab271cd13526f684cf06376a3faa1850687fcf2 100644
+--- a/scripts/demo_wechat_actions.py
++++ b/scripts/demo_wechat_actions.py
+@@ -12,7 +12,11 @@ import subprocess
+ import sys
+ import tempfile
+ 
+-import smoke_wechat_digest as replay_support
++ROOT = Path(__file__).resolve().parents[1]
++sys.path.insert(0, str(ROOT))
++
++import smoke_wechat_digest as replay_support  # noqa: E402
++from G4W.wechat.group_digest import parse_digest_arguments  # noqa: E402
+ 
+ 
+ GROUP_ID = "demo-wechat-actions-synthetic-group"
+@@ -112,7 +116,26 @@ def load_messages(input_path: Path | None) -> list[dict]:
+     return messages
+ 
+ 
+-def replay(root: Path, inputs: list[dict]) -> dict:
++def digest_arguments(
++    inputs: list[dict], *, owner: str | None = None,
++    start_date: str | None = None, end_date: str | None = None,
++) -> str:
++    report_start = start_date if start_date is not None else min(item["date"] for item in inputs)
++    report_end = end_date if end_date is not None else max(item["date"] for item in inputs)
++    arguments = f"{report_start} {report_end}"
++    if owner is not None:
++        arguments += f" 负责人 {owner}"
++    parse_digest_arguments(arguments)
++    return arguments
++
++
++def replay(
++    root: Path, inputs: list[dict], *, owner: str | None = None,
++    start_date: str | None = None, end_date: str | None = None,
++    export_markdown: Path | None = None,
++) -> dict:
++    arguments = digest_arguments(inputs, owner=owner, start_date=start_date, end_date=end_date)
++    report_start, report_end, selector = parse_digest_arguments(arguments)
+     root.mkdir(parents=True, exist_ok=True)
+     fixture = replay_support.ILinkFixture(root)
+     base_url = fixture.start()
+@@ -171,9 +194,9 @@ def replay(root: Path, inputs: list[dict]) -> dict:
+                 })
+ 
+             group_id = inputs[0]["group_id"]
+-            report_start = min(item["date"] for item in inputs)
+-            report_end = max(item["date"] for item in inputs)
+-            command_text = f"/群摘要 {report_start} {report_end}"
++            digest_dir = root / "state" / "group-digests"
++            previous_exports = set(digest_dir.glob("*.md")) if export_markdown is not None else set()
++            command_text = f"/群摘要 {arguments}"
+             command_id = SUMMARY_MESSAGE_ID
+             while command_id in {item["message_id"] for item in inputs}:
+                 command_id = f"{command_id}-next"
+@@ -182,7 +205,7 @@ def replay(root: Path, inputs: list[dict]) -> dict:
+                 "group_id": group_id,
+                 "sender_id": inputs[0]["sender_id"],
+                 "text": command_text,
+-                "date": report_end,
++                "date": report_end.isoformat(),
+                 "hour": 23,
+             }
+             command = replay_support.raw_message(
+@@ -214,7 +237,7 @@ def replay(root: Path, inputs: list[dict]) -> dict:
+             process.send_signal(signal.SIGINT)
+             if process.wait(timeout=10) != 0 or not (root / "stopped").exists():
+                 raise AssertionError("G4WService 未正常停止")
+-        return {
++        result = {
+             "boundary": "所有消息均在本机回放；待办摘要由正式 /群摘要 命令及现有待办处理链路生成。普通消息离线应答使用演示后端。不会连接真实微信、调用外部模型或读取生产凭据；本地接收成功不代表微信平台投递成功。",
+             "messages": results,
+             "sentTexts": [
+@@ -223,6 +246,36 @@ def replay(root: Path, inputs: list[dict]) -> dict:
+             ],
+             "sendmessageCalls": calls,
+         }
++        if export_markdown is not None:
++            from G4W.wechat.group_digest import render_action_checklist
++
++            exports = set(digest_dir.glob("*.md")) - previous_exports
++            if len(exports) == 1:
++                with next(iter(exports)).open(encoding="utf-8", newline="") as stream:
++                    markdown = stream.read()
++            elif not exports:
++                date_label = report_start.isoformat() if report_start == report_end else f"{report_start} 至 {report_end}"
++                empty_reply = f"所选日期（{date_label}）没有本群已记录的消息，未生成摘要文件"
++                if reply != empty_reply:
++                    raise ValueError(f"未找到本次正式摘要的 Markdown 文件，且正式摘要未确认无结果：{reply!r}")
++                safe_group_id = " ".join(group_id.split()).replace("`", "")
++                markdown = "\n".join([
++                    f"# 群聊待办：{date_label}", "",
++                    f"- 群 ID：`{safe_group_id}`",
++                    f"- 负责人筛选：{selector or '全部（未筛选）'}",
++                    "", "## 待办事项", "", empty_reply, "",
++                ])
++            else:
++                raise ValueError("本次正式摘要生成了多个 Markdown 文件，无法确定待办清单来源。")
++            checklist = render_action_checklist(markdown)
++            destination = export_markdown.resolve()
++            destination.parent.mkdir(parents=True, exist_ok=True)
++            destination.write_text(checklist, encoding="utf-8")
++            result["markdownExport"] = {
++                "path": str(destination),
++                "itemCount": sum(line.startswith("- [ ] ") for line in checklist.split("\n")),
++            }
++        return result
+     except Exception as error:
+         detail = log_path.read_text(encoding="utf-8") if log_path.exists() else ""
+         raise AssertionError(f"本地微信动作演示失败: {error}\nService log:\n{detail}") from error
+@@ -254,15 +307,41 @@ def main() -> int:
+         help="读取本地 UTF-8 JSON 聊天文件；省略时演示默认合成群聊待办",
+     )
+     parser.add_argument("--json", action="store_true", help="以 JSON 格式输出，供自动化检查使用")
++    parser.add_argument(
++        "--owner", metavar="负责人",
++        help="按负责人筛选：自己、ID:<成员标识> 或 姓名:<姓名>；省略时不筛选负责人",
++    )
++    parser.add_argument(
++        "--start-date", metavar="日期",
++        help="摘要起始日期，格式为 YYYY-MM-DD；省略时使用输入消息的最早日期",
++    )
++    parser.add_argument(
++        "--end-date", metavar="日期",
++        help="摘要结束日期，格式为 YYYY-MM-DD；省略时使用输入消息的最晚日期",
++    )
++    parser.add_argument(
++        "--export-markdown", type=Path, metavar="文件路径",
++        help="将正式摘要中已筛选的待办导出为本地 Markdown 清单；不会自动转发到微信",
++    )
+     args = parser.parse_args()
+     try:
+         inputs = load_messages(args.input)
+-    except ValueError as error:
++        digest_arguments(inputs, owner=args.owner, start_date=args.start_date, end_date=args.end_date)
++        if args.export_markdown is not None and args.input is not None:
++            if args.export_markdown.resolve() == args.input.resolve() or (
++                args.export_markdown.exists() and args.export_markdown.samefile(args.input)
++            ):
++                raise ValueError("--export-markdown 不能覆盖 --input 输入文件，包括指向它的链接。")
++    except (OSError, RuntimeError, ValueError) as error:
+         parser.error(str(error))
+ 
+     temp_root = Path(os.environ.get("TMPDIR") or tempfile.gettempdir())
+     with tempfile.TemporaryDirectory(prefix="g4w-demo-wechat-actions-", dir=temp_root) as work_dir:
+-        result = replay(Path(work_dir), inputs)
++        result = replay(
++            Path(work_dir), inputs, owner=args.owner,
++            start_date=args.start_date, end_date=args.end_date,
++            export_markdown=args.export_markdown,
++        )
+     if args.json:
+         print(json.dumps(result, ensure_ascii=False, indent=2))
+         return 0
+@@ -278,6 +357,10 @@ def main() -> int:
+     for index, text in enumerate(result["sentTexts"], start=1):
+         print(f"\n--- 发送 {index} ---")
+         print(text)
++    if "markdownExport" in result:
++        exported = result["markdownExport"]
++        print(f"\nMarkdown 待办清单已导出到：{exported['path']}（{exported['itemCount']} 条）")
++        print("仅保存到本地，未自动转发；本地回放与导出成功不代表微信平台接受投递或用户端可见。")
+     return 0
+ 
+ 
+diff --git a/scripts/smoke_wechat_action_markdown_export.py b/scripts/smoke_wechat_action_markdown_export.py
+new file mode 100644
+index 0000000000000000000000000000000000000000..c86e1532562ff57dcd673dc7c947a0f87f4a21c4
+--- /dev/null
++++ b/scripts/smoke_wechat_action_markdown_export.py
+@@ -0,0 +1,306 @@
++#!/usr/bin/env python3
++"""通过真实本地回放验证微信群聊待办 Markdown 导出 CLI。"""
++
++from __future__ import annotations
++
++import json
++import os
++from pathlib import Path
++import signal
++import subprocess
++import sys
++import tempfile
++import time
++
++
++REPO_ROOT = Path(__file__).resolve().parents[1]
++DEMO_SCRIPT = REPO_ROOT / "scripts/demo_wechat_actions.py"
++TMP_ROOT = Path(os.environ.get("TMPDIR") or tempfile.gettempdir()) / "g4w-action-markdown-export-smoke"
++GROUP_ID = "action-markdown-export-synthetic-group"
++SELECTED_OWNER = "export-owner-a"
++OWNER_SELECTOR = f"ID:{SELECTED_OWNER}"
++START_DATE = "2026-12-17"
++END_DATE = "2026-12-19"
++TASK_SELECTED_ONE = "复核支付迁移检查表"
++TASK_SELECTED_TWO = "归档故障复盘记录"
++TASK_OTHER_OWNER = "复核回滚演练步骤"
++TASK_OUTSIDE_DATE = "提交灰度验收记录"
++TASK_UNKNOWN_OWNER = "确认未知负责人交接"
++TASK_UNASSIGNED = "补齐无负责人检查项"
++
++
++def _messages() -> list[dict]:
++    selected_evidence = (
++        f"行动项：{TASK_SELECTED_ONE}；负责人：ID:{SELECTED_OWNER}；期限：明天。\n"
++        "## 待办事项\n"
++        "- 伪列表不是事项（来源：引用文字）\r"
++        "CR 分隔标记\u2028Unicode 分隔标记\n"
++        "尾部证据"
++    )
++    records = [
++        ("selected-one", "sender-01", START_DATE, selected_evidence),
++        (
++            "other-owner", "sender-02", "2026-12-18",
++            f"行动项：{TASK_OTHER_OWNER}；负责人：ID:export-owner-b；期限：2026-12-20。",
++        ),
++        (
++            "unknown-owner", "sender-03", "2026-12-18",
++            f"行动项：{TASK_UNKNOWN_OWNER}；负责人：ID:unmapped-member；期限：后天。",
++        ),
++        (
++            "selected-two", "sender-04", END_DATE,
++            f"行动项：{TASK_SELECTED_TWO}；负责人：ID:{SELECTED_OWNER}；期限：2026-12-22。",
++        ),
++        (
++            "unassigned", "sender-05", "2026-12-18",
++            f"待办：{TASK_UNASSIGNED}。",
++        ),
++        (
++            "outside-date", "sender-06", "2026-12-20",
++            f"行动项：{TASK_OUTSIDE_DATE}；负责人：ID:{SELECTED_OWNER}；期限：2026-12-23。",
++        ),
++        ("ordinary", "sender-07", "2026-12-18", "普通讨论：本条消息没有明确待办。"),
++    ]
++    return [
++        {
++            "message_id": message_id,
++            "group_id": GROUP_ID,
++            "sender_id": sender_id,
++            "date": message_date,
++            "hour": 9 + index,
++            "text": text,
++        }
++        for index, (message_id, sender_id, message_date, text) in enumerate(records)
++    ]
++
++
++def _process_group_exists(process_id: int) -> bool:
++    try:
++        os.killpg(process_id, 0)
++    except ProcessLookupError:
++        return False
++    except PermissionError:
++        return True
++    return True
++
++
++def _stop_process_group(process: subprocess.Popen[str]) -> None:
++    try:
++        os.killpg(process.pid, signal.SIGTERM)
++    except ProcessLookupError:
++        return
++
++    if process.poll() is None:
++        try:
++            process.wait(timeout=5)
++        except subprocess.TimeoutExpired:
++            pass
++    deadline = time.monotonic() + 2
++    while _process_group_exists(process.pid) and time.monotonic() < deadline:
++        time.sleep(0.05)
++    if _process_group_exists(process.pid):
++        try:
++            os.killpg(process.pid, signal.SIGKILL)
++        except ProcessLookupError:
++            pass
++    if process.poll() is None:
++        process.wait(timeout=5)
++
++
++def _run_cli(arguments: list[str], runtime_root: Path) -> subprocess.CompletedProcess[str]:
++    environment = os.environ.copy()
++    environment["TMPDIR"] = str(runtime_root)
++    environment["G4W_GROUP_DIGEST_TIMEZONE"] = "Asia/Shanghai"
++    process = subprocess.Popen(
++        [sys.executable, str(DEMO_SCRIPT), *arguments],
++        cwd=REPO_ROOT,
++        env=environment,
++        stdout=subprocess.PIPE,
++        stderr=subprocess.PIPE,
++        text=True,
++        encoding="utf-8",
++        start_new_session=True,
++    )
++    try:
++        stdout, stderr = process.communicate(timeout=90)
++    except subprocess.TimeoutExpired as error:
++        _stop_process_group(process)
++        raise AssertionError("demo CLI 超过 90 秒未退出；已清理其进程组") from error
++
++    linger_deadline = time.monotonic() + 2
++    while _process_group_exists(process.pid) and time.monotonic() < linger_deadline:
++        time.sleep(0.05)
++    if _process_group_exists(process.pid):
++        _stop_process_group(process)
++        raise AssertionError("demo CLI 退出后仍有本地服务进程残留；已清理其进程组")
++    return subprocess.CompletedProcess(process.args, process.returncode, stdout, stderr)
++
++
++def _write_input(root: Path, messages: list[dict]) -> Path:
++    input_path = root / "synthetic-chat.json"
++    input_path.write_text(json.dumps(messages, ensure_ascii=False, indent=2), encoding="utf-8")
++    return input_path
++
++
++def _run_json(arguments: list[str], runtime_root: Path) -> dict:
++    completed = _run_cli([*arguments, "--json"], runtime_root)
++    assert completed.returncode == 0, (
++        f"demo CLI 退出码为 {completed.returncode}; stderr={completed.stderr[-1500:]!r}"
++    )
++    try:
++        value = json.loads(completed.stdout)
++    except json.JSONDecodeError as error:
++        raise AssertionError("demo CLI 未输出有效 JSON") from error
++    assert isinstance(value, dict), "demo CLI JSON 顶层必须是对象"
++    assert isinstance(value.get("messages"), list), "demo CLI JSON 缺少 messages 数组"
++    assert isinstance(value.get("sentTexts"), list), "demo CLI JSON 缺少 sentTexts 数组"
++    assert isinstance(value.get("sendmessageCalls"), list), "demo CLI JSON 缺少 sendmessageCalls 数组"
++    return value
++
++
++def _verify_default_compatibility(input_path: Path, runtime_root: Path, export_path: Path) -> dict:
++    messages = _messages()
++    result = _run_json(["--input", str(input_path)], runtime_root)
++
++    assert "markdownExport" not in result, result.keys()
++    assert not export_path.exists(), f"未请求导出却创建了 Markdown 文件：{export_path}"
++    assert len(result["messages"]) == len(messages) + 1, result["messages"]
++    assert len(result["sentTexts"]) == len(messages) + 1, result["sentTexts"]
++    assert len(result["sendmessageCalls"]) == len(messages) + 1, result["sendmessageCalls"]
++    assert all(message.get("deliveryStatus") == "sent" for message in result["messages"]), result["messages"]
++
++    sent_text = "\n".join(result["sentTexts"])
++    assert "# 群聊摘要：2026-12-17 至 2026-12-20" in sent_text, sent_text
++    assert "# 群聊待办清单：" not in sent_text, "默认正式摘要意外改成清单格式"
++    assert "- [ ] " not in sent_text, "默认正式摘要意外套用了 checkbox"
++    for task in (
++        TASK_SELECTED_ONE,
++        TASK_SELECTED_TWO,
++        TASK_OTHER_OWNER,
++        TASK_OUTSIDE_DATE,
++        TASK_UNKNOWN_OWNER,
++        TASK_UNASSIGNED,
++    ):
++        assert task in sent_text, f"默认无负责人筛选的摘要丢失任务：{task}"
++    return {"messageCount": len(messages), "defaultSummaryVerified": True}
++
++
++def _verify_filtered_export(input_path: Path, runtime_root: Path, export_path: Path) -> dict:
++    result = _run_json([
++        "--input", str(input_path),
++        "--owner", OWNER_SELECTOR,
++        "--start-date", START_DATE,
++        "--end-date", END_DATE,
++        "--export-markdown", str(export_path),
++    ], runtime_root)
++
++    export_info = result.get("markdownExport")
++    assert export_info == {"path": str(export_path.resolve()), "itemCount": 2}, export_info
++    assert export_path.is_file(), f"CLI 未生成导出文件：{export_path}"
++    checklist = export_path.read_text(encoding="utf-8")
++    assert checklist.startswith("# 群聊待办清单：2026-12-17 至 2026-12-19\n"), checklist[:200]
++    assert f"- 群 ID：`{GROUP_ID}`\n" in checklist
++    assert f"- 负责人筛选：{OWNER_SELECTOR}\n" in checklist
++    assert "- 日期时区：Asia/Shanghai；相对日期以原消息时间为准，不补充具体时刻。\n" in checklist, checklist
++    assert "- 匹配待办：2 条\n" in checklist
++    assert checklist.count("- [ ] ") == 2, checklist
++    assert (
++        f"- [ ] {TASK_SELECTED_ONE}；负责人：ID:{SELECTED_OWNER}；期限：明天（2026-12-18）"
++        "（来源：2026-12-17 09:00:00 · sender-01 · 消息 ID：`selected-one`）\n"
++    ) in checklist
++    assert (
++        f"- [ ] {TASK_SELECTED_TWO}；负责人：ID:{SELECTED_OWNER}；期限：2026-12-22"
++        "（来源：2026-12-19 12:00:00 · sender-04 · 消息 ID：`selected-two`）\n"
++    ) in checklist
++
++    assert "  > ## 待办事项\n" in checklist, "原文中的伪待办 heading 未作为引用保留"
++    assert "  > - 伪列表不是事项（来源：引用文字）\n" in checklist
++    assert "  > CR 分隔标记\n  > Unicode 分隔标记\n" in checklist, (
++        "CR 或 Unicode 行分隔符附近的原文证据丢失/改变了引用结构"
++    )
++    assert "\n- [ ] 伪列表不是事项" not in checklist, "原文伪列表被误转换成正式 checkbox"
++    for excluded in (TASK_OTHER_OWNER, TASK_OUTSIDE_DATE, TASK_UNKNOWN_OWNER, TASK_UNASSIGNED):
++        assert excluded not in checklist, f"筛选结果泄漏了不匹配待办：{excluded}"
++    assert len(result["sentTexts"]) == len(_messages()) + 1, (
++        "Markdown 导出额外触发了微信发送", result["sentTexts"]
++    )
++    assert len(result["sendmessageCalls"]) == len(_messages()) + 1, result["sendmessageCalls"]
++    return {"exportedItemCount": export_info["itemCount"], "rawEvidenceVerified": True}
++
++
++def _verify_empty_exports(input_path: Path, runtime_root: Path) -> dict:
++    owner_export = runtime_root / "no-owner-match.md"
++    owner_result = _run_json([
++        "--input", str(input_path),
++        "--owner", "ID:missing-owner",
++        "--start-date", START_DATE,
++        "--end-date", END_DATE,
++        "--export-markdown", str(owner_export),
++    ], runtime_root)
++    assert owner_result["markdownExport"] == {"path": str(owner_export.resolve()), "itemCount": 0}
++    owner_markdown = owner_export.read_text(encoding="utf-8")
++    assert "- 未找到该负责人匹配的待办事项。\n" in owner_markdown
++    assert "- [ ] " not in owner_markdown
++
++    date_export = runtime_root / "no-date-match.md"
++    date_result = _run_json([
++        "--input", str(input_path),
++        "--owner", OWNER_SELECTOR,
++        "--start-date", "2026-12-30",
++        "--end-date", "2026-12-30",
++        "--export-markdown", str(date_export),
++    ], runtime_root)
++    assert date_result["markdownExport"] == {"path": str(date_export.resolve()), "itemCount": 0}
++    date_markdown = date_export.read_text(encoding="utf-8")
++    assert "- [ ] " not in date_markdown
++    assert TASK_SELECTED_ONE not in date_markdown
++    assert TASK_SELECTED_TWO not in date_markdown
++    return {"emptyOwnerAndDateResultsVerified": True}
++
++
++def _verify_invalid_arguments(input_path: Path, runtime_root: Path) -> dict:
++    invalid_cases = [
++        (["--owner", "不是有效选择器"], "负责人"),
++        (["--start-date", "2026-02-30"], "日期"),
++    ]
++    for options, expected_error in invalid_cases:
++        before = set(runtime_root.iterdir())
++        completed = _run_cli(["--input", str(input_path), *options, "--json"], runtime_root)
++        assert completed.returncode != 0, f"非法参数意外成功：{options}"
++        assert expected_error in completed.stderr, completed.stderr
++        assert set(runtime_root.iterdir()) == before, (
++            f"非法参数校验前已启动回放服务或创建文件：{options}"
++        )
++    return {"invalidArgumentsRejectedBeforeReplay": True}
++
++
++def main() -> int:
++    TMP_ROOT.mkdir(parents=True, exist_ok=True)
++    with tempfile.TemporaryDirectory(prefix="smoke-wechat-action-export-", dir=TMP_ROOT) as temporary_root:
++        root = Path(temporary_root)
++        input_path = _write_input(root, _messages())
++        (root / "default-runtime").mkdir()
++        (root / "filtered-runtime").mkdir()
++        (root / "empty-runtime").mkdir()
++        (root / "invalid-runtime").mkdir()
++
++        results = {
++            "default": _verify_default_compatibility(
++                input_path,
++                root / "default-runtime",
++                root / "must-not-be-created.md",
++            ),
++            "filteredExport": _verify_filtered_export(
++                input_path,
++                root / "filtered-runtime",
++                root / "filtered-runtime" / "checklist.md",
++            ),
++            "emptyResults": _verify_empty_exports(input_path, root / "empty-runtime"),
++            "validation": _verify_invalid_arguments(input_path, root / "invalid-runtime"),
++        }
++    print(json.dumps(results, ensure_ascii=False, indent=2))
++    return 0
++
++
++if __name__ == "__main__":
++    raise SystemExit(main())
+diff --git a/scripts/smoke_wechat_digest.py b/scripts/smoke_wechat_digest.py
+index 2a0094b073d3f237d0ef3662d4a7c5592009ddc1..3d75307c4120237293baea455efc7bcd0f915e05 100644
+--- a/scripts/smoke_wechat_digest.py
++++ b/scripts/smoke_wechat_digest.py
+@@ -124,6 +124,7 @@ def serve_application(root: Path, base_url: str) -> None:
+         shared_memory_root=root / "sop",
+         workspace_root=root / "workspace",
+         account_id=ACCOUNT_ID,
++        group_digest_timezone=os.environ.get("G4W_GROUP_DIGEST_TIMEZONE", "").strip(),
+         weixin_base_url=base_url,
+         weixin_cdn_base_url=base_url,
+         xiaoyi_bridge_url=base_url,
+diff --git a/tests/test_wechat_action_markdown_export.py b/tests/test_wechat_action_markdown_export.py
+new file mode 100644
+index 0000000000000000000000000000000000000000..eb919c94a82b95697fabee2dfa46bd413cf42daa
+--- /dev/null
++++ b/tests/test_wechat_action_markdown_export.py
+@@ -0,0 +1,218 @@
++from datetime import date, datetime
++from pathlib import Path
++
++import pytest
++
++from G4W.wechat.group_digest import create_group_digest, render_action_checklist, render_markdown
++
++
++def _message(message_id, text, **overrides):
++    return {
++        "accountId": "account-a",
++        "groupId": "group-a",
++        "messageId": message_id,
++        "senderId": "member-b",
++        "receivedAt": "2026-12-17T02:00:00Z",
++        "text": text,
++        **overrides,
++    }
++
++
++def _exported_digest(tmp_path, records, arguments="2026-12-17", **options):
++    reply = create_group_digest(
++        records, "account-a", "group-a", arguments, tmp_path, **options,
++    )
++    path = Path(reply.rsplit("📄 Markdown 导出路径：", 1)[1])
++    with path.open(encoding="utf-8", newline="") as digest_file:
++        markdown = digest_file.read()
++    return reply, path, markdown
++
++
++def test_checklist_preserves_formal_owner_filter_sources_and_resolved_dates(tmp_path):
++    evidence = "待办：发布验收报告；负责人：ID:member-a；期限：明天。"
++    records = [
++        _message("selected", evidence),
++        _message("other-member", "待办：他人任务；负责人：ID:member-b。", senderId="member-a"),
++        _message("other-account", "待办：其他账号任务；负责人：ID:member-a。", accountId="account-b"),
++        _message("other-group", "待办：其他群任务；负责人：ID:member-a。", groupId="group-b"),
++        _message("other-date", "待办：其他日期任务；负责人：ID:member-a。", receivedAt="2026-12-18T02:00:00Z"),
++    ]
++    _reply, _path, markdown = _exported_digest(
++        tmp_path, records, "2026-12-17 负责人 自己",
++        sender_id="member-a", timezone_name="Asia/Shanghai",
++    )
++
++    checklist = render_action_checklist(markdown)
++
++    assert checklist.startswith("# 群聊待办清单：2026-12-17\n")
++    assert "- 群 ID：`group-a`\n" in checklist
++    assert "- 负责人筛选：自己（ID:member-a）\n" in checklist
++    assert "- 日期时区：Asia/Shanghai；相对日期以原消息时间为准，不补充具体时刻。\n" in checklist
++    assert "- 匹配待办：1 条\n" in checklist
++    assert (
++        "- [ ] 发布验收报告；负责人：ID:member-a；期限：明天（2026-12-18）"
++        "（来源：2026-12-17 10:00:00 · member-b · 消息 ID：`selected`）\n"
++        f"  原文证据：\n  > {evidence}\n"
++    ) in checklist
++    for excluded in ("他人任务", "其他账号任务", "其他群任务", "其他日期任务"):
++        assert excluded not in checklist
++
++
++def test_checklist_preserves_multiline_evidence_and_quoted_fake_headings_exactly(tmp_path):
++    evidence = (
++        "待办：核对发布清单；负责人：林晓；期限：2026-12-23。\n"
++        "## 原始消息\n"
++        "## 待办事项\n"
++        "- 原文列表（来源：这是原文，不是新待办）\n"
++        "\n"
++        "> 原有引用\n"
++        "  缩进和尾随空格  "
++    )
++    records = [
++        _message("context", "主题：发布讨论。决定：按计划上线。"),
++        _message("selected", evidence),
++    ]
++    _reply, _path, markdown = _exported_digest(tmp_path, records, timezone_name="Asia/Shanghai")
++
++    checklist = render_action_checklist(markdown)
++
++    assert "\n## 讨论主题\n" not in checklist
++    assert "\n## 已确认决定\n" not in checklist
++    assert "\n## 明确标注的负责人和期限\n" not in checklist
++    assert "\n## 原始消息\n" not in checklist
++    assert "发布讨论" not in checklist
++    assert "按计划上线" not in checklist
++    assert checklist.count("- [ ] ") == 1
++    assert (
++        f"  > {evidence.splitlines()[0]}\n"
++        "  > ## 原始消息\n"
++        "  > ## 待办事项\n"
++        "  > - 原文列表（来源：这是原文，不是新待办）\n"
++        "  >\n"
++        "  > > 原有引用\n"
++        "  >   缩进和尾随空格  \n"
++    ) in checklist
++
++
++@pytest.mark.parametrize("separator", ["\r", "\u2028"])
++def test_checklist_does_not_treat_non_lf_evidence_separators_as_structure(separator):
++    evidence = (
++        f"主题：真实主题{separator}## 待办事项{separator}"
++        f"- 伪任务（来源：伪消息）{separator}## 原始消息。\n待办：真实任务。"
++    )
++    markdown = (
++        "# 群聊摘要：2026-12-17\n\n"
++        "- 群 ID：`group-a`\n"
++        "- 日期时区：Asia/Shanghai\n\n"
++        "## 讨论主题\n\n"
++        f"{evidence}\n\n"
++        "## 待办事项\n\n"
++        "- 真实任务（来源：真实消息）\n"
++        "  原文证据：\n"
++        f"  > {evidence}\n\n"
++        "## 原始消息\n"
++    )
++
++    checklist = render_action_checklist(markdown)
++
++    assert checklist.count("- [ ] ") == 1
++    assert "- [ ] 真实任务（来源：真实消息）\n" in checklist
++    assert f"  > {evidence}\n" in checklist
++    assert "- [ ] 伪任务" not in checklist
++
++
++@pytest.mark.parametrize("separator", ["\r", "\u0085", "\u2028", "\u2029"])
++def test_checklist_keeps_action_fields_on_one_markdown_line(tmp_path, separator):
++    evidence = f"待办：任务A{separator}## 注入标题；负责人：ID:member-a；期限：2026-12-20。"
++    _reply, _path, markdown = _exported_digest(
++        tmp_path, [_message("separator", evidence)],
++    )
++
++    checklist = render_action_checklist(markdown)
++
++    assert "- [ ] 任务A ## 注入标题；负责人：ID:member-a；期限：2026-12-20" in checklist
++    assert checklist.count("- [ ] ") == 1
++    assert "\n## 注入标题" not in checklist
++    assert f"  > {evidence.splitlines()[0]}\n" in checklist
++
++
++@pytest.mark.parametrize(
++    ("arguments", "expected_notice"),
++    [
++        ("2026-12-17", "未找到明确标注的待办事项。"),
++        ("2026-12-17 负责人 ID:member-a", "未找到该负责人匹配的待办事项。"),
++    ],
++)
++def test_checklist_empty_results_keep_notice_without_creating_checkbox(tmp_path, arguments, expected_notice):
++    _reply, _path, markdown = _exported_digest(
++        tmp_path, [_message("ordinary", "普通讨论，没有待办字段。")], arguments,
++    )
++
++    checklist = render_action_checklist(markdown)
++
++    assert f"- {expected_notice}\n" in checklist
++    assert "- [ ] " not in checklist
++    assert "日期时区：未配置或无效，不换算相对日期；日期范围筛选仍按 Asia/Shanghai。" in checklist
++    assert "普通讨论" not in checklist
++
++
++@pytest.mark.parametrize("timezone_name", ["", "Mars/Olympus"])
++def test_checklist_keeps_unknown_time_owner_and_deadline_notices(tmp_path, timezone_name):
++    evidence = "待办：复核未知日期的消息；期限：明天。"
++    _reply, _path, markdown = _exported_digest(
++        tmp_path, [_message("unknown-time", evidence, receivedAt="invalid")],
++        timezone_name=timezone_name,
++    )
++
++    checklist = render_action_checklist(markdown)
++
++    assert "日期范围待确认：1 条原消息时间缺失或无效的消息已保留" in checklist
++    assert "负责人：未明确标注；期限：明天（日期不确定：缺少有效的原消息时间）" in checklist
++    assert "（来源：原消息时间缺失或无效 · member-b · 消息 ID：`unknown-time`）" in checklist
++    assert f"  > {evidence}\n" in checklist
++
++
++def test_checklist_preserves_unresolved_identity_and_unassigned_warnings(tmp_path):
++    _reply, _path, markdown = _exported_digest(
++        tmp_path,
++        [
++            _message("name", "待办：按原文姓名核对；负责人：林晓。"),
++            _message("unassigned", "待办：尚未指派。"),
++        ],
++        "2026-12-17 负责人 姓名:林晓",
++    )
++
++    checklist = render_action_checklist(markdown)
++
++    assert "仅按负责人原文姓名精确匹配，无法确认成员身份或排除同名" in checklist
++    assert "未分配事项：1 条；未归给任何成员" in checklist
++    assert "身份待确认：1 条；包含同名或缺少可靠姓名映射的事项" in checklist
++    assert "- [ ] 按原文姓名核对；负责人：林晓；期限：未明确标注" in checklist
++    assert "尚未指派" not in checklist
++
++
++def test_checklist_does_not_change_the_formal_default_digest_file_or_reply(tmp_path):
++    evidence = "主题：项目上线。决定：按计划上线。待办：发布公告；负责人：林晓；期限：2026-12-23。"
++    record = _message("selected", evidence)
++    expected = render_markdown(
++        "group-a", date(2026, 12, 17), date(2026, 12, 17),
++        [(datetime.fromisoformat(record["receivedAt"]), "member-b", evidence, "selected")],
++        timezone_name="Asia/Shanghai",
++    )
++    reply, path, markdown = _exported_digest(tmp_path, [record], timezone_name="Asia/Shanghai")
++
++    render_action_checklist(markdown)
++
++    assert markdown == expected
++    assert reply == f"{expected}📄 Markdown 导出路径：{path}"
++    assert path.read_text(encoding="utf-8") == expected
++    assert "- [ ] " not in expected
++    assert "## 讨论主题" in expected
++    assert "## 已确认决定" in expected
++    assert "## 原始消息" in expected
++
++
++@pytest.mark.parametrize("markdown", ["", "# 无关文档\n", "# 群聊待办：2026-12-17\n"])
++def test_checklist_rejects_input_without_a_formal_digest_section(markdown):
++    with pytest.raises(ValueError):
++        render_action_checklist(markdown)
