@@ -986,6 +986,8 @@ python scripts/smoke_conversation_notes.py
 
 在仓库根目录运行以下命令，使用 Python 3.12 在新建的临时虚拟环境中依次执行 [CI 的全部检查](.github/workflows/ci.yml)。
 
+其中群聊待办日期和负责人烟测会经过消息处理与回复发送链路，但使用合成消息和本地 iLink fixture；通过只证明本地回放行为正常，不代表真实微信平台已接收或用户已看到回复。
+
 ```bash
 (
   set -e
@@ -1008,6 +1010,8 @@ python scripts/smoke_conversation_notes.py
   python scripts/smoke_conversation_message_search.py
   python scripts/smoke_conversation_daily_digest.py
   python scripts/smoke_wechat_chat_digest.py
+  python scripts/smoke_wechat_action_dates.py
+  python scripts/smoke_wechat_owner_action_filter.py
   python scripts/smoke_wechat_session_markdown_export.py
   python scripts/smoke_wechat_conversation_search.py
   python scripts/smoke_wechat_search_context.py
