@@ -28,6 +28,9 @@ DEFAULT_ACTIONS = (
     ("demo-wechat-actions-3", "demo-wechat-actions-owner-3", "提交灰度验收记录", "合成负责人丙", "大后天"),
 )
 DEFAULT_CONTEXT = "合成背景：请核对检查范围、版本编号、交接状态与风险记录，并逐项保留处理结果供其他成员复核。"
+WORKSPACE_MARKER = ".g4w-demo-wechat-actions.json"
+WORKSPACE_RUNS_DIR = "runs"
+WORKSPACE_FORMAT = "g4w-demo-wechat-actions-workspace"
 
 
 def default_messages() -> list[dict]:
@@ -129,6 +132,44 @@ def digest_arguments(
     return arguments
 
 
+def create_workspace_run(workspace: Path) -> Path:
+    if workspace.is_symlink():
+        raise ValueError(f"--workspace 不能是符号链接: {workspace}")
+    if workspace.exists() and not workspace.is_dir():
+        raise ValueError(f"--workspace 必须是目录: {workspace}")
+
+    workspace.mkdir(parents=True, exist_ok=True)
+    workspace = workspace.resolve()
+    marker = workspace / WORKSPACE_MARKER
+    runs_dir = workspace / WORKSPACE_RUNS_DIR
+    entries = {item.name for item in workspace.iterdir()}
+
+    if not entries:
+        with marker.open("x", encoding="utf-8") as stream:
+            json.dump({"format": WORKSPACE_FORMAT, "version": 1}, stream)
+            stream.write("\n")
+    else:
+        if marker.name not in entries or entries - {marker.name, WORKSPACE_RUNS_DIR}:
+            raise ValueError(
+                f"--workspace 只能指向空目录或本演示创建的工作区；拒绝触碰现有内容: {workspace}"
+            )
+        if marker.is_symlink() or not marker.is_file():
+            raise ValueError(f"--workspace 演示标记必须是普通文件: {marker}")
+        try:
+            marker_value = json.loads(marker.read_text(encoding="utf-8"))
+        except (OSError, UnicodeError, json.JSONDecodeError) as error:
+            raise ValueError(f"--workspace 演示标记无效: {marker}: {error}") from error
+        if marker_value != {"format": WORKSPACE_FORMAT, "version": 1}:
+            raise ValueError(f"--workspace 不是可安全复用的本地演示目录: {workspace}")
+
+    if runs_dir.is_symlink():
+        raise ValueError(f"--workspace 的 runs 目录不能是符号链接: {runs_dir}")
+    runs_dir.mkdir(exist_ok=True)
+    if not runs_dir.is_dir():
+        raise ValueError(f"--workspace 的 runs 路径必须是目录: {runs_dir}")
+    return Path(tempfile.mkdtemp(prefix="run-", dir=runs_dir))
+
+
 def replay(
     root: Path, inputs: list[dict], *, owner: str | None = None,
     start_date: str | None = None, end_date: str | None = None,
@@ -146,11 +187,9 @@ def replay(
     calls = []
     try:
         with log_path.open("w", encoding="utf-8") as log:
-            repo_root = str(Path(__file__).resolve().parents[1])
             environment = {
                 "HOME": str(root),
                 "PATH": os.defpath,
-                "PYTHONPATH": repo_root,
                 "PYTHONIOENCODING": "utf-8",
                 "TMPDIR": str(root),
                 "G4W_GROUP_DIGEST_TIMEZONE": "Asia/Shanghai",
@@ -342,6 +381,10 @@ def main() -> int:
         metavar="JSON_FILE",
         help="读取本地 UTF-8 JSON 聊天文件；省略时演示默认合成群聊待办",
     )
+    parser.add_argument(
+        "--workspace", type=Path, metavar="PATH",
+        help="在持久本地工作区中回放；仅接受空目录或本演示工作区，每次运行隔离存储",
+    )
     parser.add_argument("--json", action="store_true", help="以 JSON 格式输出，供自动化检查使用")
     parser.add_argument(
         "--owner", metavar="负责人",
@@ -377,14 +420,23 @@ def main() -> int:
     except (OSError, RuntimeError, ValueError) as error:
         parser.error(str(error))
 
-    temp_root = Path(os.environ.get("TMPDIR") or tempfile.gettempdir())
-    with tempfile.TemporaryDirectory(prefix="g4w-demo-wechat-actions-", dir=temp_root) as work_dir:
-        result = replay(
-            Path(work_dir), inputs, owner=args.owner,
-            start_date=args.start_date, end_date=args.end_date,
-            lookup_number=args.lookup_number,
-            export_markdown=args.export_markdown,
-        )
+    replay_options = {
+        "owner": args.owner,
+        "start_date": args.start_date,
+        "end_date": args.end_date,
+        "lookup_number": args.lookup_number,
+        "export_markdown": args.export_markdown,
+    }
+    if args.workspace is not None:
+        try:
+            work_dir = create_workspace_run(args.workspace)
+            result = replay(work_dir, inputs, **replay_options)
+        except (OSError, RuntimeError, ValueError, AssertionError) as error:
+            parser.error(str(error))
+    else:
+        temp_root = Path(os.environ.get("TMPDIR") or tempfile.gettempdir())
+        with tempfile.TemporaryDirectory(prefix="g4w-demo-wechat-actions-", dir=temp_root) as work_dir:
+            result = replay(Path(work_dir), inputs, **replay_options)
     if args.json:
         print(json.dumps(result, ensure_ascii=False, indent=2))
         return 0

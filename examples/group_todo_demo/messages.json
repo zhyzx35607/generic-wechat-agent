@@ -1,0 +1,58 @@
+[
+  {
+    "group_id": "first-run-synthetic-group",
+    "sender_id": "synthetic-member-a",
+    "message_id": "first-run-context-001",
+    "date": "2026-12-18",
+    "hour": 8,
+    "text": "讨论：今天只核对演示环境里的准备事项，不代表任何线上发布状态。"
+  },
+  {
+    "group_id": "first-run-synthetic-group",
+    "sender_id": "synthetic-member-b",
+    "message_id": "first-run-action-002",
+    "date": "2026-12-18",
+    "hour": 9,
+    "text": "行动项：整理支付迁移检查表。负责人：合成负责人甲。期限：明天。"
+  },
+  {
+    "group_id": "first-run-synthetic-group",
+    "sender_id": "synthetic-member-a",
+    "message_id": "first-run-action-003",
+    "date": "2026-12-18",
+    "hour": 10,
+    "text": "行动项：复核数据回滚步骤。负责人：合成负责人乙。期限：后天。"
+  },
+  {
+    "group_id": "first-run-synthetic-group",
+    "sender_id": "synthetic-member-b",
+    "message_id": "first-run-context-004",
+    "date": "2026-12-18",
+    "hour": 11,
+    "text": "补充：检查表要保留版本号和复核状态，方便后续成员交接。"
+  },
+  {
+    "group_id": "first-run-synthetic-group",
+    "sender_id": "synthetic-member-c",
+    "message_id": "first-run-action-005",
+    "date": "2026-12-18",
+    "hour": 13,
+    "text": "行动项：提交灰度验收记录。负责人：合成负责人甲。期限：大后天。"
+  },
+  {
+    "group_id": "first-run-synthetic-group",
+    "sender_id": "synthetic-member-a",
+    "message_id": "first-run-context-006",
+    "date": "2026-12-18",
+    "hour": 14,
+    "text": "确认：验收记录提交后，仍要回看来源消息及相邻上下文。"
+  },
+  {
+    "group_id": "first-run-synthetic-group",
+    "sender_id": "synthetic-member-b",
+    "message_id": "first-run-action-outside-date-007",
+    "date": "2026-12-19",
+    "hour": 9,
+    "text": "行动项：整理日期范围外的演示备注。负责人：合成负责人甲。期限：明天。"
+  }
+]

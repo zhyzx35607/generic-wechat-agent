@@ -76,6 +76,7 @@ def install_agent_runtime_stubs() -> None:
 
 
 def serve_application(root: Path, base_url: str) -> None:
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
     install_agent_runtime_stubs()
 
     from G4W.agents.controller import ConductorSession, sender_id_safe
