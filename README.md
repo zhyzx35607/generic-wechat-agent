@@ -49,7 +49,34 @@ python -m pip install -e .
 
 ### 本地群聊待办试用
 
-在全新环境中，按上面的步骤创建并激活虚拟环境，然后在仓库根目录执行 `python -m pip install -e .` 安装基础依赖；无需安装开发依赖、配置模型或准备微信账号。设置摘要时区后可直接运行默认演示：
+在全新环境中，按上面的步骤创建并激活虚拟环境，在仓库根目录安装项目（运行应用用 `python -m pip install -e .`；需要测试或 lint 时用 `python -m pip install -e '.[dev]'`）。然后运行首次试用入口：
+
+```bash
+python scripts/demo_group_todos.py --workspace /tmp/wechat-todos-demo
+```
+
+该入口使用本地合成群消息，通过正式的 `G4WService` / iLink 本地回放链路交给现有群待办服务处理；演示内容包括按负责人和原消息日期筛选待办，以及按待办回查原文和上下文。整个过程完全离线：不会读取用户的历史聊天，不登录、连接或向真实微信发送消息，也不需要模型或微信账号。普通消息的闲聊应答使用离线演示后端，待办提取、日期换算、筛选、存储和来源回查均使用现有业务实现。
+
+默认只查看 2026-12-18 当天、合成负责人甲的两项待办：整理支付迁移检查表（期限 2026-12-19）、提交灰度验收记录（期限 2026-12-21），并回查第 2 项的原始消息及相邻上下文。日期筛选针对**消息日期**，不是待办期限；合成负责人乙和 2026-12-19 的消息不会进入默认待办清单。工作区必须是空目录或本演示创建的目录，可以重复运行，每次服务状态独立保存，不读取用户已有工作区。
+
+可以更改筛选条件，或运行 `python scripts/demo_group_todos.py --help` 查看完整参数：
+
+```bash
+# 同一天的全部负责人
+python scripts/demo_group_todos.py --workspace /tmp/wechat-todos-demo --all-owners
+
+# 扩大消息日期范围，查看合成负责人甲的待办
+python scripts/demo_group_todos.py --workspace /tmp/wechat-todos-demo --start-date 2026-12-18 --end-date 2026-12-19
+
+# 在新建临时虚拟环境中安装发行包并实跑同一入口，核对清单与原文回查
+python scripts/smoke_wechat_first_run_demo.py
+```
+
+这条本地演示路径与真实微信接入相互独立。需要真实接入时，另行按下文的微信机器人登录与启动步骤配置账号并联网；仅运行上述命令不会启用真实微信连接。
+
+#### 其他现有群聊待办演示
+
+下面保留更详细的本地回放、来源上下文和 Markdown 导出示例。设置摘要时区后，可运行原有默认演示：
 
 ```bash
 export G4W_GROUP_DIGEST_TIMEZONE=Asia/Shanghai

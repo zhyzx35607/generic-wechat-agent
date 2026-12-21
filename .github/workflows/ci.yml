@@ -26,6 +26,7 @@ jobs:
       - run: python scripts/replay_quoted_translation.py
       - run: python scripts/smoke_wechat_group_poll.py
       - run: python scripts/smoke_wechat_first_try.py
+      - run: python scripts/smoke_wechat_first_run_demo.py
       - run: python scripts/smoke_conversation_followup.py
       - run: python scripts/smoke_conversation_export.py
       - run: python scripts/smoke_conversation_markdown_export.py
