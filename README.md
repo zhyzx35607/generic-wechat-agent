@@ -8,6 +8,7 @@ G4W 是一套可自行部署的微信智能助手，包含微信公众号消息�
 - **群聊引用消息回复**：将本次问题与引用正文分开处理，保留原消息标识及协议明确提供的发送者身份；引用作者未知时不推断，正文无法读取时会明确说明，不猜测或编造，并提示用户重述问题或复制文字。
 - **群聊触发控制**：每群可选择被提及、回复引用、关键词、始终响应或关闭普通消息触发；没有单独配置的群保持现有行为。
 - **群聊投票**：在群内创建投票、提交选项并查看结果；每位成员每项投票只能投一票，投票按微信账号和群聊隔离。
+- **群聊摘要与待办**：按日期汇总已记录的群消息，按负责人筛选待办并回查原消息上下文；可先用合成消息在本地回放，也可配置微信机器人后在真实群聊中使用。
 - **微信对话整理**：在微信中按最近条数或日期回顾自己与助手的已记录普通对话，返回可长按复制的中文主题要点和待办；按账号、发送者及群聊隔离，不混入其他人的对话。
 - **微信会话 Markdown 导出**：在微信中使用 `/导出会话 [最近N条]` 导出当前会话最近消息；默认 50 条，支持 1～200 条。仅导出机器人已接收且账号、发送者、群组三重范围匹配的消息，并将 Markdown 文件发回命令所在会话，不读取微信远端历史。
 - **会话预约发送**：在咨询会话的回复编辑器中编写消息并设定发送时间；可查看计划、编辑或取消待发送消息，并查看到时发送结果。
@@ -64,6 +65,65 @@ python3 scripts/demo_wechat_actions.py --input examples/action_source_context/me
 ```
 
 回查上下文只包含日期范围内、同一账号和群聊中已载入记录的来源消息及前后相邻消息；负责人筛选只筛选待办，不会删掉这些上下文邻居，也不会跨出日期范围。来源原文缺失或无法定位时会明确说明，不会根据待办内容推测或编造原文。
+
+#### CI 红灯定位与本地回放验收
+
+原失败记录：[G4W CI #250 的 quality 作业](https://github.com/zhyzx35607/generic-wechat-agent/actions/runs/50770800898/job/156672718773)，失败提交为 `dede24033e20f06217a72ec2bc386ddccf94c86d`，第 31 步 `Run pytest -v` 退出码为 1。Actions 页面和公开日志接口没有提供远端 traceback（日志接口返回 HTTP 403，当前环境也没有已认证的 `gh` 会话），因此无法核验远端原始异常。为避免把依赖不齐的本地结果误当作 CI 结果，下面是在 Python 3.12 虚拟环境安装工作流开发依赖后，从失败提交归档运行完整 `pytest -v` 的记录；这是可复核的本地重现，不冒称为远端日志：
+
+```text
+$ pytest -v  # dede2403 归档；已安装 CI 开发依赖
+tests/test_wechat_todo_source_context.py::test_owner_lookup_matches_chronological_numbering_after_input_reordering FAILED [ 96%]
+>       assert "### 待办事项：后续核对" in lookup
+E       AssertionError: assert '### 待办事项：后续核对' in '# 群聊待办来源回查：2026-12-17 ...\n\n## 原始消息\n\n### 2026-12-17 11:00:00 · member-b · 消息 ID：`later`\n\n> 待办：后续核对；负责人：ID:member-a。\n'
+tests/test_wechat_todo_source_context.py:155: AssertionError
+============= 1 failed, 748 passed, 1 warning in 284.11s =============
+```
+
+该本地重现的首个且唯一失败是 `tests/test_wechat_todo_source_context.py:155` 的 `AssertionError`：筛选和编号正确，但 `_render_todo_lookup()` 在“原始消息”段只输出 `### <时间、发送者、消息 ID>`，没有测试要求的 `### 待办事项：{detail}`。修复提交 `6e2c53bf79132387b0de18860ca488a1b5fea90b` 在 `G4W/wechat/group_digest.py::_render_todo_lookup()` 增加待办标题，并把来源标签降为 `####`；失败提交到修复提交的函数 diff 正是这两行，既有测试和夹具未改。该修复已包含在本轮起点基线，所以不需再改生产实现或夹具；按工作流依赖完整执行当前基线的 `pytest -v` 得到 `749 passed`，目标测试通过。本轮只增加回放验收脚本和说明，不改既有测试或工作流。
+
+运行以下独立烟测；它实际调用上面的正式演示入口，载入同一份 9 条合成消息，经过真实 `G4WService`、iLink 事件分发和本机发件箱。它不替换服务回复，不直调摘要函数，也不连接真实微信或在线模型：
+
+```bash
+python scripts/smoke_wechat_ci_recovery.py
+```
+
+脚本会打印逐条实际事件输入、正式筛选和回查命令、筛选结果以及可核对的原文上下文。成功输出包含：
+
+```text
+入口：scripts/demo_wechat_actions.py → G4WService / iLink / 发件箱（仅本机）
+事件输入：examples/action_source_context/messages.json；9 条 wechat.user_message + 2 条 wechat.command；全部 sent
+  2026-12-18 10:00 | demo-action-source-context | synthetic-action-source-002 | synthetic-member-a | 行动项：核对发布清单。负责人：合成负责人甲。期限：明天。
+  2026-12-19 10:00 | demo-action-source-context | synthetic-action-source-005 | synthetic-member-b | 行动项：核对发布清单。负责人：合成负责人乙。期限：明天。
+  2026-12-20 10:00 | demo-action-source-context | synthetic-action-source-008 | synthetic-member-a | 行动项：核对发布清单。负责人：合成负责人甲。期限：后天。
+筛选命令：/群摘要 2026-12-19 2026-12-20 负责人 姓名:合成负责人甲
+回查命令：/群摘要 2026-12-19 2026-12-20 负责人 姓名:合成负责人甲 回查 1
+- 匹配待办：1 条
+- 核对发布清单；负责人：合成负责人甲；期限：后天（2026-12-22）（来源：2026-12-20 10:00:00 · synthetic-member-a · 消息 ID：`synthetic-action-source-008`）
+  回查编号：1
+### 待办事项：核对发布清单；负责人：合成负责人甲；期限：后天（2026-12-22）
+#### 2026-12-20 10:00:00 · synthetic-member-a · 消息 ID：`synthetic-action-source-008`
+> 行动项：核对发布清单。负责人：合成负责人甲。期限：后天。
+### 上一条 · 2026-12-20 09:00:00 · synthetic-member-a · 消息 ID：`synthetic-action-context-007`
+> 讨论：昨天的检查结果已单独记录，今天确认新的清单状态。
+### 下一条 · 2026-12-20 11:00:00 · synthetic-member-b · 消息 ID：`synthetic-action-context-009`
+> 补充：本条核对结果只关联今天的来源消息。
+PASS: real local G4W demo replayed the checked-in group events.
+PASS: owner 姓名:合成负责人甲 and dates 2026-12-19..2026-12-20 select only source-008.
+PASS: todo lookup exposes its source text and in-range neighboring context.
+```
+
+以上为成功输出节选，不是预置回复。`source-002`（同负责人但原消息在 12 月 18 日）被日期条件排除，`source-005`（12 月 19 日但负责人乙）被负责人条件排除；仅 `source-008` 入选。相对期限“后天”从原消息的 12 月 20 日换算为 12 月 22 日，而不是从运行日期换算。脚本使用显式 `require()` 校验，结果不符会抛出 `AssertionError` 并以非零状态退出，即使启用 `python -O` 也不会跳过；入口失败通过 `subprocess.run(check=True)` 同样导致非零退出。成功及本地 `sent` 只证明本机回放通过，不代表真实微信投递成功。
+
+非零退出也经过故障注入实测：只在负向验证进程中替换子进程结果，分别把匹配数改为 2、删除原文待办标题、模拟入口退出码 7；正常回放不做替换。普通模式和 `python -O` 的六次结果如下，每次均无成功回放的 `PASS` 输出：
+
+```text
+python    wrong_count      exit=1  AssertionError: 筛选结果缺少：匹配待办：1 条
+python    missing_heading  exit=1  AssertionError: 原文回查缺少：### 待办事项：核对发布清单…
+python    entry_failed     exit=1  CalledProcessError: 演示入口退出码 7
+python -O wrong_count      exit=1  AssertionError: 筛选结果缺少：匹配待办：1 条
+python -O missing_heading  exit=1  AssertionError: 原文回查缺少：### 待办事项：核对发布清单…
+python -O entry_failed     exit=1  CalledProcessError: 演示入口退出码 7
+```
 
 以下命令在仓库根目录执行，自动生成不含真实账号信息的聊天样例，经正式群摘要处理链路筛选后，将待办另存为本地 UTF-8 Markdown 文件：
 
@@ -357,6 +417,15 @@ python -m G4W start
 /群摘要 2026-12-17 负责人 ID:member-a
 /群摘要 2026-12-17 负责人 姓名:林晓
 ```
+
+先查看负责人筛选后的待办清单，再使用清单中的回查编号查看原文和同日期范围内的相邻消息。例如，查询某成员在 2026-12-17 的待办后回查第 1 条：
+
+```text
+/群摘要 2026-12-17 负责人 ID:member-a
+/群摘要 2026-12-17 负责人 ID:member-a 回查 1
+```
+
+回查编号按日期和负责人筛选后的待办列表从 1 开始排列。负责人筛选只作用于待办清单；回查展示同一账号、同一群聊且仍在所选日期范围内的原文及相邻消息，便于直接核对上下文。无需登录真实微信的本地回放步骤见上文「本地群聊待办试用」。
 
 日期使用 `YYYY-MM-DD` 格式；日期范围包含起止两天，并按配置的时区划分自然日。`G4W_GROUP_DIGEST_TIMEZONE` 接受有效的 `ZoneInfo` 时区名，默认空；未配置或值无效时，不换算相对期限。为兼容原有范围查询，此时仅日期范围筛选仍使用 `Asia/Shanghai`，并明确提示这一回退。生成的 Markdown 摘要保存在应用状态目录的 `group-digests/` 子目录中；若设置了 `G4W_STATE_DIR`，该目录位于其指定的状态目录下。命令会返回实际导出路径，便于查找文件。
 
@@ -1065,6 +1134,7 @@ python scripts/smoke_conversation_notes.py
   python scripts/smoke_wechat_chat_digest.py
   python scripts/smoke_wechat_action_dates.py
   python scripts/smoke_wechat_owner_action_filter.py
+  python scripts/smoke_wechat_action_source_context.py
   python scripts/smoke_wechat_action_markdown_export.py
   python scripts/smoke_wechat_session_markdown_export.py
   python scripts/smoke_wechat_conversation_search.py
