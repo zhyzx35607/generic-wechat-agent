@@ -43,36 +43,34 @@ python -m pip install -e .
 
 # 如需运行测试、lint 或日历解析验收（含 icalendar），改用：
 # python -m pip install -e '.[dev]'
+# python scripts/smoke_wechat_first_run_demo.py
+# python scripts/smoke_wechat_first_run.py
+# python scripts/smoke_wechat_todo_calendar.py
 ```
 
 群摘要的时区换算需要 Python `zoneinfo` 可读取的 IANA 时区数据库。若系统未提供该数据库（如部分 Windows 或精简环境），可在上述虚拟环境中执行 `python -m pip install tzdata`。
 
 ### 本地群聊待办试用
 
-在全新环境中，按上面的步骤创建并激活虚拟环境，在仓库根目录安装项目（运行应用用 `python -m pip install -e .`；需要测试或 lint 时用 `python -m pip install -e '.[dev]'`）。然后运行首次试用入口：
+需要 Python 3.11 或更新版本，并已安装 `uv`。在仓库根目录运行以下命令，使用离线首次体验入口：
 
 ```bash
-python scripts/demo_group_todos.py --workspace /tmp/wechat-todos-demo
+uv run python scripts/demo_wechat_todos.py --offline
 ```
 
-该入口使用本地合成群消息，通过正式的 `G4WService` / iLink 本地回放链路交给现有群待办服务处理；演示内容包括按负责人和原消息日期筛选待办，以及按待办回查原文和上下文。整个过程完全离线：不会读取用户的历史聊天，不登录、连接或向真实微信发送消息，也不需要模型或微信账号。普通消息的闲聊应答使用离线演示后端，待办提取、日期换算、筛选、存储和来源回查均使用现有业务实现。
+首次运行 `uv run` 时，如果项目依赖尚未安装，`uv` 可能需要从 Python 包源同步依赖；请预先完成依赖准备，或在已有项目环境中运行。`--offline` 表示演示过程不连接微信、模型或其他业务服务，不代表首次安装依赖也无需网络。
 
-默认只查看 2026-12-18 当天、合成负责人甲的两项待办：整理支付迁移检查表（期限 2026-12-19）、提交灰度验收记录（期限 2026-12-21），并回查第 2 项的原始消息及相邻上下文。日期筛选针对**消息日期**，不是待办期限；合成负责人乙和 2026-12-19 的消息不会进入默认待办清单。工作区必须是空目录或本演示创建的目录，可以重复运行，每次服务状态独立保存，不读取用户已有工作区。
+离线模式只使用仓库提供的预置合成群聊样例（`examples/first_run/group_messages.json`），在本地演示待办查看、筛选和来源回查；样例覆盖「示例项目群」「示例讨论群」及小林等合成负责人，并包含待办前后的上下文消息。它不会读取用户的微信历史或已有聊天数据，不登录、不连接或向真实微信发送消息，也不需要微信账号或模型。这里演示的是预置数据上的本地业务体验，不是从真实聊天中提取待办，也不代表线上群聊或业务状态。
 
-可以更改筛选条件，或运行 `python scripts/demo_group_todos.py --help` 查看完整参数：
+可按群和负责人筛选；例如只看「示例项目群」中小林负责的事项：
 
 ```bash
-# 同一天的全部负责人
-python scripts/demo_group_todos.py --workspace /tmp/wechat-todos-demo --all-owners
-
-# 扩大消息日期范围，查看合成负责人甲的待办
-python scripts/demo_group_todos.py --workspace /tmp/wechat-todos-demo --start-date 2026-12-18 --end-date 2026-12-19
-
-# 在新建临时虚拟环境中安装发行包并实跑同一入口，核对清单与原文回查
-python scripts/smoke_wechat_first_run_demo.py
+uv run python scripts/demo_wechat_todos.py --offline --group 示例项目群 --assignee 小林
 ```
 
-这条本地演示路径与真实微信接入相互独立。需要真实接入时，另行按下文的微信机器人登录与启动步骤配置账号并联网；仅运行上述命令不会启用真实微信连接。
+默认展示两个样例群的待办；可运行 `uv run python scripts/demo_wechat_todos.py --help` 查看筛选参数。结果会标出预置原消息 ID，便于定位本地样例证据。需要在真实群聊中使用时，请按[微信机器人扫码登录与启动步骤](#安装与快速启动)配置账号并联网；公众号回调和客服消息配置见[接入微信公众号](#接入微信公众号)、[人工咨询收件箱指南](docs/service-inbox.md)及[环境变量模板](.env.example)。运行离线命令不会启用真实微信连接。
+
+下面保留原有的详细群聊待办回放、Markdown 与日历导出示例；这些示例使用 `scripts/demo_group_todos.py` 或 `scripts/demo_wechat_actions.py`，与上述简化的首次体验入口分开。
 
 #### 导出待办日历（.ics）
 

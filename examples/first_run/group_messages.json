@@ -1,0 +1,68 @@
+{
+  "messages": [
+    {
+      "accountId": "first-run-synthetic-account",
+      "groupId": "示例项目群",
+      "messageId": "first-run-ops-context-001",
+      "senderId": "synthetic-member-a",
+      "receivedAt": "2026-12-21T09:00:00+08:00",
+      "text": "讨论主题：合成演示数据，仅用于本地首跑；只核对准备事项，不代表任何线上发布状态。"
+    },
+    {
+      "accountId": "first-run-synthetic-account",
+      "groupId": "示例项目群",
+      "messageId": "first-run-ops-action-002",
+      "senderId": "synthetic-member-b",
+      "receivedAt": "2026-12-21T09:15:00+08:00",
+      "text": "行动项：整理合成演示检查清单；负责人：小林；期限：2026-12-23。"
+    },
+    {
+      "accountId": "first-run-synthetic-account",
+      "groupId": "示例项目群",
+      "messageId": "first-run-ops-action-003",
+      "senderId": "synthetic-member-c",
+      "receivedAt": "2026-12-21T09:30:00+08:00",
+      "text": "行动项：复核合成本地回滚步骤；负责人：合成负责人乙；期限：2026-12-24。"
+    },
+    {
+      "accountId": "first-run-synthetic-account",
+      "groupId": "示例项目群",
+      "messageId": "first-run-ops-context-004",
+      "senderId": "synthetic-member-a",
+      "receivedAt": "2026-12-21T09:45:00+08:00",
+      "text": "补充：合成检查清单保留版本号，回滚步骤单独复核。"
+    },
+    {
+      "accountId": "first-run-synthetic-account",
+      "groupId": "示例讨论群",
+      "messageId": "first-run-support-context-001",
+      "senderId": "synthetic-member-d",
+      "receivedAt": "2026-12-21T10:00:00+08:00",
+      "text": "讨论主题：合成本地演示中的交接记录与测试反馈整理。"
+    },
+    {
+      "accountId": "first-run-synthetic-account",
+      "groupId": "示例讨论群",
+      "messageId": "first-run-support-action-002",
+      "senderId": "synthetic-member-e",
+      "receivedAt": "2026-12-21T10:15:00+08:00",
+      "text": "行动项：整理合成测试反馈；负责人：合成负责人丁；期限：2026-12-23。"
+    },
+    {
+      "accountId": "first-run-synthetic-account",
+      "groupId": "示例讨论群",
+      "messageId": "first-run-support-action-003",
+      "senderId": "synthetic-member-f",
+      "receivedAt": "2026-12-21T10:30:00+08:00",
+      "text": "行动项：更新合成演示交接说明；负责人：合成负责人丙；期限：2026-12-25。"
+    },
+    {
+      "accountId": "first-run-synthetic-account",
+      "groupId": "示例讨论群",
+      "messageId": "first-run-support-context-004",
+      "senderId": "synthetic-member-d",
+      "receivedAt": "2026-12-21T10:45:00+08:00",
+      "text": "补充：以上事项均为合成演示数据，按来源消息分别跟进。"
+    }
+  ]
+}

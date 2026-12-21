@@ -18,6 +18,9 @@ dependencies = [
     "qrcode>=7.4",
 ]
 
+[project.scripts]
+g4w-wechat-todos-demo = "G4W.wechat.first_run_demo:main"
+
 [project.optional-dependencies]
 dev = [
     "pytest>=8.0",
@@ -35,6 +38,9 @@ namespaces = true
 G4W = ["agents/*.json", "assets/*.zip", "assets/console/*", "memory/sop/**/*", "templates/**/*"]
 "generic_wechat_agent.service_menu" = ["*.json"]
 "generic_wechat_agent.resource_pickup" = ["*.json"]
+
+[tool.setuptools.data-files]
+"share/generic-wechat-agent/examples/first_run" = ["examples/first_run/group_messages.json"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

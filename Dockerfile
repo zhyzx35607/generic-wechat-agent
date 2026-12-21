@@ -10,6 +10,7 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
 WORKDIR /app
 COPY pyproject.toml README.md LICENSE ./
 COPY G4W/ G4W/
+COPY generic_wechat_agent/ generic_wechat_agent/
 RUN pip install --no-cache-dir --default-timeout=120 . \
     && useradd --create-home --uid 10001 g4w \
     && install -d -o g4w -g g4w /var/lib/g4w/state
