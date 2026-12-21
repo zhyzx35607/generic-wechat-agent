@@ -1,0 +1,3171 @@
+{
+  "command": "python3 scripts/smoke_wechat_owner_action_filter.py",
+  "exitCode": 0,
+  "timezone": "Asia/Shanghai",
+  "members": [
+    {
+      "senderId": "member-a",
+      "configuredName": "合成成员甲"
+    },
+    {
+      "senderId": "member-b",
+      "configuredName": "合成成员乙"
+    },
+    {
+      "senderId": "member-c",
+      "configuredName": "同名合成成员"
+    },
+    {
+      "senderId": "member-d",
+      "configuredName": "同名合成成员"
+    }
+  ],
+  "nameConfigurationSource": "formal /name commands followed by ordinary group messages",
+  "getupdatesRequests": 162,
+  "sendmessageRequests": 39,
+  "serviceExitedCleanly": true,
+  "assertions": [
+    {
+      "case": "full-digest",
+      "retainedActions": [
+        "a-id",
+        "a-name",
+        "b-id",
+        "b-name",
+        "unassigned",
+        "duplicate-name",
+        "c-id",
+        "d-id",
+        "unknown-name"
+      ],
+      "exactTaskOwnerDeadlineAndSourcePairs": true,
+      "fullOriginalEvidencePairedInSameProtocolSegment": true,
+      "sourceOrderPreserved": true,
+      "otherTasksAndSourceEvidenceExcluded": true,
+      "ownerFilterApplied": false
+    },
+    {
+      "case": "self",
+      "retainedActions": [
+        "a-id",
+        "a-name"
+      ],
+      "exactTaskOwnerDeadlineAndSourcePairs": true,
+      "fullOriginalEvidencePairedInSameProtocolSegment": true,
+      "sourceOrderPreserved": true,
+      "otherTasksAndSourceEvidenceExcluded": true,
+      "ownerFilterApplied": true,
+      "uncertainNameOnlyAssignmentsNotGuessed": true,
+      "messageAuthorNeverTreatedAsOwner": true,
+      "relativeDeadlineBasedOnSourceNotCommandTime": true,
+      "unassignedCountedButNotAssignedToSelf": true
+    },
+    {
+      "case": "specified-id",
+      "retainedActions": [
+        "b-id",
+        "b-name"
+      ],
+      "exactTaskOwnerDeadlineAndSourcePairs": true,
+      "fullOriginalEvidencePairedInSameProtocolSegment": true,
+      "sourceOrderPreserved": true,
+      "otherTasksAndSourceEvidenceExcluded": true,
+      "ownerFilterApplied": true,
+      "uncertainNameOnlyAssignmentsNotGuessed": true
+    },
+    {
+      "case": "unique-configured-name",
+      "retainedActions": [
+        "a-id",
+        "a-name"
+      ],
+      "exactTaskOwnerDeadlineAndSourcePairs": true,
+      "fullOriginalEvidencePairedInSameProtocolSegment": true,
+      "sourceOrderPreserved": true,
+      "otherTasksAndSourceEvidenceExcluded": true,
+      "ownerFilterApplied": true
+    },
+    {
+      "case": "no-matches",
+      "retainedActions": [],
+      "exactTaskOwnerDeadlineAndSourcePairs": true,
+      "fullOriginalEvidencePairedInSameProtocolSegment": true,
+      "sourceOrderPreserved": true,
+      "otherTasksAndSourceEvidenceExcluded": true,
+      "ownerFilterApplied": true,
+      "noMatchesExplained": true
+    },
+    {
+      "case": "ambiguous-name",
+      "ambiguityExplainedAndIdRequested": true
+    },
+    {
+      "case": "id-despite-duplicate-name",
+      "retainedActions": [
+        "c-id"
+      ],
+      "exactTaskOwnerDeadlineAndSourcePairs": true,
+      "fullOriginalEvidencePairedInSameProtocolSegment": true,
+      "sourceOrderPreserved": true,
+      "otherTasksAndSourceEvidenceExcluded": true,
+      "ownerFilterApplied": true,
+      "uncertainNameOnlyAssignmentsNotGuessed": true
+    },
+    {
+      "case": "self-with-duplicate-name",
+      "retainedActions": [
+        "c-id"
+      ],
+      "exactTaskOwnerDeadlineAndSourcePairs": true,
+      "fullOriginalEvidencePairedInSameProtocolSegment": true,
+      "sourceOrderPreserved": true,
+      "otherTasksAndSourceEvidenceExcluded": true,
+      "ownerFilterApplied": true,
+      "uncertainNameOnlyAssignmentsNotGuessed": true
+    },
+    {
+      "case": "unknown-literal-name",
+      "retainedActions": [
+        "unknown-name"
+      ],
+      "exactTaskOwnerDeadlineAndSourcePairs": true,
+      "fullOriginalEvidencePairedInSameProtocolSegment": true,
+      "sourceOrderPreserved": true,
+      "otherTasksAndSourceEvidenceExcluded": true,
+      "ownerFilterApplied": true,
+      "literalNameIdentityUncertaintyExplained": true
+    },
+    {
+      "case": "long-filtered-delivery",
+      "retainedActions": [
+        "long-a-01",
+        "long-a-02",
+        "long-a-03",
+        "long-a-04",
+        "long-a-05",
+        "long-a-06",
+        "long-a-07"
+      ],
+      "exactTaskOwnerDeadlineAndSourcePairs": true,
+      "fullOriginalEvidencePairedInSameProtocolSegment": true,
+      "sourceOrderPreserved": true,
+      "otherTasksAndSourceEvidenceExcluded": true,
+      "ownerFilterApplied": true,
+      "replyChars": 5233,
+      "protocolSegments": 2,
+      "relativeDeadlineBasedOnEachSourceTime": true
+    }
+  ],
+  "exchanges": [
+    {
+      "case": "configure-name-member-a",
+      "inbound": {
+        "from_user_id": "member-a",
+        "message_id": "owner-name-member-a",
+        "message_type": 1,
+        "context_token": "[已脱敏上下文]",
+        "create_time_ms": 1797465600000,
+        "group_id": "smoke-wechat-owner-filter-group",
+        "item_list": [
+          {
+            "type": 1,
+            "text_item": {
+              "text": "/name 合成成员甲"
+            }
+          }
+        ]
+      },
+      "event": {
+        "type": "wechat.command",
+        "status": "done",
+        "payload": {
+          "text": "/name 合成成员甲",
+          "userText": "/name 合成成员甲",
+          "accountId": "smoke-wechat-digest-account",
+          "senderId": "member-a",
+          "groupId": "smoke-wechat-owner-filter-group",
+          "contextToken": "[已脱敏上下文]",
+          "quotedMessage": null,
+          "mentionedUserIds": [],
+          "messageId": "owner-name-member-a",
+          "receivedAt": "2026-12-17T00:00:00+00:00",
+          "attachments": [],
+          "attachmentFailures": [],
+          "arrivedWhileBusy": false,
+          "parentRoundId": "",
+          "transcriptRecorded": false,
+          "deferredReplies": []
+        }
+      },
+      "outbox": {
+        "source": "command",
+        "status": "sent",
+        "text": "✅ 已更新 userName：合成成员甲"
+      },
+      "actualSends": [
+        {
+          "path": "/ilink/bot/sendmessage",
+          "request": {
+            "from_user_id": "",
+            "to_user_id": "member-a",
+            "client_id": "[合成发送标识]",
+            "message_type": 2,
+            "message_state": 2,
+            "item_list": [
+              {
+                "type": 1,
+                "text_item": {
+                  "text": "✅ 已更新 userName：合成成员甲"
+                }
+              }
+            ],
+            "context_token": "[已脱敏上下文]"
+          },
+          "httpStatus": 200,
+          "response": {
+            "ret": 0
+          }
+        }
+      ],
+      "protocolAssertions": {
+        "inboundConsumedOnce": true,
+        "recipientAndContextMatchInbound": true,
+        "orderedChunksEqualCompleteOutboxText": true,
+        "http200AndRetZero": true,
+        "segmentLengths": [
+          20
+        ]
+      }
+    },
+    {
+      "case": "observe-member-member-a",
+      "inbound": {
+        "from_user_id": "member-a",
+        "message_id": "owner-observed-member-a",
+        "message_type": 1,
+        "context_token": "[已脱敏上下文]",
+        "create_time_ms": 1797465600000,
+        "group_id": "smoke-wechat-owner-filter-group",
+        "item_list": [
+          {
+            "type": 1,
+            "text_item": {
+              "text": "合成普通群消息：member-a已进入本次回放，不包含任何待办分配。"
+            }
+          }
+        ]
+      },
+      "event": {
+        "type": "wechat.user_message",
+        "status": "done",
+        "payload": {
+          "text": "合成普通群消息：member-a已进入本次回放，不包含任何待办分配。",
+          "userText": "合成普通群消息：member-a已进入本次回放，不包含任何待办分配。",
+          "accountId": "smoke-wechat-digest-account",
+          "senderId": "member-a",
+          "groupId": "smoke-wechat-owner-filter-group",
+          "contextToken": "[已脱敏上下文]",
+          "quotedMessage": null,
+          "mentionedUserIds": [],
+          "messageId": "owner-observed-member-a",
+          "receivedAt": "2026-12-17T00:00:00+00:00",
+          "attachments": [],
+          "attachmentFailures": [],
+          "arrivedWhileBusy": false,
+          "parentRoundId": "",
+          "transcriptRecorded": true,
+          "deferredReplies": []
+        }
+      },
+      "outbox": {
+        "source": "conductor",
+        "status": "sent",
+        "text": "这是普通群消息的离线验证回复"
+      },
+      "actualSends": [
+        {
+          "path": "/ilink/bot/sendmessage",
+          "request": {
+            "from_user_id": "",
+            "to_user_id": "member-a",
+            "client_id": "[合成发送标识]",
+            "message_type": 2,
+            "message_state": 2,
+            "item_list": [
+              {
+                "type": 1,
+                "text_item": {
+                  "text": "这是普通群消息的离线验证回复"
+                }
+              }
+            ],
+            "context_token": "[已脱敏上下文]"
+          },
+          "httpStatus": 200,
+          "response": {
+            "ret": 0
+          }
+        }
+      ],
+      "protocolAssertions": {
+        "inboundConsumedOnce": true,
+        "recipientAndContextMatchInbound": true,
+        "orderedChunksEqualCompleteOutboxText": true,
+        "http200AndRetZero": true,
+        "segmentLengths": [
+          14
+        ]
+      }
+    },
+    {
+      "case": "configure-name-member-b",
+      "inbound": {
+        "from_user_id": "member-b",
+        "message_id": "owner-name-member-b",
+        "message_type": 1,
+        "context_token": "[已脱敏上下文]",
+        "create_time_ms": 1797465600000,
+        "group_id": "smoke-wechat-owner-filter-group",
+        "item_list": [
+          {
+            "type": 1,
+            "text_item": {
+              "text": "/name 合成成员乙"
+            }
+          }
+        ]
+      },
+      "event": {
+        "type": "wechat.command",
+        "status": "done",
+        "payload": {
+          "text": "/name 合成成员乙",
+          "userText": "/name 合成成员乙",
+          "accountId": "smoke-wechat-digest-account",
+          "senderId": "member-b",
+          "groupId": "smoke-wechat-owner-filter-group",
+          "contextToken": "[已脱敏上下文]",
+          "quotedMessage": null,
+          "mentionedUserIds": [],
+          "messageId": "owner-name-member-b",
+          "receivedAt": "2026-12-17T00:00:00+00:00",
+          "attachments": [],
+          "attachmentFailures": [],
+          "arrivedWhileBusy": false,
+          "parentRoundId": "",
+          "transcriptRecorded": false,
+          "deferredReplies": []
+        }
+      },
+      "outbox": {
+        "source": "command",
+        "status": "sent",
+        "text": "✅ 已更新 userName：合成成员乙"
+      },
+      "actualSends": [
+        {
+          "path": "/ilink/bot/sendmessage",
+          "request": {
+            "from_user_id": "",
+            "to_user_id": "member-b",
+            "client_id": "[合成发送标识]",
+            "message_type": 2,
+            "message_state": 2,
+            "item_list": [
+              {
+                "type": 1,
+                "text_item": {
+                  "text": "✅ 已更新 userName：合成成员乙"
+                }
+              }
+            ],
+            "context_token": "[已脱敏上下文]"
+          },
+          "httpStatus": 200,
+          "response": {
+            "ret": 0
+          }
+        }
+      ],
+      "protocolAssertions": {
+        "inboundConsumedOnce": true,
+        "recipientAndContextMatchInbound": true,
+        "orderedChunksEqualCompleteOutboxText": true,
+        "http200AndRetZero": true,
+        "segmentLengths": [
+          20
+        ]
+      }
+    },
+    {
+      "case": "observe-member-member-b",
+      "inbound": {
+        "from_user_id": "member-b",
+        "message_id": "owner-observed-member-b",
+        "message_type": 1,
+        "context_token": "[已脱敏上下文]",
+        "create_time_ms": 1797465600000,
+        "group_id": "smoke-wechat-owner-filter-group",
+        "item_list": [
+          {
+            "type": 1,
+            "text_item": {
+              "text": "合成普通群消息：member-b已进入本次回放，不包含任何待办分配。"
+            }
+          }
+        ]
+      },
+      "event": {
+        "type": "wechat.user_message",
+        "status": "done",
+        "payload": {
+          "text": "合成普通群消息：member-b已进入本次回放，不包含任何待办分配。",
+          "userText": "合成普通群消息：member-b已进入本次回放，不包含任何待办分配。",
+          "accountId": "smoke-wechat-digest-account",
+          "senderId": "member-b",
+          "groupId": "smoke-wechat-owner-filter-group",
+          "contextToken": "[已脱敏上下文]",
+          "quotedMessage": null,
+          "mentionedUserIds": [],
+          "messageId": "owner-observed-member-b",
+          "receivedAt": "2026-12-17T00:00:00+00:00",
+          "attachments": [],
+          "attachmentFailures": [],
+          "arrivedWhileBusy": false,
+          "parentRoundId": "",
+          "transcriptRecorded": true,
+          "deferredReplies": []
+        }
+      },
+      "outbox": {
+        "source": "conductor",
+        "status": "sent",
+        "text": "这是普通群消息的离线验证回复"
+      },
+      "actualSends": [
+        {
+          "path": "/ilink/bot/sendmessage",
+          "request": {
+            "from_user_id": "",
+            "to_user_id": "member-b",
+            "client_id": "[合成发送标识]",
+            "message_type": 2,
+            "message_state": 2,
+            "item_list": [
+              {
+                "type": 1,
+                "text_item": {
+                  "text": "这是普通群消息的离线验证回复"
+                }
+              }
+            ],
+            "context_token": "[已脱敏上下文]"
+          },
+          "httpStatus": 200,
+          "response": {
+            "ret": 0
+          }
+        }
+      ],
+      "protocolAssertions": {
+        "inboundConsumedOnce": true,
+        "recipientAndContextMatchInbound": true,
+        "orderedChunksEqualCompleteOutboxText": true,
+        "http200AndRetZero": true,
+        "segmentLengths": [
+          14
+        ]
+      }
+    },
+    {
+      "case": "configure-name-member-c",
+      "inbound": {
+        "from_user_id": "member-c",
+        "message_id": "owner-name-member-c",
+        "message_type": 1,
+        "context_token": "[已脱敏上下文]",
+        "create_time_ms": 1797465600000,
+        "group_id": "smoke-wechat-owner-filter-group",
+        "item_list": [
+          {
+            "type": 1,
+            "text_item": {
+              "text": "/name 同名合成成员"
+            }
+          }
+        ]
+      },
+      "event": {
+        "type": "wechat.command",
+        "status": "done",
+        "payload": {
+          "text": "/name 同名合成成员",
+          "userText": "/name 同名合成成员",
+          "accountId": "smoke-wechat-digest-account",
+          "senderId": "member-c",
+          "groupId": "smoke-wechat-owner-filter-group",
+          "contextToken": "[已脱敏上下文]",
+          "quotedMessage": null,
+          "mentionedUserIds": [],
+          "messageId": "owner-name-member-c",
+          "receivedAt": "2026-12-17T00:00:00+00:00",
+          "attachments": [],
+          "attachmentFailures": [],
+          "arrivedWhileBusy": false,
+          "parentRoundId": "",
+          "transcriptRecorded": false,
+          "deferredReplies": []
+        }
+      },
+      "outbox": {
+        "source": "command",
+        "status": "sent",
+        "text": "✅ 已更新 userName：同名合成成员"
+      },
+      "actualSends": [
+        {
+          "path": "/ilink/bot/sendmessage",
+          "request": {
+            "from_user_id": "",
+            "to_user_id": "member-c",
+            "client_id": "[合成发送标识]",
+            "message_type": 2,
+            "message_state": 2,
+            "item_list": [
+              {
+                "type": 1,
+                "text_item": {
+                  "text": "✅ 已更新 userName：同名合成成员"
+                }
+              }
+            ],
+            "context_token": "[已脱敏上下文]"
+          },
+          "httpStatus": 200,
+          "response": {
+            "ret": 0
+          }
+        }
+      ],
+      "protocolAssertions": {
+        "inboundConsumedOnce": true,
+        "recipientAndContextMatchInbound": true,
+        "orderedChunksEqualCompleteOutboxText": true,
+        "http200AndRetZero": true,
+        "segmentLengths": [
+          21
+        ]
+      }
+    },
+    {
+      "case": "observe-member-member-c",
+      "inbound": {
+        "from_user_id": "member-c",
+        "message_id": "owner-observed-member-c",
+        "message_type": 1,
+        "context_token": "[已脱敏上下文]",
+        "create_time_ms": 1797465600000,
+        "group_id": "smoke-wechat-owner-filter-group",
+        "item_list": [
+          {
+            "type": 1,
+            "text_item": {
+              "text": "合成普通群消息：member-c已进入本次回放，不包含任何待办分配。"
+            }
+          }
+        ]
+      },
+      "event": {
+        "type": "wechat.user_message",
+        "status": "done",
+        "payload": {
+          "text": "合成普通群消息：member-c已进入本次回放，不包含任何待办分配。",
+          "userText": "合成普通群消息：member-c已进入本次回放，不包含任何待办分配。",
+          "accountId": "smoke-wechat-digest-account",
+          "senderId": "member-c",
+          "groupId": "smoke-wechat-owner-filter-group",
+          "contextToken": "[已脱敏上下文]",
+          "quotedMessage": null,
+          "mentionedUserIds": [],
+          "messageId": "owner-observed-member-c",
+          "receivedAt": "2026-12-17T00:00:00+00:00",
+          "attachments": [],
+          "attachmentFailures": [],
+          "arrivedWhileBusy": false,
+          "parentRoundId": "",
+          "transcriptRecorded": true,
+          "deferredReplies": []
+        }
+      },
+      "outbox": {
+        "source": "conductor",
+        "status": "sent",
+        "text": "这是普通群消息的离线验证回复"
+      },
+      "actualSends": [
+        {
+          "path": "/ilink/bot/sendmessage",
+          "request": {
+            "from_user_id": "",
+            "to_user_id": "member-c",
+            "client_id": "[合成发送标识]",
+            "message_type": 2,
+            "message_state": 2,
+            "item_list": [
+              {
+                "type": 1,
+                "text_item": {
+                  "text": "这是普通群消息的离线验证回复"
+                }
+              }
+            ],
+            "context_token": "[已脱敏上下文]"
+          },
+          "httpStatus": 200,
+          "response": {
+            "ret": 0
+          }
+        }
+      ],
+      "protocolAssertions": {
+        "inboundConsumedOnce": true,
+        "recipientAndContextMatchInbound": true,
+        "orderedChunksEqualCompleteOutboxText": true,
+        "http200AndRetZero": true,
+        "segmentLengths": [
+          14
+        ]
+      }
+    },
+    {
+      "case": "configure-name-member-d",
+      "inbound": {
+        "from_user_id": "member-d",
+        "message_id": "owner-name-member-d",
+        "message_type": 1,
+        "context_token": "[已脱敏上下文]",
+        "create_time_ms": 1797465600000,
+        "group_id": "smoke-wechat-owner-filter-group",
+        "item_list": [
+          {
+            "type": 1,
+            "text_item": {
+              "text": "/name 同名合成成员"
+            }
+          }
+        ]
+      },
+      "event": {
+        "type": "wechat.command",
+        "status": "done",
+        "payload": {
+          "text": "/name 同名合成成员",
+          "userText": "/name 同名合成成员",
+          "accountId": "smoke-wechat-digest-account",
+          "senderId": "member-d",
+          "groupId": "smoke-wechat-owner-filter-group",
+          "contextToken": "[已脱敏上下文]",
+          "quotedMessage": null,
+          "mentionedUserIds": [],
+          "messageId": "owner-name-member-d",
+          "receivedAt": "2026-12-17T00:00:00+00:00",
+          "attachments": [],
+          "attachmentFailures": [],
+          "arrivedWhileBusy": false,
+          "parentRoundId": "",
+          "transcriptRecorded": false,
+          "deferredReplies": []
+        }
+      },
+      "outbox": {
+        "source": "command",
+        "status": "sent",
+        "text": "✅ 已更新 userName：同名合成成员"
+      },
+      "actualSends": [
+        {
+          "path": "/ilink/bot/sendmessage",
+          "request": {
+            "from_user_id": "",
+            "to_user_id": "member-d",
+            "client_id": "[合成发送标识]",
+            "message_type": 2,
+            "message_state": 2,
+            "item_list": [
+              {
+                "type": 1,
+                "text_item": {
+                  "text": "✅ 已更新 userName：同名合成成员"
+                }
+              }
+            ],
+            "context_token": "[已脱敏上下文]"
+          },
+          "httpStatus": 200,
+          "response": {
+            "ret": 0
+          }
+        }
+      ],
+      "protocolAssertions": {
+        "inboundConsumedOnce": true,
+        "recipientAndContextMatchInbound": true,
+        "orderedChunksEqualCompleteOutboxText": true,
+        "http200AndRetZero": true,
+        "segmentLengths": [
+          21
+        ]
+      }
+    },
+    {
+      "case": "observe-member-member-d",
+      "inbound": {
+        "from_user_id": "member-d",
+        "message_id": "owner-observed-member-d",
+        "message_type": 1,
+        "context_token": "[已脱敏上下文]",
+        "create_time_ms": 1797465600000,
+        "group_id": "smoke-wechat-owner-filter-group",
+        "item_list": [
+          {
+            "type": 1,
+            "text_item": {
+              "text": "合成普通群消息：member-d已进入本次回放，不包含任何待办分配。"
+            }
+          }
+        ]
+      },
+      "event": {
+        "type": "wechat.user_message",
+        "status": "done",
+        "payload": {
+          "text": "合成普通群消息：member-d已进入本次回放，不包含任何待办分配。",
+          "userText": "合成普通群消息：member-d已进入本次回放，不包含任何待办分配。",
+          "accountId": "smoke-wechat-digest-account",
+          "senderId": "member-d",
+          "groupId": "smoke-wechat-owner-filter-group",
+          "contextToken": "[已脱敏上下文]",
+          "quotedMessage": null,
+          "mentionedUserIds": [],
+          "messageId": "owner-observed-member-d",
+          "receivedAt": "2026-12-17T00:00:00+00:00",
+          "attachments": [],
+          "attachmentFailures": [],
+          "arrivedWhileBusy": false,
+          "parentRoundId": "",
+          "transcriptRecorded": true,
+          "deferredReplies": []
+        }
+      },
+      "outbox": {
+        "source": "conductor",
+        "status": "sent",
+        "text": "这是普通群消息的离线验证回复"
+      },
+      "actualSends": [
+        {
+          "path": "/ilink/bot/sendmessage",
+          "request": {
+            "from_user_id": "",
+            "to_user_id": "member-d",
+            "client_id": "[合成发送标识]",
+            "message_type": 2,
+            "message_state": 2,
+            "item_list": [
+              {
+                "type": 1,
+                "text_item": {
+                  "text": "这是普通群消息的离线验证回复"
+                }
+              }
+            ],
+            "context_token": "[已脱敏上下文]"
+          },
+          "httpStatus": 200,
+          "response": {
+            "ret": 0
+          }
+        }
+      ],
+      "protocolAssertions": {
+        "inboundConsumedOnce": true,
+        "recipientAndContextMatchInbound": true,
+        "orderedChunksEqualCompleteOutboxText": true,
+        "http200AndRetZero": true,
+        "segmentLengths": [
+          14
+        ]
+      }
+    },
+    {
+      "case": "source-a-id",
+      "inbound": {
+        "from_user_id": "member-b",
+        "message_id": "owner-source-a-id",
+        "message_type": 1,
+        "context_token": "[已脱敏上下文]",
+        "create_time_ms": 1797522600000,
+        "group_id": "smoke-wechat-owner-filter-group",
+        "item_list": [
+          {
+            "type": 1,
+            "text_item": {
+              "text": "合成证据[a-id] 行动项：整理甲的交付检查表。负责人：ID:member-a。期限：明天。这是仅用于本地回放的合成任务证据。"
+            }
+          }
+        ]
+      },
+      "event": {
+        "type": "wechat.user_message",
+        "status": "done",
+        "payload": {
+          "text": "合成证据[a-id] 行动项：整理甲的交付检查表。负责人：ID:member-a。期限：明天。这是仅用于本地回放的合成任务证据。",
+          "userText": "合成证据[a-id] 行动项：整理甲的交付检查表。负责人：ID:member-a。期限：明天。这是仅用于本地回放的合成任务证据。",
+          "accountId": "smoke-wechat-digest-account",
+          "senderId": "member-b",
+          "groupId": "smoke-wechat-owner-filter-group",
+          "contextToken": "[已脱敏上下文]",
+          "quotedMessage": null,
+          "mentionedUserIds": [],
+          "messageId": "owner-source-a-id",
+          "receivedAt": "2026-12-17T15:50:00+00:00",
+          "attachments": [],
+          "attachmentFailures": [],
+          "arrivedWhileBusy": false,
+          "parentRoundId": "",
+          "transcriptRecorded": true,
+          "deferredReplies": []
+        }
+      },
+      "outbox": {
+        "source": "conductor",
+        "status": "sent",
+        "text": "这是普通群消息的离线验证回复"
+      },
+      "actualSends": [
+        {
+          "path": "/ilink/bot/sendmessage",
+          "request": {
+            "from_user_id": "",
+            "to_user_id": "member-b",
+            "client_id": "[合成发送标识]",
+            "message_type": 2,
+            "message_state": 2,
+            "item_list": [
+              {
+                "type": 1,
+                "text_item": {
+                  "text": "这是普通群消息的离线验证回复"
+                }
+              }
+            ],
+            "context_token": "[已脱敏上下文]"
+          },
+          "httpStatus": 200,
+          "response": {
+            "ret": 0
+          }
+        }
+      ],
+      "protocolAssertions": {
+        "inboundConsumedOnce": true,
+        "recipientAndContextMatchInbound": true,
+        "orderedChunksEqualCompleteOutboxText": true,
+        "http200AndRetZero": true,
+        "segmentLengths": [
+          14
+        ]
+      }
+    },
+    {
+      "case": "source-a-name",
+      "inbound": {
+        "from_user_id": "member-b",
+        "message_id": "owner-source-a-name",
+        "message_type": 1,
+        "context_token": "[已脱敏上下文]",
+        "create_time_ms": 1797472800000,
+        "group_id": "smoke-wechat-owner-filter-group",
+        "item_list": [
+          {
+            "type": 1,
+            "text_item": {
+              "text": "合成证据[a-name] 行动项：复核甲的灰度验收单。负责人：合成成员甲。期限：2026-12-22。这是仅用于本地回放的合成任务证据。"
+            }
+          }
+        ]
+      },
+      "event": {
+        "type": "wechat.user_message",
+        "status": "done",
+        "payload": {
+          "text": "合成证据[a-name] 行动项：复核甲的灰度验收单。负责人：合成成员甲。期限：2026-12-22。这是仅用于本地回放的合成任务证据。",
+          "userText": "合成证据[a-name] 行动项：复核甲的灰度验收单。负责人：合成成员甲。期限：2026-12-22。这是仅用于本地回放的合成任务证据。",
+          "accountId": "smoke-wechat-digest-account",
+          "senderId": "member-b",
+          "groupId": "smoke-wechat-owner-filter-group",
+          "contextToken": "[已脱敏上下文]",
+          "quotedMessage": null,
+          "mentionedUserIds": [],
+          "messageId": "owner-source-a-name",
+          "receivedAt": "2026-12-17T02:00:00+00:00",
+          "attachments": [],
+          "attachmentFailures": [],
+          "arrivedWhileBusy": false,
+          "parentRoundId": "",
+          "transcriptRecorded": true,
+          "deferredReplies": []
+        }
+      },
+      "outbox": {
+        "source": "conductor",
+        "status": "sent",
+        "text": "这是普通群消息的离线验证回复"
+      },
+      "actualSends": [
+        {
+          "path": "/ilink/bot/sendmessage",
+          "request": {
+            "from_user_id": "",
+            "to_user_id": "member-b",
+            "client_id": "[合成发送标识]",
+            "message_type": 2,
+            "message_state": 2,
+            "item_list": [
+              {
+                "type": 1,
+                "text_item": {
+                  "text": "这是普通群消息的离线验证回复"
+                }
+              }
+            ],
+            "context_token": "[已脱敏上下文]"
+          },
+          "httpStatus": 200,
+          "response": {
+            "ret": 0
+          }
+        }
+      ],
+      "protocolAssertions": {
+        "inboundConsumedOnce": true,
+        "recipientAndContextMatchInbound": true,
+        "orderedChunksEqualCompleteOutboxText": true,
+        "http200AndRetZero": true,
+        "segmentLengths": [
+          14
+        ]
+      }
+    },
+    {
+      "case": "source-b-id",
+      "inbound": {
+        "from_user_id": "member-a",
+        "message_id": "owner-source-b-id",
+        "message_type": 1,
+        "context_token": "[已脱敏上下文]",
+        "create_time_ms": 1797476400000,
+        "group_id": "smoke-wechat-owner-filter-group",
+        "item_list": [
+          {
+            "type": 1,
+            "text_item": {
+              "text": "合成证据[b-id] 行动项：提交乙的回滚记录。负责人：ID:member-b。期限：2026-12-22。这是仅用于本地回放的合成任务证据。"
+            }
+          }
+        ]
+      },
+      "event": {
+        "type": "wechat.user_message",
+        "status": "done",
+        "payload": {
+          "text": "合成证据[b-id] 行动项：提交乙的回滚记录。负责人：ID:member-b。期限：2026-12-22。这是仅用于本地回放的合成任务证据。",
+          "userText": "合成证据[b-id] 行动项：提交乙的回滚记录。负责人：ID:member-b。期限：2026-12-22。这是仅用于本地回放的合成任务证据。",
+          "accountId": "smoke-wechat-digest-account",
+          "senderId": "member-a",
+          "groupId": "smoke-wechat-owner-filter-group",
+          "contextToken": "[已脱敏上下文]",
+          "quotedMessage": null,
+          "mentionedUserIds": [],
+          "messageId": "owner-source-b-id",
+          "receivedAt": "2026-12-17T03:00:00+00:00",
+          "attachments": [],
+          "attachmentFailures": [],
+          "arrivedWhileBusy": false,
+          "parentRoundId": "",
+          "transcriptRecorded": true,
+          "deferredReplies": []
+        }
+      },
+      "outbox": {
+        "source": "conductor",
+        "status": "sent",
+        "text": "这是普通群消息的离线验证回复"
+      },
+      "actualSends": [
+        {
+          "path": "/ilink/bot/sendmessage",
+          "request": {
+            "from_user_id": "",
+            "to_user_id": "member-a",
+            "client_id": "[合成发送标识]",
+            "message_type": 2,
+            "message_state": 2,
+            "item_list": [
+              {
+                "type": 1,
+                "text_item": {
+                  "text": "这是普通群消息的离线验证回复"
+                }
+              }
+            ],
+            "context_token": "[已脱敏上下文]"
+          },
+          "httpStatus": 200,
+          "response": {
+            "ret": 0
+          }
+        }
+      ],
+      "protocolAssertions": {
+        "inboundConsumedOnce": true,
+        "recipientAndContextMatchInbound": true,
+        "orderedChunksEqualCompleteOutboxText": true,
+        "http200AndRetZero": true,
+        "segmentLengths": [
+          14
+        ]
+      }
+    },
+    {
+      "case": "source-b-name",
+      "inbound": {
+        "from_user_id": "member-a",
+        "message_id": "owner-source-b-name",
+        "message_type": 1,
+        "context_token": "[已脱敏上下文]",
+        "create_time_ms": 1797480000000,
+        "group_id": "smoke-wechat-owner-filter-group",
+        "item_list": [
+          {
+            "type": 1,
+            "text_item": {
+              "text": "合成证据[b-name] 行动项：核对乙的排班清单。负责人：合成成员乙。期限：2026-12-22。这是仅用于本地回放的合成任务证据。"
+            }
+          }
+        ]
+      },
+      "event": {
+        "type": "wechat.user_message",
+        "status": "done",
+        "payload": {
+          "text": "合成证据[b-name] 行动项：核对乙的排班清单。负责人：合成成员乙。期限：2026-12-22。这是仅用于本地回放的合成任务证据。",
+          "userText": "合成证据[b-name] 行动项：核对乙的排班清单。负责人：合成成员乙。期限：2026-12-22。这是仅用于本地回放的合成任务证据。",
+          "accountId": "smoke-wechat-digest-account",
+          "senderId": "member-a",
+          "groupId": "smoke-wechat-owner-filter-group",
+          "contextToken": "[已脱敏上下文]",
+          "quotedMessage": null,
+          "mentionedUserIds": [],
+          "messageId": "owner-source-b-name",
+          "receivedAt": "2026-12-17T04:00:00+00:00",
+          "attachments": [],
+          "attachmentFailures": [],
+          "arrivedWhileBusy": false,
+          "parentRoundId": "",
+          "transcriptRecorded": true,
+          "deferredReplies": []
+        }
+      },
+      "outbox": {
+        "source": "conductor",
+        "status": "sent",
+        "text": "这是普通群消息的离线验证回复"
+      },
+      "actualSends": [
+        {
+          "path": "/ilink/bot/sendmessage",
+          "request": {
+            "from_user_id": "",
+            "to_user_id": "member-a",
+            "client_id": "[合成发送标识]",
+            "message_type": 2,
+            "message_state": 2,
+            "item_list": [
+              {
+                "type": 1,
+                "text_item": {
+                  "text": "这是普通群消息的离线验证回复"
+                }
+              }
+            ],
+            "context_token": "[已脱敏上下文]"
+          },
+          "httpStatus": 200,
+          "response": {
+            "ret": 0
+          }
+        }
+      ],
+      "protocolAssertions": {
+        "inboundConsumedOnce": true,
+        "recipientAndContextMatchInbound": true,
+        "orderedChunksEqualCompleteOutboxText": true,
+        "http200AndRetZero": true,
+        "segmentLengths": [
+          14
+        ]
+      }
+    },
+    {
+      "case": "source-unassigned",
+      "inbound": {
+        "from_user_id": "member-a",
+        "message_id": "owner-source-unassigned",
+        "message_type": 1,
+        "context_token": "[已脱敏上下文]",
+        "create_time_ms": 1797483600000,
+        "group_id": "smoke-wechat-owner-filter-group",
+        "item_list": [
+          {
+            "type": 1,
+            "text_item": {
+              "text": "合成证据[unassigned] 行动项：等待安排的检查任务。期限：2026-12-22。这是仅用于本地回放的合成任务证据。"
+            }
+          }
+        ]
+      },
+      "event": {
+        "type": "wechat.user_message",
+        "status": "done",
+        "payload": {
+          "text": "合成证据[unassigned] 行动项：等待安排的检查任务。期限：2026-12-22。这是仅用于本地回放的合成任务证据。",
+          "userText": "合成证据[unassigned] 行动项：等待安排的检查任务。期限：2026-12-22。这是仅用于本地回放的合成任务证据。",
+          "accountId": "smoke-wechat-digest-account",
+          "senderId": "member-a",
+          "groupId": "smoke-wechat-owner-filter-group",
+          "contextToken": "[已脱敏上下文]",
+          "quotedMessage": null,
+          "mentionedUserIds": [],
+          "messageId": "owner-source-unassigned",
+          "receivedAt": "2026-12-17T05:00:00+00:00",
+          "attachments": [],
+          "attachmentFailures": [],
+          "arrivedWhileBusy": false,
+          "parentRoundId": "",
+          "transcriptRecorded": true,
+          "deferredReplies": []
+        }
+      },
+      "outbox": {
+        "source": "conductor",
+        "status": "sent",
+        "text": "这是普通群消息的离线验证回复"
+      },
+      "actualSends": [
+        {
+          "path": "/ilink/bot/sendmessage",
+          "request": {
+            "from_user_id": "",
+            "to_user_id": "member-a",
+            "client_id": "[合成发送标识]",
+            "message_type": 2,
+            "message_state": 2,
+            "item_list": [
+              {
+                "type": 1,
+                "text_item": {
+                  "text": "这是普通群消息的离线验证回复"
+                }
+              }
+            ],
+            "context_token": "[已脱敏上下文]"
+          },
+          "httpStatus": 200,
+          "response": {
+            "ret": 0
+          }
+        }
+      ],
+      "protocolAssertions": {
+        "inboundConsumedOnce": true,
+        "recipientAndContextMatchInbound": true,
+        "orderedChunksEqualCompleteOutboxText": true,
+        "http200AndRetZero": true,
+        "segmentLengths": [
+          14
+        ]
+      }
+    },
+    {
+      "case": "source-duplicate-name",
+      "inbound": {
+        "from_user_id": "member-b",
+        "message_id": "owner-source-duplicate-name",
+        "message_type": 1,
+        "context_token": "[已脱敏上下文]",
+        "create_time_ms": 1797487200000,
+        "group_id": "smoke-wechat-owner-filter-group",
+        "item_list": [
+          {
+            "type": 1,
+            "text_item": {
+              "text": "合成证据[duplicate-name] 行动项：待确认同名负责人的清单。负责人：同名合成成员。期限：2026-12-22。这是仅用于本地回放的合成任务证据。"
+            }
+          }
+        ]
+      },
+      "event": {
+        "type": "wechat.user_message",
+        "status": "done",
+        "payload": {
+          "text": "合成证据[duplicate-name] 行动项：待确认同名负责人的清单。负责人：同名合成成员。期限：2026-12-22。这是仅用于本地回放的合成任务证据。",
+          "userText": "合成证据[duplicate-name] 行动项：待确认同名负责人的清单。负责人：同名合成成员。期限：2026-12-22。这是仅用于本地回放的合成任务证据。",
+          "accountId": "smoke-wechat-digest-account",
+          "senderId": "member-b",
+          "groupId": "smoke-wechat-owner-filter-group",
+          "contextToken": "[已脱敏上下文]",
+          "quotedMessage": null,
+          "mentionedUserIds": [],
+          "messageId": "owner-source-duplicate-name",
+          "receivedAt": "2026-12-17T06:00:00+00:00",
+          "attachments": [],
+          "attachmentFailures": [],
+          "arrivedWhileBusy": false,
+          "parentRoundId": "",
+          "transcriptRecorded": true,
+          "deferredReplies": []
+        }
+      },
+      "outbox": {
+        "source": "conductor",
+        "status": "sent",
+        "text": "这是普通群消息的离线验证回复"
+      },
+      "actualSends": [
+        {
+          "path": "/ilink/bot/sendmessage",
+          "request": {
+            "from_user_id": "",
+            "to_user_id": "member-b",
+            "client_id": "[合成发送标识]",
+            "message_type": 2,
+            "message_state": 2,
+            "item_list": [
+              {
+                "type": 1,
+                "text_item": {
+                  "text": "这是普通群消息的离线验证回复"
+                }
+              }
+            ],
+            "context_token": "[已脱敏上下文]"
+          },
+          "httpStatus": 200,
+          "response": {
+            "ret": 0
+          }
+        }
+      ],
+      "protocolAssertions": {
+        "inboundConsumedOnce": true,
+        "recipientAndContextMatchInbound": true,
+        "orderedChunksEqualCompleteOutboxText": true,
+        "http200AndRetZero": true,
+        "segmentLengths": [
+          14
+        ]
+      }
+    },
+    {
+      "case": "source-c-id",
+      "inbound": {
+        "from_user_id": "member-b",
+        "message_id": "owner-source-c-id",
+        "message_type": 1,
+        "context_token": "[已脱敏上下文]",
+        "create_time_ms": 1797490800000,
+        "group_id": "smoke-wechat-owner-filter-group",
+        "item_list": [
+          {
+            "type": 1,
+            "text_item": {
+              "text": "合成证据[c-id] 行动项：提交同名甲的明确交付。负责人：ID:member-c。期限：2026-12-22。这是仅用于本地回放的合成任务证据。"
+            }
+          }
+        ]
+      },
+      "event": {
+        "type": "wechat.user_message",
+        "status": "done",
+        "payload": {
+          "text": "合成证据[c-id] 行动项：提交同名甲的明确交付。负责人：ID:member-c。期限：2026-12-22。这是仅用于本地回放的合成任务证据。",
+          "userText": "合成证据[c-id] 行动项：提交同名甲的明确交付。负责人：ID:member-c。期限：2026-12-22。这是仅用于本地回放的合成任务证据。",
+          "accountId": "smoke-wechat-digest-account",
+          "senderId": "member-b",
+          "groupId": "smoke-wechat-owner-filter-group",
+          "contextToken": "[已脱敏上下文]",
+          "quotedMessage": null,
+          "mentionedUserIds": [],
+          "messageId": "owner-source-c-id",
+          "receivedAt": "2026-12-17T07:00:00+00:00",
+          "attachments": [],
+          "attachmentFailures": [],
+          "arrivedWhileBusy": false,
+          "parentRoundId": "",
+          "transcriptRecorded": true,
+          "deferredReplies": []
+        }
+      },
+      "outbox": {
+        "source": "conductor",
+        "status": "sent",
+        "text": "这是普通群消息的离线验证回复"
+      },
+      "actualSends": [
+        {
+          "path": "/ilink/bot/sendmessage",
+          "request": {
+            "from_user_id": "",
+            "to_user_id": "member-b",
+            "client_id": "[合成发送标识]",
+            "message_type": 2,
+            "message_state": 2,
+            "item_list": [
+              {
+                "type": 1,
+                "text_item": {
+                  "text": "这是普通群消息的离线验证回复"
+                }
+              }
+            ],
+            "context_token": "[已脱敏上下文]"
+          },
+          "httpStatus": 200,
+          "response": {
+            "ret": 0
+          }
+        }
+      ],
+      "protocolAssertions": {
+        "inboundConsumedOnce": true,
+        "recipientAndContextMatchInbound": true,
+        "orderedChunksEqualCompleteOutboxText": true,
+        "http200AndRetZero": true,
+        "segmentLengths": [
+          14
+        ]
+      }
+    },
+    {
+      "case": "source-d-id",
+      "inbound": {
+        "from_user_id": "member-a",
+        "message_id": "owner-source-d-id",
+        "message_type": 1,
+        "context_token": "[已脱敏上下文]",
+        "create_time_ms": 1797494400000,
+        "group_id": "smoke-wechat-owner-filter-group",
+        "item_list": [
+          {
+            "type": 1,
+            "text_item": {
+              "text": "合成证据[d-id] 行动项：提交同名乙的明确交付。负责人：ID:member-d。期限：2026-12-22。这是仅用于本地回放的合成任务证据。"
+            }
+          }
+        ]
+      },
+      "event": {
+        "type": "wechat.user_message",
+        "status": "done",
+        "payload": {
+          "text": "合成证据[d-id] 行动项：提交同名乙的明确交付。负责人：ID:member-d。期限：2026-12-22。这是仅用于本地回放的合成任务证据。",
+          "userText": "合成证据[d-id] 行动项：提交同名乙的明确交付。负责人：ID:member-d。期限：2026-12-22。这是仅用于本地回放的合成任务证据。",
+          "accountId": "smoke-wechat-digest-account",
+          "senderId": "member-a",
+          "groupId": "smoke-wechat-owner-filter-group",
+          "contextToken": "[已脱敏上下文]",
+          "quotedMessage": null,
+          "mentionedUserIds": [],
+          "messageId": "owner-source-d-id",
+          "receivedAt": "2026-12-17T08:00:00+00:00",
+          "attachments": [],
+          "attachmentFailures": [],
+          "arrivedWhileBusy": false,
+          "parentRoundId": "",
+          "transcriptRecorded": true,
+          "deferredReplies": []
+        }
+      },
+      "outbox": {
+        "source": "conductor",
+        "status": "sent",
+        "text": "这是普通群消息的离线验证回复"
+      },
+      "actualSends": [
+        {
+          "path": "/ilink/bot/sendmessage",
+          "request": {
+            "from_user_id": "",
+            "to_user_id": "member-a",
+            "client_id": "[合成发送标识]",
+            "message_type": 2,
+            "message_state": 2,
+            "item_list": [
+              {
+                "type": 1,
+                "text_item": {
+                  "text": "这是普通群消息的离线验证回复"
+                }
+              }
+            ],
+            "context_token": "[已脱敏上下文]"
+          },
+          "httpStatus": 200,
+          "response": {
+            "ret": 0
+          }
+        }
+      ],
+      "protocolAssertions": {
+        "inboundConsumedOnce": true,
+        "recipientAndContextMatchInbound": true,
+        "orderedChunksEqualCompleteOutboxText": true,
+        "http200AndRetZero": true,
+        "segmentLengths": [
+          14
+        ]
+      }
+    },
+    {
+      "case": "source-unknown-name",
+      "inbound": {
+        "from_user_id": "member-a",
+        "message_id": "owner-source-unknown-name",
+        "message_type": 1,
+        "context_token": "[已脱敏上下文]",
+        "create_time_ms": 1797498000000,
+        "group_id": "smoke-wechat-owner-filter-group",
+        "item_list": [
+          {
+            "type": 1,
+            "text_item": {
+              "text": "合成证据[unknown-name] 行动项：确认外部协作验收结果。负责人：外部合成协作人。期限：2026-12-22。这是仅用于本地回放的合成任务证据。"
+            }
+          }
+        ]
+      },
+      "event": {
+        "type": "wechat.user_message",
+        "status": "done",
+        "payload": {
+          "text": "合成证据[unknown-name] 行动项：确认外部协作验收结果。负责人：外部合成协作人。期限：2026-12-22。这是仅用于本地回放的合成任务证据。",
+          "userText": "合成证据[unknown-name] 行动项：确认外部协作验收结果。负责人：外部合成协作人。期限：2026-12-22。这是仅用于本地回放的合成任务证据。",
+          "accountId": "smoke-wechat-digest-account",
+          "senderId": "member-a",
+          "groupId": "smoke-wechat-owner-filter-group",
+          "contextToken": "[已脱敏上下文]",
+          "quotedMessage": null,
+          "mentionedUserIds": [],
+          "messageId": "owner-source-unknown-name",
+          "receivedAt": "2026-12-17T09:00:00+00:00",
+          "attachments": [],
+          "attachmentFailures": [],
+          "arrivedWhileBusy": false,
+          "parentRoundId": "",
+          "transcriptRecorded": true,
+          "deferredReplies": []
+        }
+      },
+      "outbox": {
+        "source": "conductor",
+        "status": "sent",
+        "text": "这是普通群消息的离线验证回复"
+      },
+      "actualSends": [
+        {
+          "path": "/ilink/bot/sendmessage",
+          "request": {
+            "from_user_id": "",
+            "to_user_id": "member-a",
+            "client_id": "[合成发送标识]",
+            "message_type": 2,
+            "message_state": 2,
+            "item_list": [
+              {
+                "type": 1,
+                "text_item": {
+                  "text": "这是普通群消息的离线验证回复"
+                }
+              }
+            ],
+            "context_token": "[已脱敏上下文]"
+          },
+          "httpStatus": 200,
+          "response": {
+            "ret": 0
+          }
+        }
+      ],
+      "protocolAssertions": {
+        "inboundConsumedOnce": true,
+        "recipientAndContextMatchInbound": true,
+        "orderedChunksEqualCompleteOutboxText": true,
+        "http200AndRetZero": true,
+        "segmentLengths": [
+          14
+        ]
+      }
+    },
+    {
+      "case": "source-other-group",
+      "inbound": {
+        "from_user_id": "member-b",
+        "message_id": "owner-source-other-group",
+        "message_type": 1,
+        "context_token": "[已脱敏上下文]",
+        "create_time_ms": 1797469200000,
+        "group_id": "smoke-wechat-owner-filter-other-group",
+        "item_list": [
+          {
+            "type": 1,
+            "text_item": {
+              "text": "合成证据[other-group] 行动项：其他群的不可见任务。负责人：ID:member-a。期限：2026-12-22。这是仅用于本地回放的合成任务证据。"
+            }
+          }
+        ]
+      },
+      "event": {
+        "type": "wechat.user_message",
+        "status": "done",
+        "payload": {
+          "text": "合成证据[other-group] 行动项：其他群的不可见任务。负责人：ID:member-a。期限：2026-12-22。这是仅用于本地回放的合成任务证据。",
+          "userText": "合成证据[other-group] 行动项：其他群的不可见任务。负责人：ID:member-a。期限：2026-12-22。这是仅用于本地回放的合成任务证据。",
+          "accountId": "smoke-wechat-digest-account",
+          "senderId": "member-b",
+          "groupId": "smoke-wechat-owner-filter-other-group",
+          "contextToken": "[已脱敏上下文]",
+          "quotedMessage": null,
+          "mentionedUserIds": [],
+          "messageId": "owner-source-other-group",
+          "receivedAt": "2026-12-17T01:00:00+00:00",
+          "attachments": [],
+          "attachmentFailures": [],
+          "arrivedWhileBusy": false,
+          "parentRoundId": "",
+          "transcriptRecorded": true,
+          "deferredReplies": []
+        }
+      },
+      "outbox": {
+        "source": "conductor",
+        "status": "sent",
+        "text": "这是普通群消息的离线验证回复"
+      },
+      "actualSends": [
+        {
+          "path": "/ilink/bot/sendmessage",
+          "request": {
+            "from_user_id": "",
+            "to_user_id": "member-b",
+            "client_id": "[合成发送标识]",
+            "message_type": 2,
+            "message_state": 2,
+            "item_list": [
+              {
+                "type": 1,
+                "text_item": {
+                  "text": "这是普通群消息的离线验证回复"
+                }
+              }
+            ],
+            "context_token": "[已脱敏上下文]"
+          },
+          "httpStatus": 200,
+          "response": {
+            "ret": 0
+          }
+        }
+      ],
+      "protocolAssertions": {
+        "inboundConsumedOnce": true,
+        "recipientAndContextMatchInbound": true,
+        "orderedChunksEqualCompleteOutboxText": true,
+        "http200AndRetZero": true,
+        "segmentLengths": [
+          14
+        ]
+      }
+    },
+    {
+      "case": "source-older-date",
+      "inbound": {
+        "from_user_id": "member-b",
+        "message_id": "owner-source-older-date",
+        "message_type": 1,
+        "context_token": "[已脱敏上下文]",
+        "create_time_ms": 1797382800000,
+        "group_id": "smoke-wechat-owner-filter-group",
+        "item_list": [
+          {
+            "type": 1,
+            "text_item": {
+              "text": "合成证据[older-date] 行动项：日期范围外的不可见任务。负责人：ID:member-a。期限：2026-12-22。这是仅用于本地回放的合成任务证据。"
+            }
+          }
+        ]
+      },
+      "event": {
+        "type": "wechat.user_message",
+        "status": "done",
+        "payload": {
+          "text": "合成证据[older-date] 行动项：日期范围外的不可见任务。负责人：ID:member-a。期限：2026-12-22。这是仅用于本地回放的合成任务证据。",
+          "userText": "合成证据[older-date] 行动项：日期范围外的不可见任务。负责人：ID:member-a。期限：2026-12-22。这是仅用于本地回放的合成任务证据。",
+          "accountId": "smoke-wechat-digest-account",
+          "senderId": "member-b",
+          "groupId": "smoke-wechat-owner-filter-group",
+          "contextToken": "[已脱敏上下文]",
+          "quotedMessage": null,
+          "mentionedUserIds": [],
+          "messageId": "owner-source-older-date",
+          "receivedAt": "2026-12-16T01:00:00+00:00",
+          "attachments": [],
+          "attachmentFailures": [],
+          "arrivedWhileBusy": false,
+          "parentRoundId": "",
+          "transcriptRecorded": true,
+          "deferredReplies": []
+        }
+      },
+      "outbox": {
+        "source": "conductor",
+        "status": "sent",
+        "text": "这是普通群消息的离线验证回复"
+      },
+      "actualSends": [
+        {
+          "path": "/ilink/bot/sendmessage",
+          "request": {
+            "from_user_id": "",
+            "to_user_id": "member-b",
+            "client_id": "[合成发送标识]",
+            "message_type": 2,
+            "message_state": 2,
+            "item_list": [
+              {
+                "type": 1,
+                "text_item": {
+                  "text": "这是普通群消息的离线验证回复"
+                }
+              }
+            ],
+            "context_token": "[已脱敏上下文]"
+          },
+          "httpStatus": 200,
+          "response": {
+            "ret": 0
+          }
+        }
+      ],
+      "protocolAssertions": {
+        "inboundConsumedOnce": true,
+        "recipientAndContextMatchInbound": true,
+        "orderedChunksEqualCompleteOutboxText": true,
+        "http200AndRetZero": true,
+        "segmentLengths": [
+          14
+        ]
+      }
+    },
+    {
+      "case": "full-digest",
+      "inbound": {
+        "from_user_id": "member-a",
+        "message_id": "owner-command-full-digest",
+        "message_type": 1,
+        "context_token": "[已脱敏上下文]",
+        "create_time_ms": 1797732000000,
+        "group_id": "smoke-wechat-owner-filter-group",
+        "item_list": [
+          {
+            "type": 1,
+            "text_item": {
+              "text": "/群摘要 2026-12-17"
+            }
+          }
+        ]
+      },
+      "event": {
+        "type": "wechat.command",
+        "status": "done",
+        "payload": {
+          "text": "/群摘要 2026-12-17",
+          "userText": "/群摘要 2026-12-17",
+          "accountId": "smoke-wechat-digest-account",
+          "senderId": "member-a",
+          "groupId": "smoke-wechat-owner-filter-group",
+          "contextToken": "[已脱敏上下文]",
+          "quotedMessage": null,
+          "mentionedUserIds": [],
+          "messageId": "owner-command-full-digest",
+          "receivedAt": "2026-12-20T02:00:00+00:00",
+          "attachments": [],
+          "attachmentFailures": [],
+          "arrivedWhileBusy": false,
+          "parentRoundId": "",
+          "transcriptRecorded": false,
+          "deferredReplies": []
+        }
+      },
+      "outbox": {
+        "source": "command",
+        "status": "sent",
+        "text": "# 群聊摘要：2026-12-17\n\n- 群 ID：`smoke-wechat-owner-filter-group`\n- 消息数：13\n- 日期时区：Asia/Shanghai；相对日期以原消息时间为准，不补充具体时刻。\n\n## 讨论主题\n\n- 未找到明确标注的主题，请查看原始消息。\n\n## 已确认决定\n\n- 未找到明确标注的决定。\n\n## 明确标注的负责人和期限\n\n- 负责人：合成成员甲（来源：2026-12-17 10:00:00 · member-b · 消息 ID：`owner-source-a-name`）\n- 期限：2026-12-22（来源：2026-12-17 10:00:00 · member-b · 消息 ID：`owner-source-a-name`）\n- 负责人：ID:member-b（来源：2026-12-17 11:00:00 · member-a · 消息 ID：`owner-source-b-id`）\n- 期限：2026-12-22（来源：2026-12-17 11:00:00 · member-a · 消息 ID：`owner-source-b-id`）\n- 负责人：合成成员乙（来源：2026-12-17 12:00:00 · member-a · 消息 ID：`owner-source-b-name`）\n- 期限：2026-12-22（来源：2026-12-17 12:00:00 · member-a · 消息 ID：`owner-source-b-name`）\n- 期限：2026-12-22（来源：2026-12-17 13:00:00 · member-a · 消息 ID：`owner-source-unassigned`）\n- 负责人：同名合成成员（来源：2026-12-17 14:00:00 · member-b · 消息 ID：`owner-source-duplicate-name`）\n- 期限：2026-12-22（来源：2026-12-17 14:00:00 · member-b · 消息 ID：`owner-source-duplicate-name`）\n- 负责人：ID:member-c（来源：2026-12-17 15:00:00 · member-b · 消息 ID：`owner-source-c-id`）\n- 期限：2026-12-22（来源：2026-12-17 15:00:00 · member-b · 消息 ID：`owner-source-c-id`）\n- 负责人：ID:member-d（来源：2026-12-17 16:00:00 · member-a · 消息 ID：`owner-source-d-id`）\n- 期限：2026-12-22（来源：2026-12-17 16:00:00 · member-a · 消息 ID：`owner-source-d-id`）\n- 负责人：外部合成协作人（来源：2026-12-17 17:00:00 · member-a · 消息 ID：`owner-source-unknown-name`）\n- 期限：2026-12-22（来源：2026-12-17 17:00:00 · member-a · 消息 ID：`owner-source-unknown-name`）\n- 负责人：ID:member-a（来源：2026-12-17 23:50:00 · member-b · 消息 ID：`owner-source-a-id`）\n- 期限：明天（2026-12-18）（来源：2026-12-17 23:50:00 · member-b · 消息 ID：`owner-source-a-id`）\n\n## 待办事项\n\n- 复核甲的灰度验收单；负责人：合成成员甲；期限：2026-12-22（来源：2026-12-17 10:00:00 · member-b · 消息 ID：`owner-source-a-name`）\n  原文证据：\n  > 合成证据[a-name] 行动项：复核甲的灰度验收单。负责人：合成成员甲。期限：2026-12-22。这是仅用于本地回放的合成任务证据。\n- 提交乙的回滚记录；负责人：ID:member-b；期限：2026-12-22（来源：2026-12-17 11:00:00 · member-a · 消息 ID：`owner-source-b-id`）\n  原文证据：\n  > 合成证据[b-id] 行动项：提交乙的回滚记录。负责人：ID:member-b。期限：2026-12-22。这是仅用于本地回放的合成任务证据。\n- 核对乙的排班清单；负责人：合成成员乙；期限：2026-12-22（来源：2026-12-17 12:00:00 · member-a · 消息 ID：`owner-source-b-name`）\n  原文证据：\n  > 合成证据[b-name] 行动项：核对乙的排班清单。负责人：合成成员乙。期限：2026-12-22。这是仅用于本地回放的合成任务证据。\n- 等待安排的检查任务；负责人：未明确标注；期限：2026-12-22（来源：2026-12-17 13:00:00 · member-a · 消息 ID：`owner-source-unassigned`）\n  原文证据：\n  > 合成证据[unassigned] 行动项：等待安排的检查任务。期限：2026-12-22。这是仅用于本地回放的合成任务证据。\n- 待确认同名负责人的清单；负责人：同名合成成员；期限：2026-12-22（来源：2026-12-17 14:00:00 · member-b · 消息 ID：`owner-source-duplicate-name`）\n  原文证据：\n  > 合成证据[duplicate-name] 行动项：待确认同名负责人的清单。负责人：同名合成成员。期限：2026-12-22。这是仅用于本地回放的合成任务证据。\n- 提交同名甲的明确交付；负责人：ID:member-c；期限：2026-12-22（来源：2026-12-17 15:00:00 · member-b · 消息 ID：`owner-source-c-id`）\n  原文证据：\n  > 合成证据[c-id] 行动项：提交同名甲的明确交付。负责人：ID:member-c。期限：2026-12-22。这是仅用于本地回放的合成任务证据。\n- 提交同名乙的明确交付；负责人：ID:member-d；期限：2026-12-22（来源：2026-12-17 16:00:00 · member-a · 消息 ID：`owner-source-d-id`）\n  原文证据：\n  > 合成证据[d-id] 行动项：提交同名乙的明确交付。负责人：ID:member-d。期限：2026-12-22。这是仅用于本地回放的合成任务证据。\n- 确认外部协作验收结果；负责人：外部合成协作人；期限：2026-12-22（来源：2026-12-17 17:00:00 · member-a · 消息 ID：`owner-source-unknown-name`）\n  原文证据：\n  > 合成证据[unknown-name] 行动项：确认外部协作验收结果。负责人：外部合成协作人。期限：2026-12-22。这是仅用于本地回放的合成任务证据。\n- 整理甲的交付检查表；负责人：ID:member-a；期限：明天（2026-12-18）（来源：2026-12-17 23:50:00 · member-b · 消息 ID：`owner-source-a-id`）\n  原文证据：\n  > 合成证据[a-id] 行动项：整理甲的交付检查表。负责人：ID:member-a。期限：明天。这是仅用于本地回放的合成任务证据。\n\n## 原始消息\n\n### 2026-12-17\n\n### 08:00:00 · member\\-a\n\n> 合成普通群消息：member-a已进入本次回放，不包含任何待办分配。\n\n### 08:00:00 · member\\-b\n\n> 合成普通群消息：member-b已进入本次回放，不包含任何待办分配。\n\n### 08:00:00 · member\\-c\n\n> 合成普通群消息：member-c已进入本次回放，不包含任何待办分配。\n\n### 08:00:00 · member\\-d\n\n> 合成普通群消息：member-d已进入本次回放，不包含任何待办分配。\n\n### 10:00:00 · member\\-b\n\n> 合成证据[a-name] 行动项：复核甲的灰度验收单。负责人：合成成员甲。期限：2026-12-22。这是仅用于本地回放的合成任务证据。\n\n### 11:00:00 · member\\-a\n\n> 合成证据[b-id] 行动项：提交乙的回滚记录。负责人：ID:member-b。期限：2026-12-22。这是仅用于本地回放的合成任务证据。\n\n### 12:00:00 · member\\-a\n\n> 合成证据[b-name] 行动项：核对乙的排班清单。负责人：合成成员乙。期限：2026-12-22。这是仅用于本地回放的合成任务证据。\n\n### 13:00:00 · member\\-a\n\n> 合成证据[unassigned] 行动项：等待安排的检查任务。期限：2026-12-22。这是仅用于本地回放的合成任务证据。\n\n### 14:00:00 · member\\-b\n\n> 合成证据[duplicate-name] 行动项：待确认同名负责人的清单。负责人：同名合成成员。期限：2026-12-22。这是仅用于本地回放的合成任务证据。\n\n### 15:00:00 · member\\-b\n\n> 合成证据[c-id] 行动项：提交同名甲的明确交付。负责人：ID:member-c。期限：2026-12-22。这是仅用于本地回放的合成任务证据。\n\n### 16:00:00 · member\\-a\n\n> 合成证据[d-id] 行动项：提交同名乙的明确交付。负责人：ID:member-d。期限：2026-12-22。这是仅用于本地回放的合成任务证据。\n\n### 17:00:00 · member\\-a\n\n> 合成证据[unknown-name] 行动项：确认外部协作验收结果。负责人：外部合成协作人。期限：2026-12-22。这是仅用于本地回放的合成任务证据。\n\n### 23:50:00 · member\\-b\n\n> 合成证据[a-id] 行动项：整理甲的交付检查表。负责人：ID:member-a。期限：明天。这是仅用于本地回放的合成任务证据。\n📄 Markdown 导出路径：[临时工作目录]/state/group-digests/smoke-wechat-owner-filter-group-13fdd103c3-5f0d13f635-2026-12-17-2026-12-17-20261221-102000-167678.md"
+      },
+      "actualSends": [
+        {
+          "path": "/ilink/bot/sendmessage",
+          "request": {
+            "from_user_id": "",
+            "to_user_id": "member-a",
+            "client_id": "[合成发送标识]",
+            "message_type": 2,
+            "message_state": 2,
+            "item_list": [
+              {
+                "type": 1,
+                "text_item": {
+                  "text": "（第 1/2 段）\n# 群聊摘要：2026-12-17\n\n- 群 ID：`smoke-wechat-owner-filter-group`\n- 消息数：13\n- 日期时区：Asia/Shanghai；相对日期以原消息时间为准，不补充具体时刻。\n\n## 讨论主题\n\n- 未找到明确标注的主题，请查看原始消息。\n\n## 已确认决定\n\n- 未找到明确标注的决定。\n\n## 明确标注的负责人和期限\n\n- 负责人：合成成员甲（来源：2026-12-17 10:00:00 · member-b · 消息 ID：`owner-source-a-name`）\n- 期限：2026-12-22（来源：2026-12-17 10:00:00 · member-b · 消息 ID：`owner-source-a-name`）\n- 负责人：ID:member-b（来源：2026-12-17 11:00:00 · member-a · 消息 ID：`owner-source-b-id`）\n- 期限：2026-12-22（来源：2026-12-17 11:00:00 · member-a · 消息 ID：`owner-source-b-id`）\n- 负责人：合成成员乙（来源：2026-12-17 12:00:00 · member-a · 消息 ID：`owner-source-b-name`）\n- 期限：2026-12-22（来源：2026-12-17 12:00:00 · member-a · 消息 ID：`owner-source-b-name`）\n- 期限：2026-12-22（来源：2026-12-17 13:00:00 · member-a · 消息 ID：`owner-source-unassigned`）\n- 负责人：同名合成成员（来源：2026-12-17 14:00:00 · member-b · 消息 ID：`owner-source-duplicate-name`）\n- 期限：2026-12-22（来源：2026-12-17 14:00:00 · member-b · 消息 ID：`owner-source-duplicate-name`）\n- 负责人：ID:member-c（来源：2026-12-17 15:00:00 · member-b · 消息 ID：`owner-source-c-id`）\n- 期限：2026-12-22（来源：2026-12-17 15:00:00 · member-b · 消息 ID：`owner-source-c-id`）\n- 负责人：ID:member-d（来源：2026-12-17 16:00:00 · member-a · 消息 ID：`owner-source-d-id`）\n- 期限：2026-12-22（来源：2026-12-17 16:00:00 · member-a · 消息 ID：`owner-source-d-id`）\n- 负责人：外部合成协作人（来源：2026-12-17 17:00:00 · member-a · 消息 ID：`owner-source-unknown-name`）\n- 期限：2026-12-22（来源：2026-12-17 17:00:00 · member-a · 消息 ID：`owner-source-unknown-name`）\n- 负责人：ID:member-a（来源：2026-12-17 23:50:00 · member-b · 消息 ID：`owner-source-a-id`）\n- 期限：明天（2026-12-18）（来源：2026-12-17 23:50:00 · member-b · 消息 ID：`owner-source-a-id`）\n\n## 待办事项\n\n- 复核甲的灰度验收单；负责人：合成成员甲；期限：2026-12-22（来源：2026-12-17 10:00:00 · member-b · 消息 ID：`owner-source-a-name`）\n  原文证据：\n  > 合成证据[a-name] 行动项：复核甲的灰度验收单。负责人：合成成员甲。期限：2026-12-22。这是仅用于本地回放的合成任务证据。\n- 提交乙的回滚记录；负责人：ID:member-b；期限：2026-12-22（来源：2026-12-17 11:00:00 · member-a · 消息 ID：`owner-source-b-id`）\n  原文证据：\n  > 合成证据[b-id] 行动项：提交乙的回滚记录。负责人：ID:member-b。期限：2026-12-22。这是仅用于本地回放的合成任务证据。\n- 核对乙的排班清单；负责人：合成成员乙；期限：2026-12-22（来源：2026-12-17 12:00:00 · member-a · 消息 ID：`owner-source-b-name`）\n  原文证据：\n  > 合成证据[b-name] 行动项：核对乙的排班清单。负责人：合成成员乙。期限：2026-12-22。这是仅用于本地回放的合成任务证据。\n- 等待安排的检查任务；负责人：未明确标注；期限：2026-12-22（来源：2026-12-17 13:00:00 · member-a · 消息 ID：`owner-source-unassigned`）\n  原文证据：\n  > 合成证据[unassigned] 行动项：等待安排的检查任务。期限：2026-12-22。这是仅用于本地回放的合成任务证据。\n- 待确认同名负责人的清单；负责人：同名合成成员；期限：2026-12-22（来源：2026-12-17 14:00:00 · member-b · 消息 ID：`owner-source-duplicate-name`）\n  原文证据：\n  > 合成证据[duplicate-name] 行动项：待确认同名负责人的清单。负责人：同名合成成员。期限：2026-12-22。这是仅用于本地回放的合成任务证据。\n- 提交同名甲的明确交付；负责人：ID:member-c；期限：2026-12-22（来源：2026-12-17 15:00:00 · member-b · 消息 ID：`owner-source-c-id`）\n  原文证据：\n  > 合成证据[c-id] 行动项：提交同名甲的明确交付。负责人：ID:member-c。期限：2026-12-22。这是仅用于本地回放的合成任务证据。\n- 提交同名乙的明确交付；负责人：ID:member-d；期限：2026-12-22（来源：2026-12-17 16:00:00 · member-a · 消息 ID：`owner-source-d-id`）\n  原文证据：\n  > 合成证据[d-id] 行动项：提交同名乙的明确交付。负责人：ID:member-d。期限：2026-12-22。这是仅用于本地回放的合成任务证据。\n- 确认外部协作验收结果；负责人：外部合成协作人；期限：2026-12-22（来源：2026-12-17 17:00:00 · member-a · 消息 ID：`owner-source-unknown-name`）\n  原文证据：\n  > 合成证据[unknown-name] 行动项：确认外部协作验收结果。负责人：外部合成协作人。期限：2026-12-22。这是仅用于本地回放的合成任务证据。\n- 整理甲的交付检查表；负责人：ID:member-a；期限：明天（2026-12-18）（来源：2026-12-17 23:50:00 · member-b · 消息 ID：`owner-source-a-id`）\n  原文证据：\n  > 合成证据[a-id] 行动项：整理甲的交付检查表。负责人：ID:member-a。期限：明天。这是仅用于本地回放的合成任务证据。\n\n## 原始消息\n\n### 2026-12-17\n\n### 08:00:00 · member\\-a\n\n> 合成普通群消息：member-a已进入本次回放，不包含任何待办分配。\n\n### 08:00:00 · member\\-b\n\n> 合成普通群消息：member-b已进入本次回放，不包含任何待办分配。\n\n### 08:00:00 · member\\-c\n\n> 合成普通群消息：member-c已进入本次回放，不包含任何待办分配。\n\n### 08:00:00 · member\\-d\n\n> 合成普通群消息：member-d已进入本次回放，不包含任何待办分配。\n\n### 10:00:00 · member\\-b\n\n> 合成证据[a-name] 行动项：复核甲的灰度验收单。负责人：合成成员甲。期限：2026-12-22。这是仅用于本地回放的合成任务证据。\n\n### 11:00:00 · member\\-a\n\n> 合成证据[b-id] 行动项：提交乙的回滚记录。负责人：ID:member-b。期限：2026-12-22。这是仅用于本地回放的合成任务证据。\n\n"
+                }
+              }
+            ],
+            "context_token": "[已脱敏上下文]"
+          },
+          "httpStatus": 200,
+          "response": {
+            "ret": 0
+          }
+        },
+        {
+          "path": "/ilink/bot/sendmessage",
+          "request": {
+            "from_user_id": "",
+            "to_user_id": "member-a",
+            "client_id": "[合成发送标识]",
+            "message_type": 2,
+            "message_state": 2,
+            "item_list": [
+              {
+                "type": 1,
+                "text_item": {
+                  "text": "（第 2/2 段）\n### 12:00:00 · member\\-a\n\n> 合成证据[b-name] 行动项：核对乙的排班清单。负责人：合成成员乙。期限：2026-12-22。这是仅用于本地回放的合成任务证据。\n\n### 13:00:00 · member\\-a\n\n> 合成证据[unassigned] 行动项：等待安排的检查任务。期限：2026-12-22。这是仅用于本地回放的合成任务证据。\n\n### 14:00:00 · member\\-b\n\n> 合成证据[duplicate-name] 行动项：待确认同名负责人的清单。负责人：同名合成成员。期限：2026-12-22。这是仅用于本地回放的合成任务证据。\n\n### 15:00:00 · member\\-b\n\n> 合成证据[c-id] 行动项：提交同名甲的明确交付。负责人：ID:member-c。期限：2026-12-22。这是仅用于本地回放的合成任务证据。\n\n### 16:00:00 · member\\-a\n\n> 合成证据[d-id] 行动项：提交同名乙的明确交付。负责人：ID:member-d。期限：2026-12-22。这是仅用于本地回放的合成任务证据。\n\n### 17:00:00 · member\\-a\n\n> 合成证据[unknown-name] 行动项：确认外部协作验收结果。负责人：外部合成协作人。期限：2026-12-22。这是仅用于本地回放的合成任务证据。\n\n### 23:50:00 · member\\-b\n\n> 合成证据[a-id] 行动项：整理甲的交付检查表。负责人：ID:member-a。期限：明天。这是仅用于本地回放的合成任务证据。\n📄 Markdown 导出路径：[临时工作目录]/state/group-digests/smoke-wechat-owner-filter-group-13fdd103c3-5f0d13f635-2026-12-17-2026-12-17-20261221-102000-167678.md"
+                }
+              }
+            ],
+            "context_token": "[已脱敏上下文]"
+          },
+          "httpStatus": 200,
+          "response": {
+            "ret": 0
+          }
+        }
+      ],
+      "protocolAssertions": {
+        "inboundConsumedOnce": true,
+        "recipientAndContextMatchInbound": true,
+        "orderedChunksEqualCompleteOutboxText": true,
+        "http200AndRetZero": true,
+        "segmentLengths": [
+          3783,
+          889
+        ]
+      }
+    },
+    {
+      "case": "self",
+      "inbound": {
+        "from_user_id": "member-a",
+        "message_id": "owner-command-self",
+        "message_type": 1,
+        "context_token": "[已脱敏上下文]",
+        "create_time_ms": 1797732000000,
+        "group_id": "smoke-wechat-owner-filter-group",
+        "item_list": [
+          {
+            "type": 1,
+            "text_item": {
+              "text": "/群摘要 2026-12-17 负责人 自己"
+            }
+          }
+        ]
+      },
+      "event": {
+        "type": "wechat.command",
+        "status": "done",
+        "payload": {
+          "text": "/群摘要 2026-12-17 负责人 自己",
+          "userText": "/群摘要 2026-12-17 负责人 自己",
+          "accountId": "smoke-wechat-digest-account",
+          "senderId": "member-a",
+          "groupId": "smoke-wechat-owner-filter-group",
+          "contextToken": "[已脱敏上下文]",
+          "quotedMessage": null,
+          "mentionedUserIds": [],
+          "messageId": "owner-command-self",
+          "receivedAt": "2026-12-20T02:00:00+00:00",
+          "attachments": [],
+          "attachmentFailures": [],
+          "arrivedWhileBusy": false,
+          "parentRoundId": "",
+          "transcriptRecorded": false,
+          "deferredReplies": []
+        }
+      },
+      "outbox": {
+        "source": "command",
+        "status": "sent",
+        "text": "# 群聊待办：2026-12-17\n\n- 群 ID：`smoke-wechat-owner-filter-group`\n- 负责人筛选：自己（ID:member-a）\n- 日期时区：Asia/Shanghai；相对日期以原消息时间为准，不补充具体时刻。\n- 匹配待办：2 条\n- 未分配事项：1 条；未归给任何成员，可不带负责人条件查看详情。\n- 身份待确认：2 条；包含同名或缺少可靠姓名映射的事项，不擅自归给提问者。\n\n## 待办事项\n\n- 复核甲的灰度验收单；负责人：合成成员甲；期限：2026-12-22（来源：2026-12-17 10:00:00 · member-b · 消息 ID：`owner-source-a-name`）\n  原文证据：\n  > 合成证据[a-name] 行动项：复核甲的灰度验收单。负责人：合成成员甲。期限：2026-12-22。这是仅用于本地回放的合成任务证据。\n- 整理甲的交付检查表；负责人：ID:member-a；期限：明天（2026-12-18）（来源：2026-12-17 23:50:00 · member-b · 消息 ID：`owner-source-a-id`）\n  原文证据：\n  > 合成证据[a-id] 行动项：整理甲的交付检查表。负责人：ID:member-a。期限：明天。这是仅用于本地回放的合成任务证据。\n📄 Markdown 导出路径：[临时工作目录]/state/group-digests/smoke-wechat-owner-filter-group-13fdd103c3-5f0d13f635-2026-12-17-2026-12-17-20261221-102001-010763.md"
+      },
+      "actualSends": [
+        {
+          "path": "/ilink/bot/sendmessage",
+          "request": {
+            "from_user_id": "",
+            "to_user_id": "member-a",
+            "client_id": "[合成发送标识]",
+            "message_type": 2,
+            "message_state": 2,
+            "item_list": [
+              {
+                "type": 1,
+                "text_item": {
+                  "text": "# 群聊待办：2026-12-17\n\n- 群 ID：`smoke-wechat-owner-filter-group`\n- 负责人筛选：自己（ID:member-a）\n- 日期时区：Asia/Shanghai；相对日期以原消息时间为准，不补充具体时刻。\n- 匹配待办：2 条\n- 未分配事项：1 条；未归给任何成员，可不带负责人条件查看详情。\n- 身份待确认：2 条；包含同名或缺少可靠姓名映射的事项，不擅自归给提问者。\n\n## 待办事项\n\n- 复核甲的灰度验收单；负责人：合成成员甲；期限：2026-12-22（来源：2026-12-17 10:00:00 · member-b · 消息 ID：`owner-source-a-name`）\n  原文证据：\n  > 合成证据[a-name] 行动项：复核甲的灰度验收单。负责人：合成成员甲。期限：2026-12-22。这是仅用于本地回放的合成任务证据。\n- 整理甲的交付检查表；负责人：ID:member-a；期限：明天（2026-12-18）（来源：2026-12-17 23:50:00 · member-b · 消息 ID：`owner-source-a-id`）\n  原文证据：\n  > 合成证据[a-id] 行动项：整理甲的交付检查表。负责人：ID:member-a。期限：明天。这是仅用于本地回放的合成任务证据。\n📄 Markdown 导出路径：[临时工作目录]/state/group-digests/smoke-wechat-owner-filter-group-13fdd103c3-5f0d13f635-2026-12-17-2026-12-17-20261221-102001-010763.md"
+                }
+              }
+            ],
+            "context_token": "[已脱敏上下文]"
+          },
+          "httpStatus": 200,
+          "response": {
+            "ret": 0
+          }
+        }
+      ],
+      "protocolAssertions": {
+        "inboundConsumedOnce": true,
+        "recipientAndContextMatchInbound": true,
+        "orderedChunksEqualCompleteOutboxText": true,
+        "http200AndRetZero": true,
+        "segmentLengths": [
+          764
+        ]
+      }
+    },
+    {
+      "case": "specified-id",
+      "inbound": {
+        "from_user_id": "member-a",
+        "message_id": "owner-command-specified-id",
+        "message_type": 1,
+        "context_token": "[已脱敏上下文]",
+        "create_time_ms": 1797732000000,
+        "group_id": "smoke-wechat-owner-filter-group",
+        "item_list": [
+          {
+            "type": 1,
+            "text_item": {
+              "text": "/群摘要 2026-12-17 2026-12-17 负责人 ID:member-b"
+            }
+          }
+        ]
+      },
+      "event": {
+        "type": "wechat.command",
+        "status": "done",
+        "payload": {
+          "text": "/群摘要 2026-12-17 2026-12-17 负责人 ID:member-b",
+          "userText": "/群摘要 2026-12-17 2026-12-17 负责人 ID:member-b",
+          "accountId": "smoke-wechat-digest-account",
+          "senderId": "member-a",
+          "groupId": "smoke-wechat-owner-filter-group",
+          "contextToken": "[已脱敏上下文]",
+          "quotedMessage": null,
+          "mentionedUserIds": [],
+          "messageId": "owner-command-specified-id",
+          "receivedAt": "2026-12-20T02:00:00+00:00",
+          "attachments": [],
+          "attachmentFailures": [],
+          "arrivedWhileBusy": false,
+          "parentRoundId": "",
+          "transcriptRecorded": false,
+          "deferredReplies": []
+        }
+      },
+      "outbox": {
+        "source": "command",
+        "status": "sent",
+        "text": "# 群聊待办：2026-12-17\n\n- 群 ID：`smoke-wechat-owner-filter-group`\n- 负责人筛选：ID:member-b\n- 日期时区：Asia/Shanghai；相对日期以原消息时间为准，不补充具体时刻。\n- 匹配待办：2 条\n- 未分配事项：1 条；未归给任何成员，可不带负责人条件查看详情。\n- 身份待确认：2 条；包含同名或缺少可靠姓名映射的事项，不擅自归给提问者。\n\n## 待办事项\n\n- 提交乙的回滚记录；负责人：ID:member-b；期限：2026-12-22（来源：2026-12-17 11:00:00 · member-a · 消息 ID：`owner-source-b-id`）\n  原文证据：\n  > 合成证据[b-id] 行动项：提交乙的回滚记录。负责人：ID:member-b。期限：2026-12-22。这是仅用于本地回放的合成任务证据。\n- 核对乙的排班清单；负责人：合成成员乙；期限：2026-12-22（来源：2026-12-17 12:00:00 · member-a · 消息 ID：`owner-source-b-name`）\n  原文证据：\n  > 合成证据[b-name] 行动项：核对乙的排班清单。负责人：合成成员乙。期限：2026-12-22。这是仅用于本地回放的合成任务证据。\n📄 Markdown 导出路径：[临时工作目录]/state/group-digests/smoke-wechat-owner-filter-group-13fdd103c3-5f0d13f635-2026-12-17-2026-12-17-20261221-102001-675029.md"
+      },
+      "actualSends": [
+        {
+          "path": "/ilink/bot/sendmessage",
+          "request": {
+            "from_user_id": "",
+            "to_user_id": "member-a",
+            "client_id": "[合成发送标识]",
+            "message_type": 2,
+            "message_state": 2,
+            "item_list": [
+              {
+                "type": 1,
+                "text_item": {
+                  "text": "# 群聊待办：2026-12-17\n\n- 群 ID：`smoke-wechat-owner-filter-group`\n- 负责人筛选：ID:member-b\n- 日期时区：Asia/Shanghai；相对日期以原消息时间为准，不补充具体时刻。\n- 匹配待办：2 条\n- 未分配事项：1 条；未归给任何成员，可不带负责人条件查看详情。\n- 身份待确认：2 条；包含同名或缺少可靠姓名映射的事项，不擅自归给提问者。\n\n## 待办事项\n\n- 提交乙的回滚记录；负责人：ID:member-b；期限：2026-12-22（来源：2026-12-17 11:00:00 · member-a · 消息 ID：`owner-source-b-id`）\n  原文证据：\n  > 合成证据[b-id] 行动项：提交乙的回滚记录。负责人：ID:member-b。期限：2026-12-22。这是仅用于本地回放的合成任务证据。\n- 核对乙的排班清单；负责人：合成成员乙；期限：2026-12-22（来源：2026-12-17 12:00:00 · member-a · 消息 ID：`owner-source-b-name`）\n  原文证据：\n  > 合成证据[b-name] 行动项：核对乙的排班清单。负责人：合成成员乙。期限：2026-12-22。这是仅用于本地回放的合成任务证据。\n📄 Markdown 导出路径：[临时工作目录]/state/group-digests/smoke-wechat-owner-filter-group-13fdd103c3-5f0d13f635-2026-12-17-2026-12-17-20261221-102001-675029.md"
+                }
+              }
+            ],
+            "context_token": "[已脱敏上下文]"
+          },
+          "httpStatus": 200,
+          "response": {
+            "ret": 0
+          }
+        }
+      ],
+      "protocolAssertions": {
+        "inboundConsumedOnce": true,
+        "recipientAndContextMatchInbound": true,
+        "orderedChunksEqualCompleteOutboxText": true,
+        "http200AndRetZero": true,
+        "segmentLengths": [
+          760
+        ]
+      }
+    },
+    {
+      "case": "unique-configured-name",
+      "inbound": {
+        "from_user_id": "member-a",
+        "message_id": "owner-command-unique-configured-name",
+        "message_type": 1,
+        "context_token": "[已脱敏上下文]",
+        "create_time_ms": 1797732000000,
+        "group_id": "smoke-wechat-owner-filter-group",
+        "item_list": [
+          {
+            "type": 1,
+            "text_item": {
+              "text": "/群摘要 2026-12-17 负责人 姓名:合成成员甲"
+            }
+          }
+        ]
+      },
+      "event": {
+        "type": "wechat.command",
+        "status": "done",
+        "payload": {
+          "text": "/群摘要 2026-12-17 负责人 姓名:合成成员甲",
+          "userText": "/群摘要 2026-12-17 负责人 姓名:合成成员甲",
+          "accountId": "smoke-wechat-digest-account",
+          "senderId": "member-a",
+          "groupId": "smoke-wechat-owner-filter-group",
+          "contextToken": "[已脱敏上下文]",
+          "quotedMessage": null,
+          "mentionedUserIds": [],
+          "messageId": "owner-command-unique-configured-name",
+          "receivedAt": "2026-12-20T02:00:00+00:00",
+          "attachments": [],
+          "attachmentFailures": [],
+          "arrivedWhileBusy": false,
+          "parentRoundId": "",
+          "transcriptRecorded": false,
+          "deferredReplies": []
+        }
+      },
+      "outbox": {
+        "source": "command",
+        "status": "sent",
+        "text": "# 群聊待办：2026-12-17\n\n- 群 ID：`smoke-wechat-owner-filter-group`\n- 负责人筛选：姓名:合成成员甲\n- 日期时区：Asia/Shanghai；相对日期以原消息时间为准，不补充具体时刻。\n- 匹配待办：2 条\n- 未分配事项：1 条；未归给任何成员，可不带负责人条件查看详情。\n- 身份待确认：2 条；包含同名或缺少可靠姓名映射的事项，不擅自归给提问者。\n\n## 待办事项\n\n- 复核甲的灰度验收单；负责人：合成成员甲；期限：2026-12-22（来源：2026-12-17 10:00:00 · member-b · 消息 ID：`owner-source-a-name`）\n  原文证据：\n  > 合成证据[a-name] 行动项：复核甲的灰度验收单。负责人：合成成员甲。期限：2026-12-22。这是仅用于本地回放的合成任务证据。\n- 整理甲的交付检查表；负责人：ID:member-a；期限：明天（2026-12-18）（来源：2026-12-17 23:50:00 · member-b · 消息 ID：`owner-source-a-id`）\n  原文证据：\n  > 合成证据[a-id] 行动项：整理甲的交付检查表。负责人：ID:member-a。期限：明天。这是仅用于本地回放的合成任务证据。\n📄 Markdown 导出路径：[临时工作目录]/state/group-digests/smoke-wechat-owner-filter-group-13fdd103c3-5f0d13f635-2026-12-17-2026-12-17-20261221-102002-298087.md"
+      },
+      "actualSends": [
+        {
+          "path": "/ilink/bot/sendmessage",
+          "request": {
+            "from_user_id": "",
+            "to_user_id": "member-a",
+            "client_id": "[合成发送标识]",
+            "message_type": 2,
+            "message_state": 2,
+            "item_list": [
+              {
+                "type": 1,
+                "text_item": {
+                  "text": "# 群聊待办：2026-12-17\n\n- 群 ID：`smoke-wechat-owner-filter-group`\n- 负责人筛选：姓名:合成成员甲\n- 日期时区：Asia/Shanghai；相对日期以原消息时间为准，不补充具体时刻。\n- 匹配待办：2 条\n- 未分配事项：1 条；未归给任何成员，可不带负责人条件查看详情。\n- 身份待确认：2 条；包含同名或缺少可靠姓名映射的事项，不擅自归给提问者。\n\n## 待办事项\n\n- 复核甲的灰度验收单；负责人：合成成员甲；期限：2026-12-22（来源：2026-12-17 10:00:00 · member-b · 消息 ID：`owner-source-a-name`）\n  原文证据：\n  > 合成证据[a-name] 行动项：复核甲的灰度验收单。负责人：合成成员甲。期限：2026-12-22。这是仅用于本地回放的合成任务证据。\n- 整理甲的交付检查表；负责人：ID:member-a；期限：明天（2026-12-18）（来源：2026-12-17 23:50:00 · member-b · 消息 ID：`owner-source-a-id`）\n  原文证据：\n  > 合成证据[a-id] 行动项：整理甲的交付检查表。负责人：ID:member-a。期限：明天。这是仅用于本地回放的合成任务证据。\n📄 Markdown 导出路径：[临时工作目录]/state/group-digests/smoke-wechat-owner-filter-group-13fdd103c3-5f0d13f635-2026-12-17-2026-12-17-20261221-102002-298087.md"
+                }
+              }
+            ],
+            "context_token": "[已脱敏上下文]"
+          },
+          "httpStatus": 200,
+          "response": {
+            "ret": 0
+          }
+        }
+      ],
+      "protocolAssertions": {
+        "inboundConsumedOnce": true,
+        "recipientAndContextMatchInbound": true,
+        "orderedChunksEqualCompleteOutboxText": true,
+        "http200AndRetZero": true,
+        "segmentLengths": [
+          757
+        ]
+      }
+    },
+    {
+      "case": "no-matches",
+      "inbound": {
+        "from_user_id": "member-a",
+        "message_id": "owner-command-no-matches",
+        "message_type": 1,
+        "context_token": "[已脱敏上下文]",
+        "create_time_ms": 1797732000000,
+        "group_id": "smoke-wechat-owner-filter-group",
+        "item_list": [
+          {
+            "type": 1,
+            "text_item": {
+              "text": "/群摘要 2026-12-17 负责人 ID:member-no-tasks"
+            }
+          }
+        ]
+      },
+      "event": {
+        "type": "wechat.command",
+        "status": "done",
+        "payload": {
+          "text": "/群摘要 2026-12-17 负责人 ID:member-no-tasks",
+          "userText": "/群摘要 2026-12-17 负责人 ID:member-no-tasks",
+          "accountId": "smoke-wechat-digest-account",
+          "senderId": "member-a",
+          "groupId": "smoke-wechat-owner-filter-group",
+          "contextToken": "[已脱敏上下文]",
+          "quotedMessage": null,
+          "mentionedUserIds": [],
+          "messageId": "owner-command-no-matches",
+          "receivedAt": "2026-12-20T02:00:00+00:00",
+          "attachments": [],
+          "attachmentFailures": [],
+          "arrivedWhileBusy": false,
+          "parentRoundId": "",
+          "transcriptRecorded": false,
+          "deferredReplies": []
+        }
+      },
+      "outbox": {
+        "source": "command",
+        "status": "sent",
+        "text": "# 群聊待办：2026-12-17\n\n- 群 ID：`smoke-wechat-owner-filter-group`\n- 负责人筛选：ID:member-no-tasks\n- 日期时区：Asia/Shanghai；相对日期以原消息时间为准，不补充具体时刻。\n- 匹配待办：0 条\n- 未分配事项：1 条；未归给任何成员，可不带负责人条件查看详情。\n- 身份待确认：2 条；包含同名或缺少可靠姓名映射的事项，不擅自归给提问者。\n\n## 待办事项\n\n- 未找到该负责人匹配的待办事项。\n📄 Markdown 导出路径：[临时工作目录]/state/group-digests/smoke-wechat-owner-filter-group-13fdd103c3-5f0d13f635-2026-12-17-2026-12-17-20261221-102002-913748.md"
+      },
+      "actualSends": [
+        {
+          "path": "/ilink/bot/sendmessage",
+          "request": {
+            "from_user_id": "",
+            "to_user_id": "member-a",
+            "client_id": "[合成发送标识]",
+            "message_type": 2,
+            "message_state": 2,
+            "item_list": [
+              {
+                "type": 1,
+                "text_item": {
+                  "text": "# 群聊待办：2026-12-17\n\n- 群 ID：`smoke-wechat-owner-filter-group`\n- 负责人筛选：ID:member-no-tasks\n- 日期时区：Asia/Shanghai；相对日期以原消息时间为准，不补充具体时刻。\n- 匹配待办：0 条\n- 未分配事项：1 条；未归给任何成员，可不带负责人条件查看详情。\n- 身份待确认：2 条；包含同名或缺少可靠姓名映射的事项，不擅自归给提问者。\n\n## 待办事项\n\n- 未找到该负责人匹配的待办事项。\n📄 Markdown 导出路径：[临时工作目录]/state/group-digests/smoke-wechat-owner-filter-group-13fdd103c3-5f0d13f635-2026-12-17-2026-12-17-20261221-102002-913748.md"
+                }
+              }
+            ],
+            "context_token": "[已脱敏上下文]"
+          },
+          "httpStatus": 200,
+          "response": {
+            "ret": 0
+          }
+        }
+      ],
+      "protocolAssertions": {
+        "inboundConsumedOnce": true,
+        "recipientAndContextMatchInbound": true,
+        "orderedChunksEqualCompleteOutboxText": true,
+        "http200AndRetZero": true,
+        "segmentLengths": [
+          417
+        ]
+      }
+    },
+    {
+      "case": "ambiguous-name",
+      "inbound": {
+        "from_user_id": "member-a",
+        "message_id": "owner-command-ambiguous-name",
+        "message_type": 1,
+        "context_token": "[已脱敏上下文]",
+        "create_time_ms": 1797732000000,
+        "group_id": "smoke-wechat-owner-filter-group",
+        "item_list": [
+          {
+            "type": 1,
+            "text_item": {
+              "text": "/群摘要 2026-12-17 负责人 姓名:同名合成成员"
+            }
+          }
+        ]
+      },
+      "event": {
+        "type": "wechat.command",
+        "status": "done",
+        "payload": {
+          "text": "/群摘要 2026-12-17 负责人 姓名:同名合成成员",
+          "userText": "/群摘要 2026-12-17 负责人 姓名:同名合成成员",
+          "accountId": "smoke-wechat-digest-account",
+          "senderId": "member-a",
+          "groupId": "smoke-wechat-owner-filter-group",
+          "contextToken": "[已脱敏上下文]",
+          "quotedMessage": null,
+          "mentionedUserIds": [],
+          "messageId": "owner-command-ambiguous-name",
+          "receivedAt": "2026-12-20T02:00:00+00:00",
+          "attachments": [],
+          "attachmentFailures": [],
+          "arrivedWhileBusy": false,
+          "parentRoundId": "",
+          "transcriptRecorded": false,
+          "deferredReplies": []
+        }
+      },
+      "outbox": {
+        "source": "command",
+        "status": "sent",
+        "text": "该姓名对应多名同群成员，存在同名歧义；请使用「负责人 ID:<成员标识>」明确选择。"
+      },
+      "actualSends": [
+        {
+          "path": "/ilink/bot/sendmessage",
+          "request": {
+            "from_user_id": "",
+            "to_user_id": "member-a",
+            "client_id": "[合成发送标识]",
+            "message_type": 2,
+            "message_state": 2,
+            "item_list": [
+              {
+                "type": 1,
+                "text_item": {
+                  "text": "该姓名对应多名同群成员，存在同名歧义；请使用「负责人 ID:<成员标识>」明确选择"
+                }
+              }
+            ],
+            "context_token": "[已脱敏上下文]"
+          },
+          "httpStatus": 200,
+          "response": {
+            "ret": 0
+          }
+        }
+      ],
+      "protocolAssertions": {
+        "inboundConsumedOnce": true,
+        "recipientAndContextMatchInbound": true,
+        "orderedChunksEqualCompleteOutboxText": true,
+        "http200AndRetZero": true,
+        "segmentLengths": [
+          41
+        ]
+      }
+    },
+    {
+      "case": "id-despite-duplicate-name",
+      "inbound": {
+        "from_user_id": "member-a",
+        "message_id": "owner-command-id-despite-duplicate-name",
+        "message_type": 1,
+        "context_token": "[已脱敏上下文]",
+        "create_time_ms": 1797732000000,
+        "group_id": "smoke-wechat-owner-filter-group",
+        "item_list": [
+          {
+            "type": 1,
+            "text_item": {
+              "text": "/群摘要 2026-12-17 负责人 ID:member-c"
+            }
+          }
+        ]
+      },
+      "event": {
+        "type": "wechat.command",
+        "status": "done",
+        "payload": {
+          "text": "/群摘要 2026-12-17 负责人 ID:member-c",
+          "userText": "/群摘要 2026-12-17 负责人 ID:member-c",
+          "accountId": "smoke-wechat-digest-account",
+          "senderId": "member-a",
+          "groupId": "smoke-wechat-owner-filter-group",
+          "contextToken": "[已脱敏上下文]",
+          "quotedMessage": null,
+          "mentionedUserIds": [],
+          "messageId": "owner-command-id-despite-duplicate-name",
+          "receivedAt": "2026-12-20T02:00:00+00:00",
+          "attachments": [],
+          "attachmentFailures": [],
+          "arrivedWhileBusy": false,
+          "parentRoundId": "",
+          "transcriptRecorded": false,
+          "deferredReplies": []
+        }
+      },
+      "outbox": {
+        "source": "command",
+        "status": "sent",
+        "text": "# 群聊待办：2026-12-17\n\n- 群 ID：`smoke-wechat-owner-filter-group`\n- 负责人筛选：ID:member-c\n- 日期时区：Asia/Shanghai；相对日期以原消息时间为准，不补充具体时刻。\n- 匹配待办：1 条\n- 未分配事项：1 条；未归给任何成员，可不带负责人条件查看详情。\n- 身份待确认：2 条；包含同名或缺少可靠姓名映射的事项，不擅自归给提问者。\n\n## 待办事项\n\n- 提交同名甲的明确交付；负责人：ID:member-c；期限：2026-12-22（来源：2026-12-17 15:00:00 · member-b · 消息 ID：`owner-source-c-id`）\n  原文证据：\n  > 合成证据[c-id] 行动项：提交同名甲的明确交付。负责人：ID:member-c。期限：2026-12-22。这是仅用于本地回放的合成任务证据。\n📄 Markdown 导出路径：[临时工作目录]/state/group-digests/smoke-wechat-owner-filter-group-13fdd103c3-5f0d13f635-2026-12-17-2026-12-17-20261221-102004-194971.md"
+      },
+      "actualSends": [
+        {
+          "path": "/ilink/bot/sendmessage",
+          "request": {
+            "from_user_id": "",
+            "to_user_id": "member-a",
+            "client_id": "[合成发送标识]",
+            "message_type": 2,
+            "message_state": 2,
+            "item_list": [
+              {
+                "type": 1,
+                "text_item": {
+                  "text": "# 群聊待办：2026-12-17\n\n- 群 ID：`smoke-wechat-owner-filter-group`\n- 负责人筛选：ID:member-c\n- 日期时区：Asia/Shanghai；相对日期以原消息时间为准，不补充具体时刻。\n- 匹配待办：1 条\n- 未分配事项：1 条；未归给任何成员，可不带负责人条件查看详情。\n- 身份待确认：2 条；包含同名或缺少可靠姓名映射的事项，不擅自归给提问者。\n\n## 待办事项\n\n- 提交同名甲的明确交付；负责人：ID:member-c；期限：2026-12-22（来源：2026-12-17 15:00:00 · member-b · 消息 ID：`owner-source-c-id`）\n  原文证据：\n  > 合成证据[c-id] 行动项：提交同名甲的明确交付。负责人：ID:member-c。期限：2026-12-22。这是仅用于本地回放的合成任务证据。\n📄 Markdown 导出路径：[临时工作目录]/state/group-digests/smoke-wechat-owner-filter-group-13fdd103c3-5f0d13f635-2026-12-17-2026-12-17-20261221-102004-194971.md"
+                }
+              }
+            ],
+            "context_token": "[已脱敏上下文]"
+          },
+          "httpStatus": 200,
+          "response": {
+            "ret": 0
+          }
+        }
+      ],
+      "protocolAssertions": {
+        "inboundConsumedOnce": true,
+        "recipientAndContextMatchInbound": true,
+        "orderedChunksEqualCompleteOutboxText": true,
+        "http200AndRetZero": true,
+        "segmentLengths": [
+          584
+        ]
+      }
+    },
+    {
+      "case": "self-with-duplicate-name",
+      "inbound": {
+        "from_user_id": "member-c",
+        "message_id": "owner-command-self-with-duplicate-name",
+        "message_type": 1,
+        "context_token": "[已脱敏上下文]",
+        "create_time_ms": 1797732000000,
+        "group_id": "smoke-wechat-owner-filter-group",
+        "item_list": [
+          {
+            "type": 1,
+            "text_item": {
+              "text": "/群摘要 2026-12-17 负责人 自己"
+            }
+          }
+        ]
+      },
+      "event": {
+        "type": "wechat.command",
+        "status": "done",
+        "payload": {
+          "text": "/群摘要 2026-12-17 负责人 自己",
+          "userText": "/群摘要 2026-12-17 负责人 自己",
+          "accountId": "smoke-wechat-digest-account",
+          "senderId": "member-c",
+          "groupId": "smoke-wechat-owner-filter-group",
+          "contextToken": "[已脱敏上下文]",
+          "quotedMessage": null,
+          "mentionedUserIds": [],
+          "messageId": "owner-command-self-with-duplicate-name",
+          "receivedAt": "2026-12-20T02:00:00+00:00",
+          "attachments": [],
+          "attachmentFailures": [],
+          "arrivedWhileBusy": false,
+          "parentRoundId": "",
+          "transcriptRecorded": false,
+          "deferredReplies": []
+        }
+      },
+      "outbox": {
+        "source": "command",
+        "status": "sent",
+        "text": "# 群聊待办：2026-12-17\n\n- 群 ID：`smoke-wechat-owner-filter-group`\n- 负责人筛选：自己（ID:member-c）\n- 日期时区：Asia/Shanghai；相对日期以原消息时间为准，不补充具体时刻。\n- 匹配待办：1 条\n- 未分配事项：1 条；未归给任何成员，可不带负责人条件查看详情。\n- 身份待确认：2 条；包含同名或缺少可靠姓名映射的事项，不擅自归给提问者。\n\n## 待办事项\n\n- 提交同名甲的明确交付；负责人：ID:member-c；期限：2026-12-22（来源：2026-12-17 15:00:00 · member-b · 消息 ID：`owner-source-c-id`）\n  原文证据：\n  > 合成证据[c-id] 行动项：提交同名甲的明确交付。负责人：ID:member-c。期限：2026-12-22。这是仅用于本地回放的合成任务证据。\n📄 Markdown 导出路径：[临时工作目录]/state/group-digests/smoke-wechat-owner-filter-group-13fdd103c3-5f0d13f635-2026-12-17-2026-12-17-20261221-102004-808417.md"
+      },
+      "actualSends": [
+        {
+          "path": "/ilink/bot/sendmessage",
+          "request": {
+            "from_user_id": "",
+            "to_user_id": "member-c",
+            "client_id": "[合成发送标识]",
+            "message_type": 2,
+            "message_state": 2,
+            "item_list": [
+              {
+                "type": 1,
+                "text_item": {
+                  "text": "# 群聊待办：2026-12-17\n\n- 群 ID：`smoke-wechat-owner-filter-group`\n- 负责人筛选：自己（ID:member-c）\n- 日期时区：Asia/Shanghai；相对日期以原消息时间为准，不补充具体时刻。\n- 匹配待办：1 条\n- 未分配事项：1 条；未归给任何成员，可不带负责人条件查看详情。\n- 身份待确认：2 条；包含同名或缺少可靠姓名映射的事项，不擅自归给提问者。\n\n## 待办事项\n\n- 提交同名甲的明确交付；负责人：ID:member-c；期限：2026-12-22（来源：2026-12-17 15:00:00 · member-b · 消息 ID：`owner-source-c-id`）\n  原文证据：\n  > 合成证据[c-id] 行动项：提交同名甲的明确交付。负责人：ID:member-c。期限：2026-12-22。这是仅用于本地回放的合成任务证据。\n📄 Markdown 导出路径：[临时工作目录]/state/group-digests/smoke-wechat-owner-filter-group-13fdd103c3-5f0d13f635-2026-12-17-2026-12-17-20261221-102004-808417.md"
+                }
+              }
+            ],
+            "context_token": "[已脱敏上下文]"
+          },
+          "httpStatus": 200,
+          "response": {
+            "ret": 0
+          }
+        }
+      ],
+      "protocolAssertions": {
+        "inboundConsumedOnce": true,
+        "recipientAndContextMatchInbound": true,
+        "orderedChunksEqualCompleteOutboxText": true,
+        "http200AndRetZero": true,
+        "segmentLengths": [
+          588
+        ]
+      }
+    },
+    {
+      "case": "unknown-literal-name",
+      "inbound": {
+        "from_user_id": "member-a",
+        "message_id": "owner-command-unknown-literal-name",
+        "message_type": 1,
+        "context_token": "[已脱敏上下文]",
+        "create_time_ms": 1797732000000,
+        "group_id": "smoke-wechat-owner-filter-group",
+        "item_list": [
+          {
+            "type": 1,
+            "text_item": {
+              "text": "/群摘要 2026-12-17 负责人 姓名:外部合成协作人"
+            }
+          }
+        ]
+      },
+      "event": {
+        "type": "wechat.command",
+        "status": "done",
+        "payload": {
+          "text": "/群摘要 2026-12-17 负责人 姓名:外部合成协作人",
+          "userText": "/群摘要 2026-12-17 负责人 姓名:外部合成协作人",
+          "accountId": "smoke-wechat-digest-account",
+          "senderId": "member-a",
+          "groupId": "smoke-wechat-owner-filter-group",
+          "contextToken": "[已脱敏上下文]",
+          "quotedMessage": null,
+          "mentionedUserIds": [],
+          "messageId": "owner-command-unknown-literal-name",
+          "receivedAt": "2026-12-20T02:00:00+00:00",
+          "attachments": [],
+          "attachmentFailures": [],
+          "arrivedWhileBusy": false,
+          "parentRoundId": "",
+          "transcriptRecorded": false,
+          "deferredReplies": []
+        }
+      },
+      "outbox": {
+        "source": "command",
+        "status": "sent",
+        "text": "# 群聊待办：2026-12-17\n\n- 群 ID：`smoke-wechat-owner-filter-group`\n- 负责人筛选：姓名:外部合成协作人\n- 日期时区：Asia/Shanghai；相对日期以原消息时间为准，不补充具体时刻。\n- 仅按负责人原文姓名精确匹配，无法确认成员身份或排除同名；建议明确填写平台成员 ID。\n- 匹配待办：1 条\n- 未分配事项：1 条；未归给任何成员，可不带负责人条件查看详情。\n- 身份待确认：2 条；包含同名或缺少可靠姓名映射的事项，不擅自归给提问者。\n\n## 待办事项\n\n- 确认外部协作验收结果；负责人：外部合成协作人；期限：2026-12-22（来源：2026-12-17 17:00:00 · member-a · 消息 ID：`owner-source-unknown-name`）\n  原文证据：\n  > 合成证据[unknown-name] 行动项：确认外部协作验收结果。负责人：外部合成协作人。期限：2026-12-22。这是仅用于本地回放的合成任务证据。\n📄 Markdown 导出路径：[临时工作目录]/state/group-digests/smoke-wechat-owner-filter-group-13fdd103c3-5f0d13f635-2026-12-17-2026-12-17-20261221-102005-476291.md"
+      },
+      "actualSends": [
+        {
+          "path": "/ilink/bot/sendmessage",
+          "request": {
+            "from_user_id": "",
+            "to_user_id": "member-a",
+            "client_id": "[合成发送标识]",
+            "message_type": 2,
+            "message_state": 2,
+            "item_list": [
+              {
+                "type": 1,
+                "text_item": {
+                  "text": "# 群聊待办：2026-12-17\n\n- 群 ID：`smoke-wechat-owner-filter-group`\n- 负责人筛选：姓名:外部合成协作人\n- 日期时区：Asia/Shanghai；相对日期以原消息时间为准，不补充具体时刻。\n- 仅按负责人原文姓名精确匹配，无法确认成员身份或排除同名；建议明确填写平台成员 ID。\n- 匹配待办：1 条\n- 未分配事项：1 条；未归给任何成员，可不带负责人条件查看详情。\n- 身份待确认：2 条；包含同名或缺少可靠姓名映射的事项，不擅自归给提问者。\n\n## 待办事项\n\n- 确认外部协作验收结果；负责人：外部合成协作人；期限：2026-12-22（来源：2026-12-17 17:00:00 · member-a · 消息 ID：`owner-source-unknown-name`）\n  原文证据：\n  > 合成证据[unknown-name] 行动项：确认外部协作验收结果。负责人：外部合成协作人。期限：2026-12-22。这是仅用于本地回放的合成任务证据。\n📄 Markdown 导出路径：[临时工作目录]/state/group-digests/smoke-wechat-owner-filter-group-13fdd103c3-5f0d13f635-2026-12-17-2026-12-17-20261221-102005-476291.md"
+                }
+              }
+            ],
+            "context_token": "[已脱敏上下文]"
+          },
+          "httpStatus": 200,
+          "response": {
+            "ret": 0
+          }
+        }
+      ],
+      "protocolAssertions": {
+        "inboundConsumedOnce": true,
+        "recipientAndContextMatchInbound": true,
+        "orderedChunksEqualCompleteOutboxText": true,
+        "http200AndRetZero": true,
+        "segmentLengths": [
+          636
+        ]
+      }
+    },
+    {
+      "case": "source-long-b-excluded",
+      "inbound": {
+        "from_user_id": "member-a",
+        "message_id": "owner-source-long-b-excluded",
+        "message_type": 1,
+        "context_token": "[已脱敏上下文]",
+        "create_time_ms": 1797552000000,
+        "group_id": "smoke-wechat-owner-filter-group",
+        "item_list": [
+          {
+            "type": 1,
+            "text_item": {
+              "text": "合成证据[long-b-excluded] 行动项：长清单中属于乙的不可见任务。负责人：ID:member-b。期限：2026-12-22。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。"
+            }
+          }
+        ]
+      },
+      "event": {
+        "type": "wechat.user_message",
+        "status": "done",
+        "payload": {
+          "text": "合成证据[long-b-excluded] 行动项：长清单中属于乙的不可见任务。负责人：ID:member-b。期限：2026-12-22。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。",
+          "userText": "合成证据[long-b-excluded] 行动项：长清单中属于乙的不可见任务。负责人：ID:member-b。期限：2026-12-22。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。",
+          "accountId": "smoke-wechat-digest-account",
+          "senderId": "member-a",
+          "groupId": "smoke-wechat-owner-filter-group",
+          "contextToken": "[已脱敏上下文]",
+          "quotedMessage": null,
+          "mentionedUserIds": [],
+          "messageId": "owner-source-long-b-excluded",
+          "receivedAt": "2026-12-18T00:00:00+00:00",
+          "attachments": [],
+          "attachmentFailures": [],
+          "arrivedWhileBusy": false,
+          "parentRoundId": "",
+          "transcriptRecorded": true,
+          "deferredReplies": []
+        }
+      },
+      "outbox": {
+        "source": "conductor",
+        "status": "sent",
+        "text": "这是普通群消息的离线验证回复"
+      },
+      "actualSends": [
+        {
+          "path": "/ilink/bot/sendmessage",
+          "request": {
+            "from_user_id": "",
+            "to_user_id": "member-a",
+            "client_id": "[合成发送标识]",
+            "message_type": 2,
+            "message_state": 2,
+            "item_list": [
+              {
+                "type": 1,
+                "text_item": {
+                  "text": "这是普通群消息的离线验证回复"
+                }
+              }
+            ],
+            "context_token": "[已脱敏上下文]"
+          },
+          "httpStatus": 200,
+          "response": {
+            "ret": 0
+          }
+        }
+      ],
+      "protocolAssertions": {
+        "inboundConsumedOnce": true,
+        "recipientAndContextMatchInbound": true,
+        "orderedChunksEqualCompleteOutboxText": true,
+        "http200AndRetZero": true,
+        "segmentLengths": [
+          14
+        ]
+      }
+    },
+    {
+      "case": "source-long-a-01",
+      "inbound": {
+        "from_user_id": "member-b",
+        "message_id": "owner-source-long-a-01",
+        "message_type": 1,
+        "context_token": "[已脱敏上下文]",
+        "create_time_ms": 1797555600000,
+        "group_id": "smoke-wechat-owner-filter-group",
+        "item_list": [
+          {
+            "type": 1,
+            "text_item": {
+              "text": "合成证据[long-a-01] 行动项：完成甲的长清单核查第01项。负责人：ID:member-a。期限：明天。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。"
+            }
+          }
+        ]
+      },
+      "event": {
+        "type": "wechat.user_message",
+        "status": "done",
+        "payload": {
+          "text": "合成证据[long-a-01] 行动项：完成甲的长清单核查第01项。负责人：ID:member-a。期限：明天。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。",
+          "userText": "合成证据[long-a-01] 行动项：完成甲的长清单核查第01项。负责人：ID:member-a。期限：明天。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。",
+          "accountId": "smoke-wechat-digest-account",
+          "senderId": "member-b",
+          "groupId": "smoke-wechat-owner-filter-group",
+          "contextToken": "[已脱敏上下文]",
+          "quotedMessage": null,
+          "mentionedUserIds": [],
+          "messageId": "owner-source-long-a-01",
+          "receivedAt": "2026-12-18T01:00:00+00:00",
+          "attachments": [],
+          "attachmentFailures": [],
+          "arrivedWhileBusy": false,
+          "parentRoundId": "",
+          "transcriptRecorded": true,
+          "deferredReplies": []
+        }
+      },
+      "outbox": {
+        "source": "conductor",
+        "status": "sent",
+        "text": "这是普通群消息的离线验证回复"
+      },
+      "actualSends": [
+        {
+          "path": "/ilink/bot/sendmessage",
+          "request": {
+            "from_user_id": "",
+            "to_user_id": "member-b",
+            "client_id": "[合成发送标识]",
+            "message_type": 2,
+            "message_state": 2,
+            "item_list": [
+              {
+                "type": 1,
+                "text_item": {
+                  "text": "这是普通群消息的离线验证回复"
+                }
+              }
+            ],
+            "context_token": "[已脱敏上下文]"
+          },
+          "httpStatus": 200,
+          "response": {
+            "ret": 0
+          }
+        }
+      ],
+      "protocolAssertions": {
+        "inboundConsumedOnce": true,
+        "recipientAndContextMatchInbound": true,
+        "orderedChunksEqualCompleteOutboxText": true,
+        "http200AndRetZero": true,
+        "segmentLengths": [
+          14
+        ]
+      }
+    },
+    {
+      "case": "source-long-a-02",
+      "inbound": {
+        "from_user_id": "member-b",
+        "message_id": "owner-source-long-a-02",
+        "message_type": 1,
+        "context_token": "[已脱敏上下文]",
+        "create_time_ms": 1797559200000,
+        "group_id": "smoke-wechat-owner-filter-group",
+        "item_list": [
+          {
+            "type": 1,
+            "text_item": {
+              "text": "合成证据[long-a-02] 行动项：完成甲的长清单核查第02项。负责人：ID:member-a。期限：明天。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。"
+            }
+          }
+        ]
+      },
+      "event": {
+        "type": "wechat.user_message",
+        "status": "done",
+        "payload": {
+          "text": "合成证据[long-a-02] 行动项：完成甲的长清单核查第02项。负责人：ID:member-a。期限：明天。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。",
+          "userText": "合成证据[long-a-02] 行动项：完成甲的长清单核查第02项。负责人：ID:member-a。期限：明天。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。",
+          "accountId": "smoke-wechat-digest-account",
+          "senderId": "member-b",
+          "groupId": "smoke-wechat-owner-filter-group",
+          "contextToken": "[已脱敏上下文]",
+          "quotedMessage": null,
+          "mentionedUserIds": [],
+          "messageId": "owner-source-long-a-02",
+          "receivedAt": "2026-12-18T02:00:00+00:00",
+          "attachments": [],
+          "attachmentFailures": [],
+          "arrivedWhileBusy": false,
+          "parentRoundId": "",
+          "transcriptRecorded": true,
+          "deferredReplies": []
+        }
+      },
+      "outbox": {
+        "source": "conductor",
+        "status": "sent",
+        "text": "这是普通群消息的离线验证回复"
+      },
+      "actualSends": [
+        {
+          "path": "/ilink/bot/sendmessage",
+          "request": {
+            "from_user_id": "",
+            "to_user_id": "member-b",
+            "client_id": "[合成发送标识]",
+            "message_type": 2,
+            "message_state": 2,
+            "item_list": [
+              {
+                "type": 1,
+                "text_item": {
+                  "text": "这是普通群消息的离线验证回复"
+                }
+              }
+            ],
+            "context_token": "[已脱敏上下文]"
+          },
+          "httpStatus": 200,
+          "response": {
+            "ret": 0
+          }
+        }
+      ],
+      "protocolAssertions": {
+        "inboundConsumedOnce": true,
+        "recipientAndContextMatchInbound": true,
+        "orderedChunksEqualCompleteOutboxText": true,
+        "http200AndRetZero": true,
+        "segmentLengths": [
+          14
+        ]
+      }
+    },
+    {
+      "case": "source-long-a-03",
+      "inbound": {
+        "from_user_id": "member-b",
+        "message_id": "owner-source-long-a-03",
+        "message_type": 1,
+        "context_token": "[已脱敏上下文]",
+        "create_time_ms": 1797562800000,
+        "group_id": "smoke-wechat-owner-filter-group",
+        "item_list": [
+          {
+            "type": 1,
+            "text_item": {
+              "text": "合成证据[long-a-03] 行动项：完成甲的长清单核查第03项。负责人：ID:member-a。期限：明天。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。"
+            }
+          }
+        ]
+      },
+      "event": {
+        "type": "wechat.user_message",
+        "status": "done",
+        "payload": {
+          "text": "合成证据[long-a-03] 行动项：完成甲的长清单核查第03项。负责人：ID:member-a。期限：明天。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。",
+          "userText": "合成证据[long-a-03] 行动项：完成甲的长清单核查第03项。负责人：ID:member-a。期限：明天。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。",
+          "accountId": "smoke-wechat-digest-account",
+          "senderId": "member-b",
+          "groupId": "smoke-wechat-owner-filter-group",
+          "contextToken": "[已脱敏上下文]",
+          "quotedMessage": null,
+          "mentionedUserIds": [],
+          "messageId": "owner-source-long-a-03",
+          "receivedAt": "2026-12-18T03:00:00+00:00",
+          "attachments": [],
+          "attachmentFailures": [],
+          "arrivedWhileBusy": false,
+          "parentRoundId": "",
+          "transcriptRecorded": true,
+          "deferredReplies": []
+        }
+      },
+      "outbox": {
+        "source": "conductor",
+        "status": "sent",
+        "text": "这是普通群消息的离线验证回复"
+      },
+      "actualSends": [
+        {
+          "path": "/ilink/bot/sendmessage",
+          "request": {
+            "from_user_id": "",
+            "to_user_id": "member-b",
+            "client_id": "[合成发送标识]",
+            "message_type": 2,
+            "message_state": 2,
+            "item_list": [
+              {
+                "type": 1,
+                "text_item": {
+                  "text": "这是普通群消息的离线验证回复"
+                }
+              }
+            ],
+            "context_token": "[已脱敏上下文]"
+          },
+          "httpStatus": 200,
+          "response": {
+            "ret": 0
+          }
+        }
+      ],
+      "protocolAssertions": {
+        "inboundConsumedOnce": true,
+        "recipientAndContextMatchInbound": true,
+        "orderedChunksEqualCompleteOutboxText": true,
+        "http200AndRetZero": true,
+        "segmentLengths": [
+          14
+        ]
+      }
+    },
+    {
+      "case": "source-long-a-04",
+      "inbound": {
+        "from_user_id": "member-b",
+        "message_id": "owner-source-long-a-04",
+        "message_type": 1,
+        "context_token": "[已脱敏上下文]",
+        "create_time_ms": 1797566400000,
+        "group_id": "smoke-wechat-owner-filter-group",
+        "item_list": [
+          {
+            "type": 1,
+            "text_item": {
+              "text": "合成证据[long-a-04] 行动项：完成甲的长清单核查第04项。负责人：ID:member-a。期限：明天。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。"
+            }
+          }
+        ]
+      },
+      "event": {
+        "type": "wechat.user_message",
+        "status": "done",
+        "payload": {
+          "text": "合成证据[long-a-04] 行动项：完成甲的长清单核查第04项。负责人：ID:member-a。期限：明天。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。",
+          "userText": "合成证据[long-a-04] 行动项：完成甲的长清单核查第04项。负责人：ID:member-a。期限：明天。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。",
+          "accountId": "smoke-wechat-digest-account",
+          "senderId": "member-b",
+          "groupId": "smoke-wechat-owner-filter-group",
+          "contextToken": "[已脱敏上下文]",
+          "quotedMessage": null,
+          "mentionedUserIds": [],
+          "messageId": "owner-source-long-a-04",
+          "receivedAt": "2026-12-18T04:00:00+00:00",
+          "attachments": [],
+          "attachmentFailures": [],
+          "arrivedWhileBusy": false,
+          "parentRoundId": "",
+          "transcriptRecorded": true,
+          "deferredReplies": []
+        }
+      },
+      "outbox": {
+        "source": "conductor",
+        "status": "sent",
+        "text": "这是普通群消息的离线验证回复"
+      },
+      "actualSends": [
+        {
+          "path": "/ilink/bot/sendmessage",
+          "request": {
+            "from_user_id": "",
+            "to_user_id": "member-b",
+            "client_id": "[合成发送标识]",
+            "message_type": 2,
+            "message_state": 2,
+            "item_list": [
+              {
+                "type": 1,
+                "text_item": {
+                  "text": "这是普通群消息的离线验证回复"
+                }
+              }
+            ],
+            "context_token": "[已脱敏上下文]"
+          },
+          "httpStatus": 200,
+          "response": {
+            "ret": 0
+          }
+        }
+      ],
+      "protocolAssertions": {
+        "inboundConsumedOnce": true,
+        "recipientAndContextMatchInbound": true,
+        "orderedChunksEqualCompleteOutboxText": true,
+        "http200AndRetZero": true,
+        "segmentLengths": [
+          14
+        ]
+      }
+    },
+    {
+      "case": "source-long-a-05",
+      "inbound": {
+        "from_user_id": "member-b",
+        "message_id": "owner-source-long-a-05",
+        "message_type": 1,
+        "context_token": "[已脱敏上下文]",
+        "create_time_ms": 1797570000000,
+        "group_id": "smoke-wechat-owner-filter-group",
+        "item_list": [
+          {
+            "type": 1,
+            "text_item": {
+              "text": "合成证据[long-a-05] 行动项：完成甲的长清单核查第05项。负责人：ID:member-a。期限：明天。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。"
+            }
+          }
+        ]
+      },
+      "event": {
+        "type": "wechat.user_message",
+        "status": "done",
+        "payload": {
+          "text": "合成证据[long-a-05] 行动项：完成甲的长清单核查第05项。负责人：ID:member-a。期限：明天。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。",
+          "userText": "合成证据[long-a-05] 行动项：完成甲的长清单核查第05项。负责人：ID:member-a。期限：明天。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。",
+          "accountId": "smoke-wechat-digest-account",
+          "senderId": "member-b",
+          "groupId": "smoke-wechat-owner-filter-group",
+          "contextToken": "[已脱敏上下文]",
+          "quotedMessage": null,
+          "mentionedUserIds": [],
+          "messageId": "owner-source-long-a-05",
+          "receivedAt": "2026-12-18T05:00:00+00:00",
+          "attachments": [],
+          "attachmentFailures": [],
+          "arrivedWhileBusy": false,
+          "parentRoundId": "",
+          "transcriptRecorded": true,
+          "deferredReplies": []
+        }
+      },
+      "outbox": {
+        "source": "conductor",
+        "status": "sent",
+        "text": "这是普通群消息的离线验证回复"
+      },
+      "actualSends": [
+        {
+          "path": "/ilink/bot/sendmessage",
+          "request": {
+            "from_user_id": "",
+            "to_user_id": "member-b",
+            "client_id": "[合成发送标识]",
+            "message_type": 2,
+            "message_state": 2,
+            "item_list": [
+              {
+                "type": 1,
+                "text_item": {
+                  "text": "这是普通群消息的离线验证回复"
+                }
+              }
+            ],
+            "context_token": "[已脱敏上下文]"
+          },
+          "httpStatus": 200,
+          "response": {
+            "ret": 0
+          }
+        }
+      ],
+      "protocolAssertions": {
+        "inboundConsumedOnce": true,
+        "recipientAndContextMatchInbound": true,
+        "orderedChunksEqualCompleteOutboxText": true,
+        "http200AndRetZero": true,
+        "segmentLengths": [
+          14
+        ]
+      }
+    },
+    {
+      "case": "source-long-a-06",
+      "inbound": {
+        "from_user_id": "member-b",
+        "message_id": "owner-source-long-a-06",
+        "message_type": 1,
+        "context_token": "[已脱敏上下文]",
+        "create_time_ms": 1797573600000,
+        "group_id": "smoke-wechat-owner-filter-group",
+        "item_list": [
+          {
+            "type": 1,
+            "text_item": {
+              "text": "合成证据[long-a-06] 行动项：完成甲的长清单核查第06项。负责人：ID:member-a。期限：明天。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。"
+            }
+          }
+        ]
+      },
+      "event": {
+        "type": "wechat.user_message",
+        "status": "done",
+        "payload": {
+          "text": "合成证据[long-a-06] 行动项：完成甲的长清单核查第06项。负责人：ID:member-a。期限：明天。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。",
+          "userText": "合成证据[long-a-06] 行动项：完成甲的长清单核查第06项。负责人：ID:member-a。期限：明天。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。",
+          "accountId": "smoke-wechat-digest-account",
+          "senderId": "member-b",
+          "groupId": "smoke-wechat-owner-filter-group",
+          "contextToken": "[已脱敏上下文]",
+          "quotedMessage": null,
+          "mentionedUserIds": [],
+          "messageId": "owner-source-long-a-06",
+          "receivedAt": "2026-12-18T06:00:00+00:00",
+          "attachments": [],
+          "attachmentFailures": [],
+          "arrivedWhileBusy": false,
+          "parentRoundId": "",
+          "transcriptRecorded": true,
+          "deferredReplies": []
+        }
+      },
+      "outbox": {
+        "source": "conductor",
+        "status": "sent",
+        "text": "这是普通群消息的离线验证回复"
+      },
+      "actualSends": [
+        {
+          "path": "/ilink/bot/sendmessage",
+          "request": {
+            "from_user_id": "",
+            "to_user_id": "member-b",
+            "client_id": "[合成发送标识]",
+            "message_type": 2,
+            "message_state": 2,
+            "item_list": [
+              {
+                "type": 1,
+                "text_item": {
+                  "text": "这是普通群消息的离线验证回复"
+                }
+              }
+            ],
+            "context_token": "[已脱敏上下文]"
+          },
+          "httpStatus": 200,
+          "response": {
+            "ret": 0
+          }
+        }
+      ],
+      "protocolAssertions": {
+        "inboundConsumedOnce": true,
+        "recipientAndContextMatchInbound": true,
+        "orderedChunksEqualCompleteOutboxText": true,
+        "http200AndRetZero": true,
+        "segmentLengths": [
+          14
+        ]
+      }
+    },
+    {
+      "case": "source-long-a-07",
+      "inbound": {
+        "from_user_id": "member-b",
+        "message_id": "owner-source-long-a-07",
+        "message_type": 1,
+        "context_token": "[已脱敏上下文]",
+        "create_time_ms": 1797577200000,
+        "group_id": "smoke-wechat-owner-filter-group",
+        "item_list": [
+          {
+            "type": 1,
+            "text_item": {
+              "text": "合成证据[long-a-07] 行动项：完成甲的长清单核查第07项。负责人：ID:member-a。期限：明天。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。"
+            }
+          }
+        ]
+      },
+      "event": {
+        "type": "wechat.user_message",
+        "status": "done",
+        "payload": {
+          "text": "合成证据[long-a-07] 行动项：完成甲的长清单核查第07项。负责人：ID:member-a。期限：明天。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。",
+          "userText": "合成证据[long-a-07] 行动项：完成甲的长清单核查第07项。负责人：ID:member-a。期限：明天。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。",
+          "accountId": "smoke-wechat-digest-account",
+          "senderId": "member-b",
+          "groupId": "smoke-wechat-owner-filter-group",
+          "contextToken": "[已脱敏上下文]",
+          "quotedMessage": null,
+          "mentionedUserIds": [],
+          "messageId": "owner-source-long-a-07",
+          "receivedAt": "2026-12-18T07:00:00+00:00",
+          "attachments": [],
+          "attachmentFailures": [],
+          "arrivedWhileBusy": false,
+          "parentRoundId": "",
+          "transcriptRecorded": true,
+          "deferredReplies": []
+        }
+      },
+      "outbox": {
+        "source": "conductor",
+        "status": "sent",
+        "text": "这是普通群消息的离线验证回复"
+      },
+      "actualSends": [
+        {
+          "path": "/ilink/bot/sendmessage",
+          "request": {
+            "from_user_id": "",
+            "to_user_id": "member-b",
+            "client_id": "[合成发送标识]",
+            "message_type": 2,
+            "message_state": 2,
+            "item_list": [
+              {
+                "type": 1,
+                "text_item": {
+                  "text": "这是普通群消息的离线验证回复"
+                }
+              }
+            ],
+            "context_token": "[已脱敏上下文]"
+          },
+          "httpStatus": 200,
+          "response": {
+            "ret": 0
+          }
+        }
+      ],
+      "protocolAssertions": {
+        "inboundConsumedOnce": true,
+        "recipientAndContextMatchInbound": true,
+        "orderedChunksEqualCompleteOutboxText": true,
+        "http200AndRetZero": true,
+        "segmentLengths": [
+          14
+        ]
+      }
+    },
+    {
+      "case": "long-filtered-delivery",
+      "inbound": {
+        "from_user_id": "member-a",
+        "message_id": "owner-command-long-filter",
+        "message_type": 1,
+        "context_token": "[已脱敏上下文]",
+        "create_time_ms": 1797735600000,
+        "group_id": "smoke-wechat-owner-filter-group",
+        "item_list": [
+          {
+            "type": 1,
+            "text_item": {
+              "text": "/群摘要 2026-12-18 负责人 自己"
+            }
+          }
+        ]
+      },
+      "event": {
+        "type": "wechat.command",
+        "status": "done",
+        "payload": {
+          "text": "/群摘要 2026-12-18 负责人 自己",
+          "userText": "/群摘要 2026-12-18 负责人 自己",
+          "accountId": "smoke-wechat-digest-account",
+          "senderId": "member-a",
+          "groupId": "smoke-wechat-owner-filter-group",
+          "contextToken": "[已脱敏上下文]",
+          "quotedMessage": null,
+          "mentionedUserIds": [],
+          "messageId": "owner-command-long-filter",
+          "receivedAt": "2026-12-20T03:00:00+00:00",
+          "attachments": [],
+          "attachmentFailures": [],
+          "arrivedWhileBusy": false,
+          "parentRoundId": "",
+          "transcriptRecorded": false,
+          "deferredReplies": []
+        }
+      },
+      "outbox": {
+        "source": "command",
+        "status": "sent",
+        "text": "# 群聊待办：2026-12-18\n\n- 群 ID：`smoke-wechat-owner-filter-group`\n- 负责人筛选：自己（ID:member-a）\n- 日期时区：Asia/Shanghai；相对日期以原消息时间为准，不补充具体时刻。\n- 匹配待办：7 条\n- 未分配事项：0 条；未归给任何成员，可不带负责人条件查看详情。\n- 身份待确认：0 条；包含同名或缺少可靠姓名映射的事项，不擅自归给提问者。\n\n## 待办事项\n\n- 完成甲的长清单核查第01项；负责人：ID:member-a；期限：明天（2026-12-19）（来源：2026-12-18 09:00:00 · member-b · 消息 ID：`owner-source-long-a-01`）\n  原文证据：\n  > 合成证据[long-a-01] 行动项：完成甲的长清单核查第01项。负责人：ID:member-a。期限：明天。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。\n- 完成甲的长清单核查第02项；负责人：ID:member-a；期限：明天（2026-12-19）（来源：2026-12-18 10:00:00 · member-b · 消息 ID：`owner-source-long-a-02`）\n  原文证据：\n  > 合成证据[long-a-02] 行动项：完成甲的长清单核查第02项。负责人：ID:member-a。期限：明天。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。\n- 完成甲的长清单核查第03项；负责人：ID:member-a；期限：明天（2026-12-19）（来源：2026-12-18 11:00:00 · member-b · 消息 ID：`owner-source-long-a-03`）\n  原文证据：\n  > 合成证据[long-a-03] 行动项：完成甲的长清单核查第03项。负责人：ID:member-a。期限：明天。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。\n- 完成甲的长清单核查第04项；负责人：ID:member-a；期限：明天（2026-12-19）（来源：2026-12-18 12:00:00 · member-b · 消息 ID：`owner-source-long-a-04`）\n  原文证据：\n  > 合成证据[long-a-04] 行动项：完成甲的长清单核查第04项。负责人：ID:member-a。期限：明天。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。\n- 完成甲的长清单核查第05项；负责人：ID:member-a；期限：明天（2026-12-19）（来源：2026-12-18 13:00:00 · member-b · 消息 ID：`owner-source-long-a-05`）\n  原文证据：\n  > 合成证据[long-a-05] 行动项：完成甲的长清单核查第05项。负责人：ID:member-a。期限：明天。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。\n- 完成甲的长清单核查第06项；负责人：ID:member-a；期限：明天（2026-12-19）（来源：2026-12-18 14:00:00 · member-b · 消息 ID：`owner-source-long-a-06`）\n  原文证据：\n  > 合成证据[long-a-06] 行动项：完成甲的长清单核查第06项。负责人：ID:member-a。期限：明天。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。\n- 完成甲的长清单核查第07项；负责人：ID:member-a；期限：明天（2026-12-19）（来源：2026-12-18 15:00:00 · member-b · 消息 ID：`owner-source-long-a-07`）\n  原文证据：\n  > 合成证据[long-a-07] 行动项：完成甲的长清单核查第07项。负责人：ID:member-a。期限：明天。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。\n📄 Markdown 导出路径：[临时工作目录]/state/group-digests/smoke-wechat-owner-filter-group-13fdd103c3-5f0d13f635-2026-12-18-2026-12-18-20261221-102012-167912.md"
+      },
+      "actualSends": [
+        {
+          "path": "/ilink/bot/sendmessage",
+          "request": {
+            "from_user_id": "",
+            "to_user_id": "member-a",
+            "client_id": "[合成发送标识]",
+            "message_type": 2,
+            "message_state": 2,
+            "item_list": [
+              {
+                "type": 1,
+                "text_item": {
+                  "text": "（第 1/2 段）\n# 群聊待办：2026-12-18\n\n- 群 ID：`smoke-wechat-owner-filter-group`\n- 负责人筛选：自己（ID:member-a）\n- 日期时区：Asia/Shanghai；相对日期以原消息时间为准，不补充具体时刻。\n- 匹配待办：7 条\n- 未分配事项：0 条；未归给任何成员，可不带负责人条件查看详情。\n- 身份待确认：0 条；包含同名或缺少可靠姓名映射的事项，不擅自归给提问者。\n\n## 待办事项\n\n- 完成甲的长清单核查第01项；负责人：ID:member-a；期限：明天（2026-12-19）（来源：2026-12-18 09:00:00 · member-b · 消息 ID：`owner-source-long-a-01`）\n  原文证据：\n  > 合成证据[long-a-01] 行动项：完成甲的长清单核查第01项。负责人：ID:member-a。期限：明天。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。\n- 完成甲的长清单核查第02项；负责人：ID:member-a；期限：明天（2026-12-19）（来源：2026-12-18 10:00:00 · member-b · 消息 ID：`owner-source-long-a-02`）\n  原文证据：\n  > 合成证据[long-a-02] 行动项：完成甲的长清单核查第02项。负责人：ID:member-a。期限：明天。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。\n- 完成甲的长清单核查第03项；负责人：ID:member-a；期限：明天（2026-12-19）（来源：2026-12-18 11:00:00 · member-b · 消息 ID：`owner-source-long-a-03`）\n  原文证据：\n  > 合成证据[long-a-03] 行动项：完成甲的长清单核查第03项。负责人：ID:member-a。期限：明天。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。\n- 完成甲的长清单核查第04项；负责人：ID:member-a；期限：明天（2026-12-19）（来源：2026-12-18 12:00:00 · member-b · 消息 ID：`owner-source-long-a-04`）\n  原文证据：\n  > 合成证据[long-a-04] 行动项：完成甲的长清单核查第04项。负责人：ID:member-a。期限：明天。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。\n- 完成甲的长清单核查第05项；负责人：ID:member-a；期限：明天（2026-12-19）（来源：2026-12-18 13:00:00 · member-b · 消息 ID：`owner-source-long-a-05`）\n  原文证据：\n  > 合成证据[long-a-05] 行动项：完成甲的长清单核查第05项。负责人：ID:member-a。期限：明天。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。\n"
+                }
+              }
+            ],
+            "context_token": "[已脱敏上下文]"
+          },
+          "httpStatus": 200,
+          "response": {
+            "ret": 0
+          }
+        },
+        {
+          "path": "/ilink/bot/sendmessage",
+          "request": {
+            "from_user_id": "",
+            "to_user_id": "member-a",
+            "client_id": "[合成发送标识]",
+            "message_type": 2,
+            "message_state": 2,
+            "item_list": [
+              {
+                "type": 1,
+                "text_item": {
+                  "text": "（第 2/2 段）\n- 完成甲的长清单核查第06项；负责人：ID:member-a；期限：明天（2026-12-19）（来源：2026-12-18 14:00:00 · member-b · 消息 ID：`owner-source-long-a-06`）\n  原文证据：\n  > 合成证据[long-a-06] 行动项：完成甲的长清单核查第06项。负责人：ID:member-a。期限：明天。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。\n- 完成甲的长清单核查第07项；负责人：ID:member-a；期限：明天（2026-12-19）（来源：2026-12-18 15:00:00 · member-b · 消息 ID：`owner-source-long-a-07`）\n  原文证据：\n  > 合成证据[long-a-07] 行动项：完成甲的长清单核查第07项。负责人：ID:member-a。期限：明天。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。合成复核背景：核对每个交接步骤、版本编号和验收状态，逐项记录检查结果并保留回查信息。\n📄 Markdown 导出路径：[临时工作目录]/state/group-digests/smoke-wechat-owner-filter-group-13fdd103c3-5f0d13f635-2026-12-18-2026-12-18-20261221-102012-167912.md"
+                }
+              }
+            ],
+            "context_token": "[已脱敏上下文]"
+          },
+          "httpStatus": 200,
+          "response": {
+            "ret": 0
+          }
+        }
+      ],
+      "protocolAssertions": {
+        "inboundConsumedOnce": true,
+        "recipientAndContextMatchInbound": true,
+        "orderedChunksEqualCompleteOutboxText": true,
+        "http200AndRetZero": true,
+        "segmentLengths": [
+          3686,
+          1567
+        ]
+      }
+    }
+  ],
+  "sanitization": "All identities and messages are synthetic. Context tokens, generated send identifiers, temporary paths and fixture credentials are redacted; source text is otherwise preserved.",
+  "verificationBoundary": "Local synthetic iLink getupdates -> real G4WService.run -> command router -> group digest -> outbox -> WeixinChannel sendmessage. Ordinary messages use a deterministic agent substitute. No real WeChat account or platform was contacted. Local HTTP 200 / ret=0 does not prove platform acceptance or user-visible delivery."
+}
