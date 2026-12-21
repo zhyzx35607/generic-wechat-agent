@@ -175,6 +175,7 @@ def replay(
     start_date: str | None = None, end_date: str | None = None,
     lookup_number: int | None = None,
     export_markdown: Path | None = None,
+    export_calendar: Path | None = None,
 ) -> dict:
     arguments = digest_arguments(inputs, owner=owner, start_date=start_date, end_date=end_date)
     report_start, report_end, selector = parse_digest_arguments(arguments)
@@ -269,6 +270,7 @@ def replay(
                 "deliveryStatus": delivery.get("status"),
                 "reply": reply,
             })
+            summary_exports = set(digest_dir.glob("*.md")) - previous_exports
 
             lookup_reply = None
             if lookup_number is not None:
@@ -303,6 +305,44 @@ def replay(
                     "reply": lookup_reply,
                 })
 
+            calendar_reply = None
+            calendar_command_text = None
+            if export_calendar is not None:
+                previous_calendar_exports = set((root / "state").rglob("*.ics"))
+                calendar_command_text = f"/群摘要 {arguments} 导出日历"
+                calendar_id = f"{command_id}-calendar"
+                while calendar_id in {item["messageId"] for item in results}:
+                    calendar_id = f"{calendar_id}-next"
+                calendar_input = {
+                    "message_id": calendar_id,
+                    "group_id": group_id,
+                    "sender_id": inputs[0]["sender_id"],
+                    "text": calendar_command_text,
+                    "date": report_end.isoformat(),
+                    "hour": 23,
+                }
+                calendar_command = replay_support.raw_message(
+                    calendar_input["message_id"],
+                    calendar_input["group_id"],
+                    calendar_input["text"],
+                    calendar_input["date"],
+                    hour=calendar_input["hour"],
+                    sender_id=calendar_input["sender_id"],
+                )
+                event, delivery, calendar_reply, calendar_calls = replay_support.send_and_wait(
+                    fixture, process, root, calendar_command, include_calls=True,
+                )
+                calls.extend(calendar_calls)
+                results.append({
+                    "messageId": calendar_input["message_id"],
+                    "groupId": calendar_input["group_id"],
+                    "senderId": calendar_input["sender_id"],
+                    "text": calendar_input["text"],
+                    "eventType": event.get("type"),
+                    "deliveryStatus": delivery.get("status"),
+                    "reply": calendar_reply,
+                })
+
             if not calls:
                 raise AssertionError("本地协议端没有捕获到 sendmessage 请求")
             if fixture.errors:
@@ -324,7 +364,7 @@ def replay(
         if export_markdown is not None:
             from G4W.wechat.group_digest import render_action_checklist
 
-            exports = set(digest_dir.glob("*.md")) - previous_exports
+            exports = summary_exports
             if len(exports) == 1:
                 with next(iter(exports)).open(encoding="utf-8", newline="") as stream:
                     markdown = stream.read()
@@ -350,6 +390,30 @@ def replay(
                 "path": str(destination),
                 "itemCount": sum(line.startswith("- [ ] ") for line in checklist.split("\n")),
             }
+        if export_calendar is not None:
+            calendar_exports = set((root / "state").rglob("*.ics")) - previous_calendar_exports
+            if not calendar_exports and (
+                "已导出：0 条；" in calendar_reply and "未生成日历文件" in calendar_reply
+            ):
+                result["calendarCommand"] = calendar_command_text
+                result["calendarReply"] = calendar_reply
+                result["calendarExport"] = {"path": None, "eventCount": 0}
+            elif len(calendar_exports) != 1:
+                raise ValueError(
+                    f"本次正式日历命令应生成一个 .ics 文件，实际找到 {len(calendar_exports)} 个；"
+                    f"正式回复：{calendar_reply}"
+                )
+            else:
+                calendar_content = next(iter(calendar_exports)).read_bytes()
+                destination = export_calendar.expanduser().resolve()
+                destination.parent.mkdir(parents=True, exist_ok=True)
+                destination.write_bytes(calendar_content)
+                result["calendarCommand"] = calendar_command_text
+                result["calendarReply"] = calendar_reply
+                result["calendarExport"] = {
+                    "path": str(destination),
+                    "eventCount": sum(line == b"BEGIN:VEVENT" for line in calendar_content.splitlines()),
+                }
         return result
     except Exception as error:
         detail = log_path.read_text(encoding="utf-8") if log_path.exists() else ""
@@ -367,14 +431,20 @@ def replay(
 
 def main() -> int:
     parser = argparse.ArgumentParser(
+        add_help=False,
         description=__doc__,
         epilog=(
             "--input JSON 格式：单个对象或对象数组。每个对象必须有非空 text；可选字段为 "
             "group_id、sender_id、message_id、date（YYYY-MM-DD）和 hour（0–23）。\n"
-            '示例：{"text":"行动项：补齐回归测试。负责人：合成负责人甲。期限：明天。"}。'
+            '消息示例：{"text":"行动项：补齐回归测试。负责人：合成负责人甲。期限：明天。"}。\n'
+            "日历示例：python scripts/demo_wechat_actions.py --input examples/group_todo_demo/messages.json "
+            "--start-date 2026-12-18 --end-date 2026-12-18 --owner 姓名:合成负责人甲 "
+            "--export-calendar 群聊待办.ics\n"
+            "日历由正式「/群摘要 … 导出日历」命令生成，仅保存到本地；不猜测期限，不接入真实微信。"
         ),
         formatter_class=argparse.RawDescriptionHelpFormatter,
     )
+    parser.add_argument("-h", "--help", action="help", help="显示本帮助并退出")
     parser.add_argument(
         "--input",
         type=Path,
@@ -406,17 +476,32 @@ def main() -> int:
         "--export-markdown", type=Path, metavar="文件路径",
         help="将正式摘要中已筛选的待办导出为本地 Markdown 清单；不会自动转发到微信",
     )
+    parser.add_argument(
+        "--export-calendar", type=Path, metavar="文件路径",
+        help="显式调用同一筛选条件的正式群摘要日历命令，将实际生成的 .ics 文件保存到本地；省略时不导出日历",
+    )
     args = parser.parse_args()
     try:
         inputs = load_messages(args.input)
         digest_arguments(inputs, owner=args.owner, start_date=args.start_date, end_date=args.end_date)
         if args.lookup_number is not None and args.lookup_number < 1:
             raise ValueError("--lookup-number 必须是大于零的整数。")
-        if args.export_markdown is not None and args.input is not None:
-            if args.export_markdown.resolve() == args.input.resolve() or (
-                args.export_markdown.exists() and args.export_markdown.samefile(args.input)
+        for option, destination in (
+            ("--export-markdown", args.export_markdown),
+            ("--export-calendar", args.export_calendar),
+        ):
+            if destination is not None and args.input is not None:
+                if destination.expanduser().resolve() == args.input.resolve() or (
+                    destination.expanduser().exists() and destination.expanduser().samefile(args.input)
+                ):
+                    raise ValueError(f"{option} 不能覆盖 --input 输入文件，包括指向它的链接。")
+        if args.export_markdown is not None and args.export_calendar is not None:
+            if args.export_markdown.expanduser().resolve() == args.export_calendar.expanduser().resolve() or (
+                args.export_markdown.expanduser().exists()
+                and args.export_calendar.expanduser().exists()
+                and args.export_markdown.expanduser().samefile(args.export_calendar.expanduser())
             ):
-                raise ValueError("--export-markdown 不能覆盖 --input 输入文件，包括指向它的链接。")
+                raise ValueError("--export-calendar 与 --export-markdown 不能使用同一个输出文件，包括指向它的链接。")
     except (OSError, RuntimeError, ValueError) as error:
         parser.error(str(error))
 
@@ -426,6 +511,7 @@ def main() -> int:
         "end_date": args.end_date,
         "lookup_number": args.lookup_number,
         "export_markdown": args.export_markdown,
+        "export_calendar": args.export_calendar,
     }
     if args.workspace is not None:
         try:
@@ -444,13 +530,15 @@ def main() -> int:
     print("本地微信待办试用（仅连接本机接收端；未登录或发送到真实微信）")
     print(f"说明：{result['boundary']}")
     print("\n原始消息：")
-    for message in result["messages"][:-1]:
+    for message in result["messages"][:len(inputs)]:
         print(f"\n[{message['date'] if 'date' in message else message['messageId']}] {message['senderId']}")
         print(message["text"])
     command_messages = result["messages"][len(inputs):]
     print(f"\n正式摘要命令：{command_messages[0]['text']}")
-    if len(command_messages) > 1:
+    if "lookupReply" in result:
         print(f"正式来源回查命令：{command_messages[1]['text']}")
+    if "calendarCommand" in result:
+        print(f"正式日历导出命令：{result['calendarCommand']}")
     print("\n实际发送内容（按本机 /sendmessage 捕获顺序）：")
     for index, text in enumerate(result["sentTexts"], start=1):
         print(f"\n--- 发送 {index} ---")
@@ -462,6 +550,21 @@ def main() -> int:
         exported = result["markdownExport"]
         print(f"\nMarkdown 待办清单已导出到：{exported['path']}（{exported['itemCount']} 条）")
         print("仅保存到本地，未自动转发；本地回放与导出成功不代表微信平台接受投递或用户端可见。")
+    if "calendarExport" in result:
+        exported = result["calendarExport"]
+        summary_line = next(
+            (line for line in result["calendarReply"].splitlines() if line.startswith("已导出：")),
+            None,
+        )
+        if summary_line is None:
+            raise ValueError("正式日历回复缺少导出与跳过计数。")
+        if exported["path"] is None:
+            print(f"\n{summary_line}")
+            print("\n本次没有明确可用的待办期限，未生成或覆盖任何日历输出文件。")
+        else:
+            print(f"\n📅 日历导出路径：{exported['path']}")
+            print(summary_line)
+            print("文件直接来自正式日历命令；仅保存到本地，未自动导入日历或转发到微信。")
     return 0
 
 

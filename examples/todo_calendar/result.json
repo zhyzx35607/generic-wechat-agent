@@ -1,0 +1,72 @@
+{
+  "smoke": "wechat_todo_calendar",
+  "boundary": "仅本机 iLink 回放；普通回复复用演示后端，待办及日历由正式 G4WService 入口处理；未连接真实微信，也不代表平台接受投递或用户可见。",
+  "sourceFixture": "examples/group_todo_demo/messages.json",
+  "receivedMessageCount": 9,
+  "commands": [
+    {
+      "case": "default",
+      "command": "/群摘要 2026-12-18",
+      "reply": "# 群聊摘要：2026-12-18\n\n- 群 ID：`first-run-synthetic-group`\n- 消息数：7\n- 日期时区：Asia/Shanghai；相对日期以原消息时间为准，不补充具体时刻。\n\n## 讨论主题\n\n- 未找到明确标注的主题，请查看原始消息。\n\n## 已确认决定\n\n- 未找到明确标注的决定。\n\n## 明确标注的负责人和期限\n\n- 负责人：合成负责人甲（来源：2026-12-18 09:00:00 · synthetic-member-b · 消息 ID：`first-run-action-002`）\n- 期限：明天（2026-12-19）（来源：2026-12-18 09:00:00 · synthetic-member-b · 消息 ID：`first-run-action-002`）\n- 负责人：合成负责人乙（来源：2026-12-18 10:00:00 · synthetic-member-a · 消息 ID：`first-run-action-003`）\n- 期限：后天（2026-12-20）（来源：2026-12-18 10:00:00 · synthetic-member-a · 消息 ID：`first-run-action-003`）\n- 负责人：合成负责人甲（来源：2026-12-18 13:00:00 · synthetic-member-c · 消息 ID：`first-run-action-005`）\n- 期限：大后天（2026-12-21）（来源：2026-12-18 13:00:00 · synthetic-member-c · 消息 ID：`first-run-action-005`）\n- 负责人：合成负责人甲（来源：2026-12-18 15:00:00 · synthetic-member-a · 消息 ID：`calendar-synthetic-undated-action`）\n\n## 待办事项\n\n- 整理支付迁移检查表；负责人：合成负责人甲；期限：明天（2026-12-19）（来源：2026-12-18 09:00:00 · synthetic-member-b · 消息 ID：`first-run-action-002`）\n  原文证据：\n  > 行动项：整理支付迁移检查表。负责人：合成负责人甲。期限：明天。\n- 复核数据回滚步骤；负责人：合成负责人乙；期限：后天（2026-12-20）（来源：2026-12-18 10:00:00 · synthetic-member-a · 消息 ID：`first-run-action-003`）\n  原文证据：\n  > 行动项：复核数据回滚步骤。负责人：合成负责人乙。期限：后天。\n- 提交灰度验收记录；负责人：合成负责人甲；期限：大后天（2026-12-21）（来源：2026-12-18 13:00:00 · synthetic-member-c · 消息 ID：`first-run-action-005`）\n  原文证据：\n  > 行动项：提交灰度验收记录。负责人：合成负责人甲。期限：大后天。\n- 确认演示交接说明；负责人：合成负责人甲；期限：未明确标注（来源：2026-12-18 15:00:00 · synthetic-member-a · 消息 ID：`calendar-synthetic-undated-action`）\n  原文证据：\n  > 行动项：确认演示交接说明。负责人：合成负责人甲。\n\n## 原始消息\n\n### 2026-12-18\n\n### 08:00:00 · synthetic\\-member\\-a\n\n> 讨论：今天只核对演示环境里的准备事项，不代表任何线上发布状态。\n\n### 09:00:00 · synthetic\\-member\\-b\n\n> 行动项：整理支付迁移检查表。负责人：合成负责人甲。期限：明天。\n\n### 10:00:00 · synthetic\\-member\\-a\n\n> 行动项：复核数据回滚步骤。负责人：合成负责人乙。期限：后天。\n\n### 11:00:00 · synthetic\\-member\\-b\n\n> 补充：检查表要保留版本号和复核状态，方便后续成员交接。\n\n### 13:00:00 · synthetic\\-member\\-c\n\n> 行动项：提交灰度验收记录。负责人：合成负责人甲。期限：大后天。\n\n### 14:00:00 · synthetic\\-member\\-a\n\n> 确认：验收记录提交后，仍要回看来源消息及相邻上下文。\n\n### 15:00:00 · synthetic\\-member\\-a\n\n> 行动项：确认演示交接说明。负责人：合成负责人甲。\n📄 Markdown 导出路径：<本机私有目录>/state/group-digests/first-run-synthetic-group-b1c2ed148c-5f0d13f635-2026-12-18-2026-12-18-20261222-013230-748047.md",
+      "calendarCount": 0
+    },
+    {
+      "case": "all",
+      "command": "/群摘要 2026-12-18 导出日历",
+      "reply": "# 群聊摘要：2026-12-18\n\n- 群 ID：`first-run-synthetic-group`\n- 消息数：7\n- 日期时区：Asia/Shanghai；相对日期以原消息时间为准，不补充具体时刻。\n\n## 讨论主题\n\n- 未找到明确标注的主题，请查看原始消息。\n\n## 已确认决定\n\n- 未找到明确标注的决定。\n\n## 明确标注的负责人和期限\n\n- 负责人：合成负责人甲（来源：2026-12-18 09:00:00 · synthetic-member-b · 消息 ID：`first-run-action-002`）\n- 期限：明天（2026-12-19）（来源：2026-12-18 09:00:00 · synthetic-member-b · 消息 ID：`first-run-action-002`）\n- 负责人：合成负责人乙（来源：2026-12-18 10:00:00 · synthetic-member-a · 消息 ID：`first-run-action-003`）\n- 期限：后天（2026-12-20）（来源：2026-12-18 10:00:00 · synthetic-member-a · 消息 ID：`first-run-action-003`）\n- 负责人：合成负责人甲（来源：2026-12-18 13:00:00 · synthetic-member-c · 消息 ID：`first-run-action-005`）\n- 期限：大后天（2026-12-21）（来源：2026-12-18 13:00:00 · synthetic-member-c · 消息 ID：`first-run-action-005`）\n- 负责人：合成负责人甲（来源：2026-12-18 15:00:00 · synthetic-member-a · 消息 ID：`calendar-synthetic-undated-action`）\n\n## 待办事项\n\n- 整理支付迁移检查表；负责人：合成负责人甲；期限：明天（2026-12-19）（来源：2026-12-18 09:00:00 · synthetic-member-b · 消息 ID：`first-run-action-002`）\n  原文证据：\n  > 行动项：整理支付迁移检查表。负责人：合成负责人甲。期限：明天。\n- 复核数据回滚步骤；负责人：合成负责人乙；期限：后天（2026-12-20）（来源：2026-12-18 10:00:00 · synthetic-member-a · 消息 ID：`first-run-action-003`）\n  原文证据：\n  > 行动项：复核数据回滚步骤。负责人：合成负责人乙。期限：后天。\n- 提交灰度验收记录；负责人：合成负责人甲；期限：大后天（2026-12-21）（来源：2026-12-18 13:00:00 · synthetic-member-c · 消息 ID：`first-run-action-005`）\n  原文证据：\n  > 行动项：提交灰度验收记录。负责人：合成负责人甲。期限：大后天。\n- 确认演示交接说明；负责人：合成负责人甲；期限：未明确标注（来源：2026-12-18 15:00:00 · synthetic-member-a · 消息 ID：`calendar-synthetic-undated-action`）\n  原文证据：\n  > 行动项：确认演示交接说明。负责人：合成负责人甲。\n\n## 原始消息\n\n### 2026-12-18\n\n### 08:00:00 · synthetic\\-member\\-a\n\n> 讨论：今天只核对演示环境里的准备事项，不代表任何线上发布状态。\n\n### 09:00:00 · synthetic\\-member\\-b\n\n> 行动项：整理支付迁移检查表。负责人：合成负责人甲。期限：明天。\n\n### 10:00:00 · synthetic\\-member\\-a\n\n> 行动项：复核数据回滚步骤。负责人：合成负责人乙。期限：后天。\n\n### 11:00:00 · synthetic\\-member\\-b\n\n> 补充：检查表要保留版本号和复核状态，方便后续成员交接。\n\n### 13:00:00 · synthetic\\-member\\-c\n\n> 行动项：提交灰度验收记录。负责人：合成负责人甲。期限：大后天。\n\n### 14:00:00 · synthetic\\-member\\-a\n\n> 确认：验收记录提交后，仍要回看来源消息及相邻上下文。\n\n### 15:00:00 · synthetic\\-member\\-a\n\n> 行动项：确认演示交接说明。负责人：合成负责人甲。\n📄 Markdown 导出路径：<本机私有目录>/state/group-digests/first-run-synthetic-group-b1c2ed148c-5f0d13f635-2026-12-18-2026-12-18-20261222-013231-581761.md\n已导出：3 条；跳过：1 条（无明确可用日期）。\n日历文件仅保存在本机私有目录，不生成公开链接或自动转发。\n📅 日历导出路径：<本机私有目录>/state/group-calendars/first-run-synthetic-group-b1c2ed148c-5f0d13f635-2026-12-18-2026-12-18-20261222-013231-581761.ics",
+      "events": [
+        {
+          "title": "整理支付迁移检查表",
+          "start": "2026-12-19",
+          "end": "2026-12-20"
+        },
+        {
+          "title": "复核数据回滚步骤",
+          "start": "2026-12-20",
+          "end": "2026-12-21"
+        },
+        {
+          "title": "提交灰度验收记录",
+          "start": "2026-12-21",
+          "end": "2026-12-22"
+        }
+      ],
+      "eventCount": 3,
+      "skippedUndatedCount": 1
+    },
+    {
+      "case": "filtered",
+      "command": "/群摘要 2026-12-18 负责人 姓名:合成负责人甲 导出日历",
+      "reply": "# 群聊待办：2026-12-18\n\n- 群 ID：`first-run-synthetic-group`\n- 负责人筛选：姓名:合成负责人甲\n- 日期时区：Asia/Shanghai；相对日期以原消息时间为准，不补充具体时刻。\n- 仅按负责人原文姓名精确匹配，无法确认成员身份或排除同名；建议明确填写平台成员 ID。\n- 匹配待办：3 条\n- 未分配事项：0 条；未归给任何成员，可不带负责人条件查看详情。\n- 身份待确认：4 条；包含同名或缺少可靠姓名映射的事项，不擅自归给提问者。\n\n## 待办事项\n\n- 整理支付迁移检查表；负责人：合成负责人甲；期限：明天（2026-12-19）（来源：2026-12-18 09:00:00 · synthetic-member-b · 消息 ID：`first-run-action-002`）\n  原文证据：\n  > 行动项：整理支付迁移检查表。负责人：合成负责人甲。期限：明天。\n  回查编号：1\n- 提交灰度验收记录；负责人：合成负责人甲；期限：大后天（2026-12-21）（来源：2026-12-18 13:00:00 · synthetic-member-c · 消息 ID：`first-run-action-005`）\n  原文证据：\n  > 行动项：提交灰度验收记录。负责人：合成负责人甲。期限：大后天。\n  回查编号：2\n- 确认演示交接说明；负责人：合成负责人甲；期限：未明确标注（来源：2026-12-18 15:00:00 · synthetic-member-a · 消息 ID：`calendar-synthetic-undated-action`）\n  原文证据：\n  > 行动项：确认演示交接说明。负责人：合成负责人甲。\n  回查编号：3\n📄 Markdown 导出路径：<本机私有目录>/state/group-digests/first-run-synthetic-group-b1c2ed148c-5f0d13f635-2026-12-18-2026-12-18-20261222-013233-160502.md\n已导出：2 条；跳过：1 条（无明确可用日期）。\n日历文件仅保存在本机私有目录，不生成公开链接或自动转发。\n📅 日历导出路径：<本机私有目录>/state/group-calendars/first-run-synthetic-group-b1c2ed148c-5f0d13f635-2026-12-18-2026-12-18-20261222-013233-160502.ics",
+      "events": [
+        {
+          "title": "整理支付迁移检查表",
+          "start": "2026-12-19",
+          "end": "2026-12-20"
+        },
+        {
+          "title": "提交灰度验收记录",
+          "start": "2026-12-21",
+          "end": "2026-12-22"
+        }
+      ],
+      "eventCount": 2,
+      "skippedUndatedCount": 1
+    }
+  ],
+  "sourceMessagesUnchanged": true,
+  "sendmessageCallCount": 12,
+  "checks": [
+    "普通入群消息及普通摘要不生成日历",
+    "真实 icalendar 解析中文标题与全天起止日期",
+    "全量三条、负责人筛选两条，无日期一条明确提示未导出",
+    "同一账户另群、其它负责人及日期范围外待办未混入",
+    "原群消息存储与脱敏输入文件逐字节保持不变",
+    "正式回复仅返回本地路径，不提供公开下载链接"
+  ],
+  "artifacts": {
+    "filteredCalendar": "sample.ics",
+    "unfilteredCalendar": "unfiltered.ics",
+    "result": "result.json"
+  }
+}
