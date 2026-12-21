@@ -209,7 +209,7 @@ def _quote_text(text: str) -> str:
 
 
 def _safe_inline(value: str) -> str:
-    return re.sub(r"[\r\n\t\x00-\x1f\x7f]+", " ", value).strip()
+    return re.sub(r"[\r\n\t\x00-\x1f\x7f\u0085\u2028\u2029]+", " ", value).strip()
 
 
 def _message_fields(text: str) -> dict[str, list[str]]:
@@ -220,7 +220,7 @@ def _message_fields(text: str) -> dict[str, list[str]]:
         for label in values
     }
     for match in _LABELED_FIELD.finditer(text):
-        value = match.group("value").strip(" \t，,；;")
+        value = _safe_inline(match.group("value").strip(" \t，,；;"))
         field = labels[match.group("label").casefold()]
         if value and value not in fields[field]:
             fields[field].append(value)
@@ -381,6 +381,32 @@ def render_markdown(
         time_label = timestamp.strftime("%H:%M:%S") if timestamp is not None else "原消息时间缺失或无效"
         lines.extend([f"### {time_label} · {safe_sender}", "", _quote_text(text), ""])
     return "\n".join(lines).removesuffix("\n") + "\n"
+
+
+def render_action_checklist(markdown: str) -> str:
+    """Format a complete, generated group digest without re-extracting its actions."""
+    lines = markdown.split("\n")
+    if not lines or not lines[0].startswith(("# 群聊摘要：", "# 群聊待办：")):
+        raise ValueError("待办清单需要完整的正式群摘要 Markdown。")
+    try:
+        header_end = next(index for index, line in enumerate(lines) if line.startswith("## "))
+        section_start = next(
+            index for index, line in enumerate(lines)
+            if line == "## 待办事项"
+        )
+    except StopIteration as error:
+        raise ValueError("群摘要 Markdown 缺少待办事项章节。") from error
+    section_end = next(
+        (index for index in range(section_start + 1, len(lines)) if lines[index].startswith("## ")),
+        len(lines),
+    )
+    title = "# 群聊待办清单：" + lines[0].partition("：")[2]
+    actions = [
+        "- [ ] " + line[2:] if line.startswith("- ") and "（来源：" in line else line
+        for line in lines[section_start:section_end]
+    ]
+    result = "\n".join([title, *lines[1:header_end], *actions])
+    return result + ("\n" if markdown.endswith("\n") else "")
 
 
 def _render_owner_actions(

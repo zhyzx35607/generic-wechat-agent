@@ -25,6 +25,7 @@ jobs:
       - run: python scripts/smoke_reply_quote_context.py
       - run: python scripts/replay_quoted_translation.py
       - run: python scripts/smoke_wechat_group_poll.py
+      - run: python scripts/smoke_wechat_first_try.py
       - run: python scripts/smoke_conversation_followup.py
       - run: python scripts/smoke_conversation_export.py
       - run: python scripts/smoke_conversation_markdown_export.py
@@ -34,6 +35,7 @@ jobs:
       - run: python scripts/smoke_wechat_chat_digest.py
       - run: python scripts/smoke_wechat_action_dates.py
       - run: python scripts/smoke_wechat_owner_action_filter.py
+      - run: python scripts/smoke_wechat_action_markdown_export.py
       - run: python scripts/smoke_wechat_session_markdown_export.py
       - run: python scripts/smoke_wechat_conversation_search.py
       - run: python scripts/smoke_wechat_search_context.py
