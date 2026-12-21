@@ -66,6 +66,64 @@ python3 scripts/demo_wechat_actions.py --input examples/action_source_context/me
 
 回查上下文只包含日期范围内、同一账号和群聊中已载入记录的来源消息及前后相邻消息；负责人筛选只筛选待办，不会删掉这些上下文邻居，也不会跨出日期范围。来源原文缺失或无法定位时会明确说明，不会根据待办内容推测或编造原文。
 
+#### CI 红灯定位与本地回放验收
+
+原失败记录：[G4W CI #250 的 quality 作业](https://github.com/zhyzx35607/generic-wechat-agent/actions/runs/50770800898/job/156672718773)，失败提交为 `dede24033e20f06217a72ec2bc386ddccf94c86d`，第 31 步 `Run pytest -v` 退出码为 1。公开作业日志下载接口返回 HTTP 403，因此无法核验远端 traceback；以下是对该提交未修改副本的完整本地 `pytest -v` 复现，不冒充下载到的原始日志。唯一失败为 `tests/test_wechat_todo_source_context.py::test_owner_lookup_matches_chronological_numbering_after_input_reordering`，其余 748 项通过：
+
+```text
+$ pytest -v tests/test_wechat_todo_source_context.py::test_owner_lookup_matches_chronological_numbering_after_input_reordering
+>       assert "### 待办事项：后续核对" in lookup
+E       AssertionError: assert '### 待办事项：后续核对' in ...
+tests/test_wechat_todo_source_context.py:155: AssertionError
+============= 1 failed, 748 passed, 1 warning in 154.58s =============
+```
+
+根因是 `G4W/wechat/group_digest.py` 的 `_render_todo_lookup()` 在“原始消息”段只输出 `### <时间、发送者、消息 ID>`，缺少现有测试要求的待办事项标题。对应修复提交 `6e2c53bf79132387b0de18860ca488a1b5fea90b` 恢复 `### 待办事项：{detail}`，并把来源标签放在 `####` 下；当前基线 `81f4b0e` 中该文件与此修复提交完全一致。本轮仅补充回放验收脚本和说明，不修改既有测试、工作流或重复修改业务实现。新烟测也校验这两级标题，防止原回归被仅有“PASS”字样掩盖。
+
+运行以下独立烟测；它实际调用上面的正式演示入口，载入同一份 9 条合成消息，经过真实 `G4WService`、iLink 事件分发和本机发件箱。它不替换服务回复，不直调摘要函数，也不连接真实微信或在线模型：
+
+```bash
+python scripts/smoke_wechat_ci_recovery.py
+```
+
+脚本会打印逐条实际事件输入、正式筛选和回查命令、筛选结果以及可核对的原文上下文。成功输出包含：
+
+```text
+入口：scripts/demo_wechat_actions.py → G4WService / iLink / 发件箱（仅本机）
+事件输入：examples/action_source_context/messages.json；9 条 wechat.user_message + 2 条 wechat.command；全部 sent
+  2026-12-18 10:00 | demo-action-source-context | synthetic-action-source-002 | synthetic-member-a | 行动项：核对发布清单。负责人：合成负责人甲。期限：明天。
+  2026-12-19 10:00 | demo-action-source-context | synthetic-action-source-005 | synthetic-member-b | 行动项：核对发布清单。负责人：合成负责人乙。期限：明天。
+  2026-12-20 10:00 | demo-action-source-context | synthetic-action-source-008 | synthetic-member-a | 行动项：核对发布清单。负责人：合成负责人甲。期限：后天。
+筛选命令：/群摘要 2026-12-19 2026-12-20 负责人 姓名:合成负责人甲
+回查命令：/群摘要 2026-12-19 2026-12-20 负责人 姓名:合成负责人甲 回查 1
+- 匹配待办：1 条
+- 核对发布清单；负责人：合成负责人甲；期限：后天（2026-12-22）（来源：2026-12-20 10:00:00 · synthetic-member-a · 消息 ID：`synthetic-action-source-008`）
+  回查编号：1
+### 待办事项：核对发布清单；负责人：合成负责人甲；期限：后天（2026-12-22）
+#### 2026-12-20 10:00:00 · synthetic-member-a · 消息 ID：`synthetic-action-source-008`
+> 行动项：核对发布清单。负责人：合成负责人甲。期限：后天。
+### 上一条 · 2026-12-20 09:00:00 · synthetic-member-a · 消息 ID：`synthetic-action-context-007`
+> 讨论：昨天的检查结果已单独记录，今天确认新的清单状态。
+### 下一条 · 2026-12-20 11:00:00 · synthetic-member-b · 消息 ID：`synthetic-action-context-009`
+> 补充：本条核对结果只关联今天的来源消息。
+PASS: real local G4W demo replayed the checked-in group events.
+PASS: owner 姓名:合成负责人甲 and dates 2026-12-19..2026-12-20 select only source-008.
+PASS: todo lookup exposes its source text and in-range neighboring context.
+```
+
+以上为成功输出节选，不是预置回复。`source-002`（同负责人但原消息在 12 月 18 日）被日期条件排除，`source-005`（12 月 19 日但负责人乙）被负责人条件排除；仅 `source-008` 入选。相对期限“后天”从原消息的 12 月 20 日换算为 12 月 22 日，而不是从运行日期换算。脚本使用显式 `require()` 校验，结果不符会抛出 `AssertionError` 并以非零状态退出，即使启用 `python -O` 也不会跳过；入口失败通过 `subprocess.run(check=True)` 同样导致非零退出。成功及本地 `sent` 只证明本机回放通过，不代表真实微信投递成功。
+
+非零退出也经过故障注入实测：只在负向验证进程中替换子进程结果，分别把匹配数改为 2、删除原文待办标题、模拟入口退出码 7；正常回放不做替换。普通模式和 `python -O` 的六次结果如下，每次均无成功回放的 `PASS` 输出：
+
+```text
+python    wrong_count      exit=1  AssertionError: 筛选结果缺少：匹配待办：1 条
+python    missing_heading  exit=1  AssertionError: 原文回查缺少：### 待办事项：核对发布清单…
+python    entry_failed     exit=1  CalledProcessError: 演示入口退出码 7
+python -O wrong_count      exit=1  AssertionError: 筛选结果缺少：匹配待办：1 条
+python -O missing_heading  exit=1  AssertionError: 原文回查缺少：### 待办事项：核对发布清单…
+python -O entry_failed     exit=1  CalledProcessError: 演示入口退出码 7
+```
+
 以下命令在仓库根目录执行，自动生成不含真实账号信息的聊天样例，经正式群摘要处理链路筛选后，将待办另存为本地 UTF-8 Markdown 文件：
 
 ```bash
@@ -1075,6 +1133,7 @@ python scripts/smoke_conversation_notes.py
   python scripts/smoke_wechat_chat_digest.py
   python scripts/smoke_wechat_action_dates.py
   python scripts/smoke_wechat_owner_action_filter.py
+  python scripts/smoke_wechat_action_source_context.py
   python scripts/smoke_wechat_action_markdown_export.py
   python scripts/smoke_wechat_session_markdown_export.py
   python scripts/smoke_wechat_conversation_search.py
