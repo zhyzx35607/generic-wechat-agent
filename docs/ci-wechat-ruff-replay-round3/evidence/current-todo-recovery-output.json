@@ -1,0 +1,171 @@
+{
+  "验证结论": "通过",
+  "入口": "G4WService → CommandRouter → 群摘要待办与原文回查 → 发件箱 → 本机 iLink 接收端",
+  "启动前": {
+    "临时目录条目": [],
+    "预制业务结果": [],
+    "结论": "空目录启动，业务结果由本次消息处理创建"
+  },
+  "普通消息正式分发": {
+    "数量": 9,
+    "事件类型": [
+      "wechat.user_message"
+    ],
+    "分发源": [
+      "conductor"
+    ],
+    "消息": [
+      {
+        "消息ID": "current-todo-before-date",
+        "事件类型": "wechat.user_message",
+        "分发源": "conductor",
+        "事件状态": "done",
+        "发件状态": "sent"
+      },
+      {
+        "消息ID": "current-todo-after-date",
+        "事件类型": "wechat.user_message",
+        "分发源": "conductor",
+        "事件状态": "done",
+        "发件状态": "sent"
+      },
+      {
+        "消息ID": "current-todo-other-owner",
+        "事件类型": "wechat.user_message",
+        "分发源": "conductor",
+        "事件状态": "done",
+        "发件状态": "sent"
+      },
+      {
+        "消息ID": "current-todo-group-a-previous",
+        "事件类型": "wechat.user_message",
+        "分发源": "conductor",
+        "事件状态": "done",
+        "发件状态": "sent"
+      },
+      {
+        "消息ID": "current-todo-group-a-source",
+        "事件类型": "wechat.user_message",
+        "分发源": "conductor",
+        "事件状态": "done",
+        "发件状态": "sent"
+      },
+      {
+        "消息ID": "current-todo-group-a-next",
+        "事件类型": "wechat.user_message",
+        "分发源": "conductor",
+        "事件状态": "done",
+        "发件状态": "sent"
+      },
+      {
+        "消息ID": "current-todo-group-b-previous",
+        "事件类型": "wechat.user_message",
+        "分发源": "conductor",
+        "事件状态": "done",
+        "发件状态": "sent"
+      },
+      {
+        "消息ID": "current-todo-group-b-source",
+        "事件类型": "wechat.user_message",
+        "分发源": "conductor",
+        "事件状态": "done",
+        "发件状态": "sent"
+      },
+      {
+        "消息ID": "current-todo-group-b-next",
+        "事件类型": "wechat.user_message",
+        "分发源": "conductor",
+        "事件状态": "done",
+        "发件状态": "sent"
+      }
+    ]
+  },
+  "命令正式分发": {
+    "数量": 4,
+    "事件类型": [
+      "wechat.command"
+    ],
+    "分发源": [
+      "command"
+    ],
+    "消息": [
+      {
+        "消息ID": "current-todo-group-a-list",
+        "事件类型": "wechat.command",
+        "分发源": "command",
+        "事件状态": "done",
+        "发件状态": "sent"
+      },
+      {
+        "消息ID": "current-todo-group-a-lookup",
+        "事件类型": "wechat.command",
+        "分发源": "command",
+        "事件状态": "done",
+        "发件状态": "sent"
+      },
+      {
+        "消息ID": "current-todo-group-b-list",
+        "事件类型": "wechat.command",
+        "分发源": "command",
+        "事件状态": "done",
+        "发件状态": "sent"
+      },
+      {
+        "消息ID": "current-todo-group-b-lookup",
+        "事件类型": "wechat.command",
+        "分发源": "command",
+        "事件状态": "done",
+        "发件状态": "sent"
+      }
+    ]
+  },
+  "真实存储": {
+    "绝对路径": "/data/factory-tmp/auto-20261223-wechat-current-ruff-root-repair/g4w-wechat-current-todo-recovery-oxai732e/state/group-messages.json",
+    "相对路径": "state/group-messages.json",
+    "创建后存在": true,
+    "查询前消息数": 9,
+    "查询后消息数": 9,
+    "持久化消息ID": [
+      "current-todo-before-date",
+      "current-todo-after-date",
+      "current-todo-other-owner",
+      "current-todo-group-a-previous",
+      "current-todo-group-a-source",
+      "current-todo-group-a-next",
+      "current-todo-group-b-previous",
+      "current-todo-group-b-source",
+      "current-todo-group-b-next"
+    ],
+    "查询前已完成创建": true,
+    "查询后内容未变": true
+  },
+  "持久化普通群消息数": 9,
+  "真实命令事件数": 4,
+  "离线模型边界输入数": 9,
+  "本机发件协议": {
+    "sendmessage调用数": 13,
+    "HTTP状态": [
+      200
+    ],
+    "协议ret": [
+      0
+    ]
+  },
+  "结果": [
+    {
+      "群": "群甲",
+      "筛选命令": "/群摘要 2026-12-18 2026-12-20 负责人 姓名:合成负责人甲",
+      "待办清单": "# 群聊待办：2026-12-18 至 2026-12-20\n\n- 群 ID：`smoke-wechat-digest-group-a`\n- 负责人筛选：姓名:合成负责人甲\n- 日期时区：Asia/Shanghai；相对日期以原消息时间为准，不补充具体时刻。\n- 仅按负责人原文姓名精确匹配，无法确认成员身份或排除同名；建议明确填写平台成员 ID。\n- 匹配待办：1 条\n- 未分配事项：0 条；未归给任何成员，可不带负责人条件查看详情。\n- 身份待确认：2 条；包含同名或缺少可靠姓名映射的事项，不擅自归给提问者。\n\n## 待办事项\n\n- 核对群甲发布清单；负责人：合成负责人甲；期限：后天（2026-12-20）（来源：2026-12-18 10:00:00 · smoke-wechat-digest-user · 消息 ID：`current-todo-group-a-source`）\n  原文证据：\n  > 行动项：核对群甲发布清单。负责人：合成负责人甲。期限：后天。\n  回查编号：1",
+      "回查命令": "/群摘要 2026-12-18 2026-12-20 负责人 姓名:合成负责人甲 回查 1",
+      "原文回查": "# 群聊待办来源回查：2026-12-18 至 2026-12-20\n\n- 群 ID：`smoke-wechat-digest-group-a`\n- 待办编号：1\n- 负责人筛选：姓名:合成负责人甲\n- 待办事项：核对群甲发布清单；负责人：合成负责人甲；期限：后天（2026-12-20）\n- 来源：2026-12-18 10:00:00 · smoke-wechat-digest-user · 消息 ID：`current-todo-group-a-source`\n\n## 原始消息\n\n### 待办事项：核对群甲发布清单；负责人：合成负责人甲；期限：后天（2026-12-20）\n\n#### 2026-12-18 10:00:00 · smoke-wechat-digest-user · 消息 ID：`current-todo-group-a-source`\n\n> 行动项：核对群甲发布清单。负责人：合成负责人甲。期限：后天。\n\n## 相邻消息上下文\n\n### 上一条 · 2026-12-18 09:00:00 · smoke-wechat-digest-user · 消息 ID：`current-todo-group-a-previous`\n\n> 讨论：群甲清单需要逐条核对。\n\n### 下一条 · 2026-12-18 11:00:00 · smoke-wechat-digest-user · 消息 ID：`current-todo-group-a-next`\n\n> 补充：群甲清单核对后保留本群记录。"
+    },
+    {
+      "群": "群乙",
+      "筛选命令": "/群摘要 2026-12-18 2026-12-20 负责人 姓名:合成负责人甲",
+      "待办清单": "# 群聊待办：2026-12-18 至 2026-12-20\n\n- 群 ID：`smoke-wechat-digest-group-b`\n- 负责人筛选：姓名:合成负责人甲\n- 日期时区：Asia/Shanghai；相对日期以原消息时间为准，不补充具体时刻。\n- 仅按负责人原文姓名精确匹配，无法确认成员身份或排除同名；建议明确填写平台成员 ID。\n- 匹配待办：1 条\n- 未分配事项：0 条；未归给任何成员，可不带负责人条件查看详情。\n- 身份待确认：1 条；包含同名或缺少可靠姓名映射的事项，不擅自归给提问者。\n\n## 待办事项\n\n- 核对群乙交付清单；负责人：合成负责人甲；期限：后天（2026-12-22）（来源：2026-12-20 10:00:00 · smoke-wechat-digest-user · 消息 ID：`current-todo-group-b-source`）\n  原文证据：\n  > 行动项：核对群乙交付清单。负责人：合成负责人甲。期限：后天。\n  回查编号：1",
+      "回查命令": "/群摘要 2026-12-18 2026-12-20 负责人 姓名:合成负责人甲 回查 1",
+      "原文回查": "# 群聊待办来源回查：2026-12-18 至 2026-12-20\n\n- 群 ID：`smoke-wechat-digest-group-b`\n- 待办编号：1\n- 负责人筛选：姓名:合成负责人甲\n- 待办事项：核对群乙交付清单；负责人：合成负责人甲；期限：后天（2026-12-22）\n- 来源：2026-12-20 10:00:00 · smoke-wechat-digest-user · 消息 ID：`current-todo-group-b-source`\n\n## 原始消息\n\n### 待办事项：核对群乙交付清单；负责人：合成负责人甲；期限：后天（2026-12-22）\n\n#### 2026-12-20 10:00:00 · smoke-wechat-digest-user · 消息 ID：`current-todo-group-b-source`\n\n> 行动项：核对群乙交付清单。负责人：合成负责人甲。期限：后天。\n\n## 相邻消息上下文\n\n### 上一条 · 2026-12-20 09:00:00 · smoke-wechat-digest-user · 消息 ID：`current-todo-group-b-previous`\n\n> 讨论：群乙清单需要逐条核对。\n\n### 下一条 · 2026-12-20 11:00:00 · smoke-wechat-digest-user · 消息 ID：`current-todo-group-b-next`\n\n> 补充：群乙清单核对后保留本群记录。"
+    }
+  ],
+  "边界": "仅使用临时持久化目录和双群合成消息，不调用在线模型或真实微信账号；本机协议 HTTP 200、ret=0 和发件箱 sent 不代表真实微信平台送达。"
+}

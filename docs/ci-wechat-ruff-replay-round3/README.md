@@ -1,33 +1,90 @@
 # CI Ruff 与群聊待办回放证据（Round 3）
 
-## 结论与范围
+记录日期：2026-12-22（UTC）。这里区分 GitHub Actions 原始日志、失败源码本地复现和当前候选树本地回放；本地输出不冒充远端日志。
 
-本轮只补充可追溯证据，不改产品代码、不删改 CI 检查，也不重复开发已有功能。原失败发生在 GitHub Actions run [50696087079](https://github.com/zhyzx35607/generic-wechat-agent/actions/runs/50696087079)，job `156434071929`，失败提交为 `11e96d12af4df7ce4aac86651c3c24b27a95d03d`。该 job 的第 6 步 `Run ruff check .` 失败；公开 job 页面没有展示逐步日志正文。
+## 目标失败与日志获取阻塞
 
-### 三类 Ruff 材料不可混用
+- 目标运行：GitHub Actions run **#239**，run ID `50696087079`，job ID `156434071929`（`quality`）。
+- 失败提交完整 SHA：`11e96d12af4df7ce4aac86651c3c24b27a95d03d`。
+- 据可见运行元数据，失败步骤是第 6 步 `ruff check .`。该 SHA 在本地仓库可读取并可复现该失败。
+- **阻塞：未能取得目标 job 的完整 GitHub Actions 原始日志。** `gh run view 50696087079 --repo zhyzx35607/generic-wechat-agent --job 156434071929 --log` 因当前 `gh` 未登录退出 4；匿名 `GET /repos/zhyzx35607/generic-wechat-agent/actions/jobs/156434071929/logs` 返回 HTTP 403，匿名 REST 剩余额度为 0。脱敏后的实际获取记录见 [`evidence/github-log-fetch.txt`](evidence/github-log-fetch.txt)。
+- 因此本次不能核对完整服务端日志，不能声称已经修复目标远端运行或已得到目标原日志。具备仓库权限的用户需登录后再运行：
 
-- **原始 GitHub Actions 完整日志**：截至本说明编写时尚未成功下载。job 日志页面提示登录；匿名 REST 日志端点返回 403（共享匿名 API 配额耗尽），而直接步骤日志页面匿名访问返回 404。完整原始日志没有被本地复现材料冒充；待成功获取后应原样保存并补入本目录。
-- **本地失败源码复现**：[`evidence/ruff-failure-source-reproduction.log`](evidence/ruff-failure-source-reproduction.log) 是从失败 SHA 的 `git archive` 源码运行 `ruff check .` 的输出，不是 Actions 原日志。它复现出 `F401`：`scripts/demo_wechat_actions.py:6:32` 的 `datetime.timedelta` 未使用（import 位于第 6 行）。
-- **修复后 Ruff 输出**：[`evidence/ruff-fixed-output.txt`](evidence/ruff-fixed-output.txt) 是现有基底源码运行 `ruff check .` 的结果：`All checks passed!`。CI 失败所指的多余导入已在现有基底提交 `ffbdb9f3225976bddbc6b62f8db874346157c688` 中消除；该提交将导入收敛为 `from datetime import datetime`。本轮没有另造代码修复提交。
+  ```bash
+  gh auth login
+  gh run view 50696087079 --repo zhyzx35607/generic-wechat-agent --job 156434071929 --log
+  ```
 
-## CI 原命令回放
+## 首个异常与因果关系
 
-工作流 [`../../.github/workflows/ci.yml`](../../.github/workflows/ci.yml) 中的 26 条 `run` 命令按原顺序在独立 checkout 执行，来源提交为 `6b3aa28b250e21c64ff0bbbb53070e41cac16f92`，Python 为 3.12.3；26/26 条退出码均为 0。逐命令原始 stdout/stderr 在 `evidence/step-01.txt` 至 `step-26.txt`，退出码汇总在 `evidence/workflow-ci-exit-codes.tsv`，合并输出在 `evidence/workflow-ci.txt`。这三者均是**本地 workflow 回放输出**，不是 GitHub Actions 日志。
+将失败 SHA 导出为源码树后，在该树上执行 CI 的**原命令** `ruff check .`。原命令完整 stdout/stderr 见 [`evidence/ruff-before.log`](evidence/ruff-before.log)，其首个且唯一有效异常为：
 
-[`evidence/execution.json`](evidence/execution.json) 记录源码 tree、工作流 SHA-256、每条原命令、开始时间、时长、退出码及对应输出 SHA-256。当前工作流 SHA-256 为 `09c619659feae700c8b893dbbabfb305a69605d5c3486b73ef237a276339d89e`。验证结果包括 Ruff 全绿、公开树检查 0 findings、所有 smoke 通过、`pytest -v` 为 726 passed / 1 个既有依赖弃用警告，以及 100/100 long-horizon 场景通过。
+```text
+F401 [*] `datetime.timedelta` imported but unused
+ --> scripts/demo_wechat_actions.py:6:32
+Found 1 error.
+exit_code=1
+```
 
-隔离证据也在 `execution.json`：使用独立 git clone 和新建 Python venv；checkout 初始与结束均干净；只传入记录的 allowlist 环境变量，不继承应用凭据或登录环境；没有复制 ignored runtime 状态。依赖安装使用记录的公共 PyPI 镜像，因此**环境不是断网沙箱**；回放脚本的合成 iLink fixture 使用 loopback。不要将这项隔离描述成网络完全禁用。
+失败 SHA 的第 6 行确实是 `from datetime import datetime, timedelta`。未使用的 `timedelta` 触发 Ruff `F401`，使 `ruff check .` 退出 1；这是本地失败源码复现，不是目标 run 的原始日志。历史提交 `ffbdb9f3225976bddbc6b62f8db874346157c688` 已将导入收敛为 `from datetime import datetime`。当前候选树对同一原命令的完整输出见 [`evidence/ruff-after.log`](evidence/ruff-after.log)，结果为 `All checks passed!`、退出 0。
 
-工作流第 16 条 CI 命令实际为 `python scripts/smoke_wechat_owner_action_filter.py`；其输出 JSON 中的 `command: python3 ...` 是脚本自身写出的静态标签，不是 runner 执行命令。以 `execution.json` 的实际执行命令及其输出 hash 为准。
+因果结论：该 lint 红灯由失败 SHA 中多余导入导致，后续历史提交已经移除该导入；本 Round 3 没有修改 `scripts/demo_wechat_actions.py`，不能把旧 Ruff 修复归功于本轮证据补充。当前树绿灯只说明同命令在当前候选树通过。
 
-## 群聊待办处理链路与边界
+## 当前工作流原命令回放
 
-回放并非只测独立筛选函数。测试入口 `scripts/smoke_wechat_owner_action_filter.py:279` 启动本地 iLink fixture 并创建真实 `G4WService` 子进程（`scripts/smoke_wechat_owner_action_filter.py:293`），通过 getupdates 投递合成群消息，再走服务事件处理、命令路由、群摘要和 outbox 发件流程。`/群摘要` 分支位于 `G4W/wechat/commands.py:731`；服务入口为 `G4W/core/service.py:200`；发送通过 `G4W/wechat/weixin.py:433` 的 `send_text` 及 iLink fixture 收集请求。共享 fixture 在 `scripts/smoke_wechat_digest.py:78`、`:141`、`:144`、`:214`，其中 `BoundarySession` / `BoundaryAgent` 是确定性离线替身，不是真实模型会话。
+工作流是 [`../../.github/workflows/ci.yml`](../../.github/workflows/ci.yml)。以下按 YAML 顺序逐字列出其 32 条 `run` 命令；本地证据逐条按原命令执行，不删改、不替换：
 
-本轮第 16 步回放证据 `evidence/step-16.txt` 记录 154 次 `getupdates`、39 次 `sendmessage`、37 组 exchange、服务正常退出。10 类断言覆盖完整摘要、自己、成员 ID、唯一姓名、无匹配、同名歧义、重名时按 ID、重名时自己、未知字面姓名和长回复。对任务/负责人/期限/完整原文同段、顺序、排除其他任务均有断言；长回复为 5267 字符并分成 2 个协议段。
+```text
+01 python -m pip install --upgrade pip 'setuptools>=77'
+02 pip install -e '.[dev]'
+03 ruff check .
+04 python tools/check_public_tree.py
+05 python scripts/smoke_reply_quote_context.py
+06 python scripts/replay_quoted_translation.py
+07 python scripts/smoke_wechat_group_poll.py
+08 python scripts/smoke_wechat_first_try.py
+09 python scripts/smoke_wechat_first_run_demo.py
+10 python scripts/smoke_wechat_first_run.py
+11 python scripts/smoke_wechat_todo_calendar.py
+12 python scripts/smoke_conversation_followup.py
+13 python scripts/smoke_conversation_export.py
+14 python scripts/smoke_conversation_markdown_export.py
+15 python scripts/smoke_conversation_search.py
+16 python scripts/smoke_conversation_message_search.py
+17 python scripts/smoke_conversation_daily_digest.py
+18 python scripts/smoke_wechat_chat_digest.py
+19 python scripts/smoke_wechat_action_dates.py
+20 python scripts/smoke_wechat_owner_action_filter.py
+21 python scripts/smoke_wechat_action_source_context.py
+22 python scripts/smoke_wechat_action_markdown_export.py
+23 python scripts/smoke_wechat_session_markdown_export.py
+24 python scripts/smoke_wechat_conversation_search.py
+25 python scripts/smoke_wechat_search_context.py
+26 python scripts/smoke_message_bookmarks.py
+27 python scripts/smoke_conversation_message_bookmarks.py
+28 python scripts/smoke_conversation_notes.py
+29 python scripts/smoke_handoff_export.py
+30 python scripts/smoke_unanswered_triage.py
+31 pytest -v
+32 python -m benchmarks.long_horizon_eval --check
+```
 
-执行证据含合成成员、消息和上下文值；上下文 token 已脱敏，未记录真实账号凭据。合成身份和本地 `sendmessage` 成功仅表示 fixture 收到请求：**不证明连接过真实微信账号、调用过真实模型，或微信平台/群成员实际收到消息**。Round 2 已提交的 JSON 是不同的一次运行，不能与本轮第 16 步的请求数混为同一轮。
+最终本地执行的逐条原始 stdout/stderr 在 [`evidence/step-01.txt`](evidence/step-01.txt) 至 [`evidence/step-32.txt`](evidence/step-32.txt)，合并日志在 [`evidence/workflow-ci.txt`](evidence/workflow-ci.txt)，命令及退出码在 [`evidence/workflow-ci-exit-codes.tsv`](evidence/workflow-ci-exit-codes.tsv)，命令、耗时与输出 SHA-256 在 [`evidence/execution.json`](evidence/execution.json)。只有记录显示 32/32 退出码均为 0 时，才称当前候选树本地工作流全绿。这些始终是本地回放材料，不是 Actions 原始日志。
 
-## 远程 CI 关联
+## 待办回放脚本及实际输出
 
-此前绿色 run [50717048135](https://github.com/zhyzx35607/generic-wechat-agent/actions/runs/50717048135)，job `156500482717`，对应 Round 2 提交 `6b3aa28b250e21c64ff0bbbb53070e41cac16f92`，不是本 Round 3 证据提交。它不能替代对最终提交 SHA 的 CI 核验。最终证据提交推送后，应核对新 run 的 `head_sha` 与最终提交完全一致且 job 结论成功，再报告绿色结果。
+新增的可审查脚本是 [`../../scripts/smoke_wechat_current_todo_recovery.py`](../../scripts/smoke_wechat_current_todo_recovery.py)，实际执行命令为：
+
+```bash
+python scripts/smoke_wechat_current_todo_recovery.py \
+  > docs/ci-wechat-ruff-replay-round3/evidence/current-todo-recovery-output.json
+```
+
+完整实际 JSON 输出见 [`evidence/current-todo-recovery-output.json`](evidence/current-todo-recovery-output.json)。回放先断言临时目录为空且没有预制业务结果；再启动真实 `G4WService` 子进程及本机 iLink fixture，通过正式 `wechat.user_message` / `conductor` 和 `wechat.command` / `command` 分发消息，并逐条检查事件状态 `done`、发件状态 `sent`。普通消息处理后才确认 `state/group-messages.json` 已创建，再查询和回查两个群，并核对查询前后存储消息 ID 不变。
+
+该次实际输出记录：空目录起步；9 条普通消息与 4 条待办命令经正式分发；真实状态文件查询前后均为 9 条；群甲、群乙的待办和原文回查各自只含本群内容；离线模型边界收到 9 条普通消息而不是待办命令；fixture 收到 13 次本机 `sendmessage`，HTTP 200、协议 `ret=0`。这证明的是临时存储、本地合成消息与 iLink fixture 的处理链路，不代表真实微信账号、真实模型或微信平台实际送达。
+
+## 交付结论与远端核验
+
+- 本轮是回放脚本与证据补全，不是再次修复历史 Ruff 导入，也没有基于缺失的 Actions 原日志宣称“目标远端失败已修好”。
+- push 后必须核对 `quality` 成功 run 的 `head_sha` 与最终提交完整 SHA 完全一致。当前 workflow 仅监听 push 到 `main` 和针对 `main` 的 PR；feature 分支 push 本身不保证触发 CI。若找不到匹配最终 SHA 的绿色运行，结论应为远端核验阻塞，而非远端 CI 已绿。

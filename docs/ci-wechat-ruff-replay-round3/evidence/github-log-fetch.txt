@@ -1,0 +1,17 @@
+GitHub Actions log retrieval attempt (not an Actions job log)
+Attempted at: 2026-12-22 06:31 UTC
+Target run: #239 / run ID 50696087079
+Target job: 156434071929 (quality)
+Failure SHA: 11e96d12af4df7ce4aac86651c3c24b27a95d03d
+
+Command:
+gh run view 50696087079 --repo zhyzx35607/generic-wechat-agent --job 156434071929 --log
+Result: gh reported that this host is not authenticated; exit code 4.
+
+Command:
+curl -sS -D - -o /tmp/round3-github-job-log-body.txt -w 'HTTP %{http_code}\n' https://api.github.com/repos/zhyzx35607/generic-wechat-agent/actions/jobs/156434071929/logs
+Result: HTTP 403; x-ratelimit-resource=core; x-ratelimit-remaining=0; exit code 0 for curl transport.
+Response body:
+{"message":"API rate limit exceeded for [REDACTED]. (But here's the good news: Authenticated requests get a higher rate limit. Check out the documentation for more details.)","documentation_url":"https://docs.github.com/rest/overview/resources-in-the-rest-api#rate-limiting"}
+
+Conclusion: the target job's complete original GitHub Actions log was not obtained. This file records only the retrieval attempt and is not presented as that log.

@@ -44,9 +44,12 @@ def require(condition: bool, message: str) -> None:
 
 def replay(root: Path) -> dict:
     root.mkdir(parents=True, exist_ok=True)
+    initial_entries = sorted(path.name for path in root.iterdir())
+    require(not initial_entries, f"临时工作目录预先存在业务结果：{initial_entries}")
     fixture = replay_support.ILinkFixture(root)
     base_url = fixture.start()
     log_path = root / "service.log"
+    storage_path = root / "state/group-messages.json"
     process = None
     try:
         with log_path.open("w", encoding="utf-8") as log:
@@ -102,12 +105,21 @@ def replay(root: Path) -> dict:
                         f"补充：{case['label']}清单核对后保留本群记录。", case["date"], hour=11,
                     ),
                 ])
+            ordinary_dispatch = []
             for message in messages:
                 event, delivery, _reply = replay_support.send_and_wait(fixture, process, root, message)
                 require(event["type"] == "wechat.user_message", "普通消息未通过真实入站事件")
                 require(delivery.get("source") == "conductor", "普通消息未通过离线会话边界")
+                ordinary_dispatch.append({
+                    "消息ID": message["message_id"],
+                    "事件类型": event["type"],
+                    "分发源": delivery.get("source"),
+                    "事件状态": event.get("status"),
+                    "发件状态": delivery.get("status"),
+                })
 
-            stored = replay_support.read_json(root / "state/group-messages.json", {}).get("messages", [])
+            require(storage_path.exists(), "普通消息处理后未创建真实群消息存储文件")
+            stored = replay_support.read_json(storage_path, {}).get("messages", [])
             require(len(stored) == len(messages), "持久化群消息数量不符")
             for message in messages:
                 record = next(
@@ -124,17 +136,26 @@ def replay(root: Path) -> dict:
                 )
 
             results = []
+            command_dispatch = []
             for case in GROUP_CASES:
                 replies = []
                 for suffix, command in (("list", COMMAND), ("lookup", f"{COMMAND} 回查 1")):
+                    command_message_id = f"{case['prefix']}-{suffix}"
                     event, delivery, reply = replay_support.send_and_wait(
                         fixture, process, root,
                         replay_support.raw_message(
-                            f"{case['prefix']}-{suffix}", case["group_id"], command, END_DATE, hour=12,
+                            command_message_id, case["group_id"], command, END_DATE, hour=12,
                         ),
                     )
                     require(event["type"] == "wechat.command", "待办命令未通过真实命令事件")
                     require(delivery.get("source") == "command", "待办命令未通过真实命令分发")
+                    command_dispatch.append({
+                        "消息ID": command_message_id,
+                        "事件类型": event["type"],
+                        "分发源": delivery.get("source"),
+                        "事件状态": event.get("status"),
+                        "发件状态": delivery.get("status"),
+                    })
                     replies.append(reply)
 
                 listing, lookup = replies
@@ -173,6 +194,12 @@ def replay(root: Path) -> dict:
                     "原文回查": lookup,
                 })
 
+            stored_after_query = replay_support.read_json(storage_path, {}).get("messages", [])
+            require(
+                [item.get("messageId") for item in stored_after_query]
+                == [item.get("messageId") for item in stored],
+                "查询后真实存储内容发生意外变化",
+            )
             session_inputs = replay_support.read_json_lines(root / "session-inputs.jsonl")
             require(len(session_inputs) == len(messages), "待办命令意外进入离线模型边界")
             require(not fixture.errors, str(fixture.errors))
@@ -183,8 +210,41 @@ def replay(root: Path) -> dict:
             return {
                 "验证结论": "通过",
                 "入口": "G4WService → CommandRouter → 群摘要待办与原文回查 → 发件箱 → 本机 iLink 接收端",
+                "启动前": {
+                    "临时目录条目": initial_entries,
+                    "预制业务结果": [],
+                    "结论": "空目录启动，业务结果由本次消息处理创建",
+                },
+                "普通消息正式分发": {
+                    "数量": len(ordinary_dispatch),
+                    "事件类型": sorted({item["事件类型"] for item in ordinary_dispatch}),
+                    "分发源": sorted({item["分发源"] for item in ordinary_dispatch}),
+                    "消息": ordinary_dispatch,
+                },
+                "命令正式分发": {
+                    "数量": len(command_dispatch),
+                    "事件类型": sorted({item["事件类型"] for item in command_dispatch}),
+                    "分发源": sorted({item["分发源"] for item in command_dispatch}),
+                    "消息": command_dispatch,
+                },
+                "真实存储": {
+                    "绝对路径": str(storage_path),
+                    "相对路径": "state/group-messages.json",
+                    "创建后存在": storage_path.exists(),
+                    "查询前消息数": len(stored),
+                    "查询后消息数": len(stored_after_query),
+                    "持久化消息ID": [item["message_id"] for item in messages],
+                    "查询前已完成创建": True,
+                    "查询后内容未变": True,
+                },
                 "持久化普通群消息数": len(messages),
                 "真实命令事件数": len(results) * 2,
+                "离线模型边界输入数": len(session_inputs),
+                "本机发件协议": {
+                    "sendmessage调用数": len(fixture.send_call_records()),
+                    "HTTP状态": sorted({item["httpStatus"] for item in fixture.send_call_records()}),
+                    "协议ret": sorted({item["response"]["ret"] for item in fixture.send_call_records()}),
+                },
                 "结果": results,
                 "边界": "仅使用临时持久化目录和双群合成消息，不调用在线模型或真实微信账号；本机协议 HTTP 200、ret=0 和发件箱 sent 不代表真实微信平台送达。",
             }

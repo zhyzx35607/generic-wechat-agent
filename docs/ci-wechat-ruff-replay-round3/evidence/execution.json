@@ -1,271 +1,28 @@
 {
   "kind": "local_workflow_execution_not_original_actions_log",
-  "source_commit": "6b3aa28b250e21c64ff0bbbb53070e41cac16f92",
-  "source_tree": "d703fb07b5bf31429e488a54cc49c6ab38fd4f1c",
+  "source_commit_at_start": "c1163377c5f3ad3a869c3b30ee0e96f35f01123f",
   "workflow": ".github/workflows/ci.yml",
-  "workflow_sha256": "09c619659feae700c8b893dbbabfb305a69605d5c3486b73ef237a276339d89e",
+  "workflow_sha256": "296c84600dcb3e831c8663cbc2554a41742359a19f00d3a9649f69376da2056f",
   "python": "Python 3.12.3",
-  "working_directory": "/tmp/g4w-round3-validate.iDTsRv/checkout",
-  "isolation": {
-    "checkout": "Separate local git clone at the source commit; no ignored runtime state copied",
-    "checkout_initially_clean": true,
-    "environment": {
-      "PATH": "/tmp/g4w-round3-validate.iDTsRv/venv/bin:/usr/local/bin:/usr/bin:/bin",
-      "LANG": "C.UTF-8",
-      "LC_ALL": "C.UTF-8",
-      "TZ": "UTC",
-      "PYTHONNOUSERSITE": "1",
-      "PIP_DISABLE_PIP_VERSION_CHECK": "1",
-      "PIP_NO_INPUT": "1",
-      "PIP_INDEX_URL": "https://mirrors.aliyun.com/pypi/simple/",
-      "NO_COLOR": "1",
-      "HOME": "/tmp/g4w-round3-validate.iDTsRv/home",
-      "TMPDIR": "/tmp/g4w-round3-validate.iDTsRv/tmpdir",
-      "XDG_CONFIG_HOME": "/tmp/g4w-round3-validate.iDTsRv/xdg_config_home",
-      "XDG_DATA_HOME": "/tmp/g4w-round3-validate.iDTsRv/xdg_data_home",
-      "XDG_CACHE_HOME": "/tmp/g4w-round3-validate.iDTsRv/xdg_cache_home"
-    },
-    "environment_policy": "Constructed from this allowlist only; no inherited application credentials or login environment",
-    "network_policy": "Not firewalled; dependency installation uses the stated public package mirror; replay scripts use loopback synthetic iLink fixtures"
+  "execution_environment": {
+    "python_venv": "/tmp/g4w-current-ci.c9JL3A/venv",
+    "network_policy": "Not firewalled; workflow commands run unchanged in order.",
+    "application_credentials": "Not used by replay scripts; this replay does not claim a fully isolated environment."
   },
-  "started_at_utc": "2026-12-21T03:08:56Z",
+  "started_at_utc": "2026-12-22T06:36:01Z",
+  "finished_at_utc": "2026-12-22T06:36:20Z",
+  "steps_expected": 32,
+  "steps_executed": 1,
+  "all_steps_passed": false,
   "steps": [
     {
       "step": 1,
-      "command": "python -m pip install --upgrade pip",
-      "exit_code": 0,
-      "started_at_utc": "2026-12-21T03:08:56Z",
-      "duration_seconds": 44.23,
+      "command": "python -m pip install --upgrade pip 'setuptools>=77'",
+      "exit_code": 1,
+      "started_at_utc": "2026-12-22T06:36:01Z",
+      "duration_seconds": 19.47,
       "stdout_stderr": "step-01.txt",
-      "raw_output_sha256": "60abe81c2ab30624e60eaed954f0d4fff1a8b54ba698e01e7717e1f1094c9f70"
-    },
-    {
-      "step": 2,
-      "command": "pip install -e '.[dev]'",
-      "exit_code": 0,
-      "started_at_utc": "2026-12-21T03:09:40Z",
-      "duration_seconds": 899.898,
-      "stdout_stderr": "step-02.txt",
-      "raw_output_sha256": "67a06fd0446bbbbe4153cae16f8d28876940ebb0f0448037d37510fdb1b2c881"
-    },
-    {
-      "step": 3,
-      "command": "ruff check .",
-      "exit_code": 0,
-      "started_at_utc": "2026-12-21T03:24:40Z",
-      "duration_seconds": 0.265,
-      "stdout_stderr": "step-03.txt",
-      "raw_output_sha256": "82b3e6a6c090a57601d22943bd23fca9218d1031dbe5a7b754092f9a156b4f18"
-    },
-    {
-      "step": 4,
-      "command": "python tools/check_public_tree.py",
-      "exit_code": 0,
-      "started_at_utc": "2026-12-21T03:24:40Z",
-      "duration_seconds": 1.802,
-      "stdout_stderr": "step-04.txt",
-      "raw_output_sha256": "94e414d1eb161910d7fd269420c50a0cbb563be41ea68b880d62daf1e1256e44"
-    },
-    {
-      "step": 5,
-      "command": "python scripts/smoke_reply_quote_context.py",
-      "exit_code": 0,
-      "started_at_utc": "2026-12-21T03:24:42Z",
-      "duration_seconds": 3.304,
-      "stdout_stderr": "step-05.txt",
-      "raw_output_sha256": "64484ab1298638e4127a631f8f6eebd640cca8f64a24119da0c79626ccde7103"
-    },
-    {
-      "step": 6,
-      "command": "python scripts/replay_quoted_translation.py",
-      "exit_code": 0,
-      "started_at_utc": "2026-12-21T03:24:45Z",
-      "duration_seconds": 14.605,
-      "stdout_stderr": "step-06.txt",
-      "raw_output_sha256": "ea7104fe36892271d0c4f3befcdc551be78fd45c2720263baea99a72a461dc32"
-    },
-    {
-      "step": 7,
-      "command": "python scripts/smoke_wechat_group_poll.py",
-      "exit_code": 0,
-      "started_at_utc": "2026-12-21T03:25:00Z",
-      "duration_seconds": 5.561,
-      "stdout_stderr": "step-07.txt",
-      "raw_output_sha256": "531224157ae61e31a5e60753458f832da134ba35e87658ab646bfa0dd0a3bc90"
-    },
-    {
-      "step": 8,
-      "command": "python scripts/smoke_conversation_followup.py",
-      "exit_code": 0,
-      "started_at_utc": "2026-12-21T03:25:05Z",
-      "duration_seconds": 17.031,
-      "stdout_stderr": "step-08.txt",
-      "raw_output_sha256": "65a5129bd44687eefe93d078e074740d5db420e93ca73ed1f5111f472a52ad0d"
-    },
-    {
-      "step": 9,
-      "command": "python scripts/smoke_conversation_export.py",
-      "exit_code": 0,
-      "started_at_utc": "2026-12-21T03:25:22Z",
-      "duration_seconds": 6.779,
-      "stdout_stderr": "step-09.txt",
-      "raw_output_sha256": "a0db7e9706980e9f03febfc21aef9cd493a6174bce192c65f250091cccf12364"
-    },
-    {
-      "step": 10,
-      "command": "python scripts/smoke_conversation_markdown_export.py",
-      "exit_code": 0,
-      "started_at_utc": "2026-12-21T03:25:29Z",
-      "duration_seconds": 3.514,
-      "stdout_stderr": "step-10.txt",
-      "raw_output_sha256": "3f8115ae7fc0ffe0720bfb62107a3e63c840e73a5ed6bcbcc6312b7b5f0f6969"
-    },
-    {
-      "step": 11,
-      "command": "python scripts/smoke_conversation_search.py",
-      "exit_code": 0,
-      "started_at_utc": "2026-12-21T03:25:33Z",
-      "duration_seconds": 3.684,
-      "stdout_stderr": "step-11.txt",
-      "raw_output_sha256": "e2f57a94c23d7203a31a20f6a83060a7e13dcc18465271e1a2f7d76a5258782c"
-    },
-    {
-      "step": 12,
-      "command": "python scripts/smoke_conversation_message_search.py",
-      "exit_code": 0,
-      "started_at_utc": "2026-12-21T03:25:36Z",
-      "duration_seconds": 3.381,
-      "stdout_stderr": "step-12.txt",
-      "raw_output_sha256": "d5eed628d576186d751ec9fe435c5171fa32c437c86ea0667f8ec7867bc502b0"
-    },
-    {
-      "step": 13,
-      "command": "python scripts/smoke_conversation_daily_digest.py",
-      "exit_code": 0,
-      "started_at_utc": "2026-12-21T03:25:40Z",
-      "duration_seconds": 1.298,
-      "stdout_stderr": "step-13.txt",
-      "raw_output_sha256": "783c411528715f1c13b9874d3923c19def1cd40a77ed2ec21b1383f6940858b7"
-    },
-    {
-      "step": 14,
-      "command": "python scripts/smoke_wechat_chat_digest.py",
-      "exit_code": 0,
-      "started_at_utc": "2026-12-21T03:25:41Z",
-      "duration_seconds": 8.433,
-      "stdout_stderr": "step-14.txt",
-      "raw_output_sha256": "fde527febf42727c83c0d932822f3837f58345c6f75f169ba15197b41cfea5fd"
-    },
-    {
-      "step": 15,
-      "command": "python scripts/smoke_wechat_action_dates.py",
-      "exit_code": 0,
-      "started_at_utc": "2026-12-21T03:25:50Z",
-      "duration_seconds": 17.166,
-      "stdout_stderr": "step-15.txt",
-      "raw_output_sha256": "df6f2e8979569cd6aed37b2832639c05e1d4bcf000ce3a89b53b25922b2ccd99"
-    },
-    {
-      "step": 16,
-      "command": "python scripts/smoke_wechat_owner_action_filter.py",
-      "exit_code": 0,
-      "started_at_utc": "2026-12-21T03:26:07Z",
-      "duration_seconds": 29.491,
-      "stdout_stderr": "step-16.txt",
-      "raw_output_sha256": "1dc696a98e7fd6b5c819dd40d7b3f4c2908f42688d66288e0178906b96ef36bf"
-    },
-    {
-      "step": 17,
-      "command": "python scripts/smoke_wechat_session_markdown_export.py",
-      "exit_code": 0,
-      "started_at_utc": "2026-12-21T03:26:36Z",
-      "duration_seconds": 1.619,
-      "stdout_stderr": "step-17.txt",
-      "raw_output_sha256": "1d6ccb08847a0a99c67095ea5de9b3b63ce9e546022cd828a6410f93f9fde1d1"
-    },
-    {
-      "step": 18,
-      "command": "python scripts/smoke_wechat_conversation_search.py",
-      "exit_code": 0,
-      "started_at_utc": "2026-12-21T03:26:38Z",
-      "duration_seconds": 10.981,
-      "stdout_stderr": "step-18.txt",
-      "raw_output_sha256": "5bb206291852e63ddb35305c38a3e462f604a66e3612562f39294ba62f1ce001"
-    },
-    {
-      "step": 19,
-      "command": "python scripts/smoke_wechat_search_context.py",
-      "exit_code": 0,
-      "started_at_utc": "2026-12-21T03:26:49Z",
-      "duration_seconds": 18.303,
-      "stdout_stderr": "step-19.txt",
-      "raw_output_sha256": "e1c480d0b598ecb45d6407fc4a78b91b5e91278f95c9f3f51832cf4b62e7d1c5"
-    },
-    {
-      "step": 20,
-      "command": "python scripts/smoke_message_bookmarks.py",
-      "exit_code": 0,
-      "started_at_utc": "2026-12-21T03:27:07Z",
-      "duration_seconds": 4.999,
-      "stdout_stderr": "step-20.txt",
-      "raw_output_sha256": "c9c00dbb22e1c78803a01aa42dcd9fb59679162e879e46b1a2245f82abaecbf9"
-    },
-    {
-      "step": 21,
-      "command": "python scripts/smoke_conversation_message_bookmarks.py",
-      "exit_code": 0,
-      "started_at_utc": "2026-12-21T03:27:12Z",
-      "duration_seconds": 6.805,
-      "stdout_stderr": "step-21.txt",
-      "raw_output_sha256": "cb9d321269705c1004fdde07d3161f46c090b926c2d05cf7ebbf45991ba02220"
-    },
-    {
-      "step": 22,
-      "command": "python scripts/smoke_conversation_notes.py",
-      "exit_code": 0,
-      "started_at_utc": "2026-12-21T03:27:19Z",
-      "duration_seconds": 2.913,
-      "stdout_stderr": "step-22.txt",
-      "raw_output_sha256": "97b3d978fa96c38225a71bd823f08b37cc5cf402e4989117b85df609ad58ba88"
-    },
-    {
-      "step": 23,
-      "command": "python scripts/smoke_handoff_export.py",
-      "exit_code": 0,
-      "started_at_utc": "2026-12-21T03:27:22Z",
-      "duration_seconds": 5.064,
-      "stdout_stderr": "step-23.txt",
-      "raw_output_sha256": "e187f8ee43f6990239dcd16963737e46203adb708e95e1969898f9dc7268bcba"
-    },
-    {
-      "step": 24,
-      "command": "python scripts/smoke_unanswered_triage.py",
-      "exit_code": 0,
-      "started_at_utc": "2026-12-21T03:27:27Z",
-      "duration_seconds": 4.696,
-      "stdout_stderr": "step-24.txt",
-      "raw_output_sha256": "8a71a31b8ad7760fc7e51162bcdf9773b2cf679ec50e7c9fc3979ab20781baff"
-    },
-    {
-      "step": 25,
-      "command": "pytest -v",
-      "exit_code": 0,
-      "started_at_utc": "2026-12-21T03:27:32Z",
-      "duration_seconds": 73.741,
-      "stdout_stderr": "step-25.txt",
-      "raw_output_sha256": "261ada19da27901e1dd29803eafe520113d5ff624bf1b15dbae6207af59169d5"
-    },
-    {
-      "step": 26,
-      "command": "python -m benchmarks.long_horizon_eval --check",
-      "exit_code": 0,
-      "started_at_utc": "2026-12-21T03:28:45Z",
-      "duration_seconds": 13.447,
-      "stdout_stderr": "step-26.txt",
-      "raw_output_sha256": "4bc4e9734308cd48ec3c90b187021a69161fc2629c718df61487aa5f73094314"
+      "raw_output_sha256": "e158fa9bc78f094eef1dc6e791296c9c2aa3619c5b1d5b9c59a72934d152c069"
     }
-  ],
-  "finished_at_utc": "2026-12-21T03:28:59Z",
-  "all_green": true,
-  "checkout_final_status": ""
+  ]
 }
