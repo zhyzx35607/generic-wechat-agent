@@ -11,7 +11,7 @@ from pathlib import Path
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from ..core.storage import JsonStore
-from .todo_calendar import CalendarTodo, render_todo_calendar, resolve_calendar_deadline
+from .todo_calendar import CalendarTodo, render_todo_calendar
 
 
 SHANGHAI = timezone(timedelta(hours=8), name="Asia/Shanghai")
