@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import date, datetime, timedelta, timezone, tzinfo
 import hashlib
 import os
@@ -11,11 +11,23 @@ from pathlib import Path
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from ..core.storage import JsonStore
-from .todo_calendar import CalendarTodo, render_todo_calendar
+from .todo_calendar import CalendarTodo, render_todo_calendar, resolve_calendar_deadline
 
 
 SHANGHAI = timezone(timedelta(hours=8), name="Asia/Shanghai")
 _DATE_PATTERN = re.compile(r"\d{4}-\d{2}-\d{2}\Z")
+_RESCHEDULE_DATETIME_PATTERN = re.compile(
+    r"\d{4}-\d{2}-\d{2}[Tt ]\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?"
+    r"(?:[Zz]|[+-]\d{2}:\d{2})?\Z"
+)
+_COMPLETED = re.compile(
+    r"(?:已经|已完成|完成了|做完了|写好了|弄好了|搞定了|已处理|已提交|已发送|"
+    r"已经处理|已经提交|已经发送|取消了|不用再|无需再|不必再)"
+)
+_NEGATED_COMPLETION = re.compile(
+    r"(?:尚未|仍未|暂未|还未|还没(?:有)?|没(?:有)?|未)\s*(?:能|成功)?\s*"
+    r"(?:完成|做完|写好|弄好|搞定|处理|提交|发送|取消)"
+)
 _LABELED_FIELD = re.compile(
     r"(?P<label>已确认决定|讨论主题|待办事项|行动项|待办期限|负责人|截止日期|截止时间|主题|决定|决议|待办|任务|期限|owner)"
     r"\s*[:：]\s*(?P<value>[^。\n；;!?！？]+)",
@@ -48,6 +60,7 @@ class DigestTodo:
     message_id: str
     task_index: int
     detail: str
+    completed: bool = False
 
 
 class GroupMessageStore:
@@ -102,6 +115,114 @@ class GroupMessageStore:
             for message in self.store.read().get("messages", [])
             if message.get("accountId") == account_id and message.get("groupId") == group_id
         ]
+
+    def save_todo_snapshot(
+        self,
+        account_id: str,
+        group_id: str,
+        start: date,
+        end: date,
+        owner_selector: str,
+        todos: list[DigestTodo],
+    ) -> dict:
+        account_id = str(account_id or "").strip()
+        group_id = str(group_id or "").strip()
+        snapshot = {
+            "accountId": account_id,
+            "groupId": group_id,
+            "dateStart": start.isoformat(),
+            "dateEnd": end.isoformat(),
+            "ownerSelector": str(owner_selector or ""),
+            "todos": [
+                {
+                    "number": number,
+                    "task": todo.task,
+                    "owners": list(todo.owners),
+                    "deadlines": list(todo.deadlines),
+                    "timestamp": todo.timestamp.isoformat() if todo.timestamp else None,
+                    "source": todo.source,
+                    "evidence": todo.evidence,
+                    "messageId": todo.message_id,
+                    "taskIndex": todo.task_index,
+                    "detail": todo.detail,
+                    "completed": todo.completed,
+                }
+                for number, todo in enumerate(todos, start=1)
+            ],
+        }
+
+        def save(state):
+            snapshots = state.setdefault("todoSnapshots", [])
+            snapshots[:] = [
+                item for item in snapshots
+                if item.get("accountId") != account_id or item.get("groupId") != group_id
+            ]
+            snapshots.append(snapshot)
+            return snapshot
+
+        return self.store.update(save)
+
+    def get_todo_snapshot(self, account_id: str, group_id: str) -> dict | None:
+        account_id = str(account_id or "").strip()
+        group_id = str(group_id or "").strip()
+        for snapshot in self.store.read().get("todoSnapshots", []):
+            if snapshot.get("accountId") == account_id and snapshot.get("groupId") == group_id:
+                return snapshot
+        return None
+
+    def get_todo_deadline_override(
+        self, account_id: str, group_id: str, message_id: str, task_index: int,
+    ) -> dict | None:
+        account_id = str(account_id or "").strip()
+        group_id = str(group_id or "").strip()
+        message_id = str(message_id or "").strip()
+        for override in self.store.read().get("todoOverrides", []):
+            if (
+                override.get("accountId") == account_id
+                and override.get("groupId") == group_id
+                and override.get("messageId") == message_id
+                and override.get("taskIndex") == task_index
+            ):
+                return override
+        return None
+
+    def set_todo_deadline_override(
+        self,
+        account_id: str,
+        group_id: str,
+        message_id: str,
+        task_index: int,
+        previous_deadlines: tuple[str, ...],
+        deadline: str,
+    ) -> dict:
+        account_id = str(account_id or "").strip()
+        group_id = str(group_id or "").strip()
+        message_id = str(message_id or "").strip()
+        override = {
+            "accountId": account_id,
+            "groupId": group_id,
+            "messageId": message_id,
+            "taskIndex": int(task_index),
+            "previousDeadlines": list(previous_deadlines),
+            "deadline": deadline,
+            "updatedAt": datetime.now(SHANGHAI).isoformat(),
+        }
+
+        def save(state):
+            overrides = state.setdefault("todoOverrides", [])
+            overrides[:] = [
+                item for item in overrides
+                if not (
+                    item.get("accountId") == account_id
+                    and item.get("groupId") == group_id
+                    and item.get("messageId") == message_id
+                    and item.get("taskIndex") == task_index
+                )
+            ]
+            overrides.append(override)
+            return override
+
+        return self.store.update(save)
 
 
 def parse_date_range(arguments: str) -> tuple[date, date]:
@@ -259,6 +380,7 @@ def _collect_digest_todos(
     todos = []
     for timestamp, sender_id, text, message_id in messages:
         fields = _message_fields(text)
+        task_count = len(fields["task"])
         source_timezone = display_timezone if display_timezone is not None else target_timezone
         display_time = (
             timestamp.astimezone(source_timezone)
@@ -284,8 +406,49 @@ def _collect_digest_todos(
                 message_id=message_id,
                 task_index=task_index,
                 detail=f"{task}；负责人：{owner}；期限：{deadline}",
+                completed=_task_is_completed(text, task, task_count),
             ))
     return todos
+
+
+def _task_is_completed(text: str, task: str, task_count: int) -> bool:
+    if task_count <= 1:
+        return _COMPLETED.search(text) is not None and _NEGATED_COMPLETION.search(text) is None
+
+    sentences = re.split(r"[。！？!?；;\n]+", text)
+    for sentence in sentences:
+        if task not in sentence:
+            continue
+        if _NEGATED_COMPLETION.search(sentence):
+            return False
+        if _COMPLETED.search(sentence):
+            return True
+    return False
+
+
+def _todo_detail(todo: DigestTodo, deadlines: tuple[str, ...] | None = None) -> str:
+    owner = "、".join(todo.owners) or "未明确标注"
+    deadline = "、".join(deadlines if deadlines is not None else todo.deadlines) or "未明确标注"
+    return f"{todo.task}；负责人：{owner}；期限：{deadline}"
+
+
+def _apply_todo_overrides(
+    todos: list[DigestTodo], message_store: GroupMessageStore | None,
+    account_id: str, group_id: str,
+) -> list[DigestTodo]:
+    if message_store is None:
+        return todos
+    updated = []
+    for todo in todos:
+        override = message_store.get_todo_deadline_override(
+            account_id, group_id, todo.message_id, todo.task_index,
+        )
+        if override is None:
+            updated.append(todo)
+            continue
+        deadlines = (str(override.get("deadline") or ""),)
+        updated.append(replace(todo, deadlines=deadlines, detail=_todo_detail(todo, deadlines)))
+    return updated
 
 
 def _safe_inline(value: str) -> str:

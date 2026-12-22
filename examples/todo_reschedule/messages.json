@@ -1,0 +1,42 @@
+[
+  {
+    "group_id": "reschedule-synthetic-group-a",
+    "sender_id": "reschedule-synthetic-member",
+    "message_id": "reschedule-a-open-001",
+    "date": "2026-12-18",
+    "hour": 9,
+    "text": "行动项：整理迁移检查表。负责人：合成负责人甲。期限：2026-12-20。"
+  },
+  {
+    "group_id": "reschedule-synthetic-group-a",
+    "sender_id": "reschedule-synthetic-member",
+    "message_id": "reschedule-a-open-002",
+    "date": "2026-12-18",
+    "hour": 10,
+    "text": "行动项：提交灰度验收记录。负责人：合成负责人甲。期限：2026-12-21。"
+  },
+  {
+    "group_id": "reschedule-synthetic-group-a",
+    "sender_id": "reschedule-synthetic-member",
+    "message_id": "reschedule-a-completed-003",
+    "date": "2026-12-18",
+    "hour": 11,
+    "text": "行动项：归档支付验收记录。负责人：合成负责人甲。期限：2026-12-22。该事项已完成。"
+  },
+  {
+    "group_id": "reschedule-synthetic-group-a",
+    "sender_id": "reschedule-synthetic-member",
+    "message_id": "reschedule-a-open-no-deadline-004",
+    "date": "2026-12-18",
+    "hour": 12,
+    "text": "行动项：补充上线观测说明。负责人：合成负责人甲。"
+  },
+  {
+    "group_id": "reschedule-synthetic-group-b",
+    "sender_id": "reschedule-synthetic-member",
+    "message_id": "reschedule-b-open-001",
+    "date": "2026-12-18",
+    "hour": 9,
+    "text": "行动项：核对采购验收清单。负责人：合成负责人甲。期限：2026-12-24。"
+  }
+]

@@ -65,6 +65,7 @@ def test_router_passes_only_explicit_profiles_from_the_current_account_and_group
         records, "account-a", "group-a", arguments, tmp_path,
         timezone_name="Asia/Shanghai", sender_id="requester",
         member_names={"requester": "请求成员", "member-a": "群内成员"},
+        message_store=messages,
     )
     messages.list_for_group.assert_called_once_with("account-a", "group-a")
     profiles.read.assert_called_once_with()
@@ -89,6 +90,7 @@ def test_router_keeps_legacy_arguments_compatible_without_a_profile_store(
     create_digest.assert_called_once_with(
         records, "account-a", "group-a", arguments, tmp_path,
         timezone_name="Asia/Shanghai", sender_id="requester", member_names={},
+        message_store=service.group_messages,
     )
 
 

@@ -8,7 +8,7 @@ from pathlib import Path
 from G4W.knowledge.commands import handle_kb_command
 from generic_wechat_agent.conversation_search import search_messages
 from G4W.wechat.chat_digest import create_chat_digest
-from G4W.wechat.group_digest import create_group_digest
+from G4W.wechat.group_digest import create_group_digest, reschedule_group_todo
 from G4W.wechat.group_search import create_group_search
 
 
@@ -43,6 +43,7 @@ COMMAND_GROUPS = [
         ("🔔", "/群唤醒 status|mention|reply|keyword <词1,词2>|always|off", "查看或设置当前群的唤醒方式（请由群管理员使用）"),
         ("🗳️", "/投票 <问题> <选项一>｜<选项二> | /投票 <编号> [选项]", "创建群投票、投票或查看结果"),
         ("📝", "/群摘要 YYYY-MM-DD [YYYY-MM-DD] [负责人 自己|ID:<成员标识>|姓名:<姓名>] [回查 <编号> | 导出日历]", "查看群摘要、筛选待办、按编号回查来源，或显式导出本地 .ics 日历"),
+        ("🗓️", "/待办改期 <编号> <YYYY-MM-DD | YYYY-MM-DD HH:MM[:SS] | ISO-8601>", "按最近一次 /群摘要 列表中的编号调整当前群待办期限"),
         ("🔎", "/群搜 <关键词> YYYY-MM-DD [YYYY-MM-DD]", "搜索当前群指定日期范围内已记录的消息"),
     ]),
     ("⚡️", "能力", [
@@ -67,6 +68,9 @@ def parse_command(text: str):
     if normalized == "重置上下文":
         return "重置上下文", ""
     if not normalized.startswith("/"):
+        parts = normalized.split(maxsplit=1)
+        if parts and parts[0] == "待办改期":
+            return "待办改期", parts[1] if len(parts) > 1 else ""
         return None
     head, _, tail = normalized[1:].partition(" ")
     return head.strip().lower(), tail.strip()
@@ -89,6 +93,10 @@ def help_text() -> str:
 _GROUP_POLL_USAGE = (
     "用法：/投票 <问题> <选项一>｜<选项二> 创建投票；"
     "/投票 <编号> <选项编号或选项内容> 投票（纯数字按选项编号）；/投票 <编号> 查看结果。"
+)
+_TODO_RESCHEDULE_USAGE = (
+    "用法：/待办改期 <编号> <YYYY-MM-DD | YYYY-MM-DD HH:MM[:SS] | ISO-8601 日期时间>。"
+    "编号沿用最近一次 /群摘要 列表。"
 )
 
 
@@ -763,6 +771,28 @@ class CommandRouter:
                     messages, account_id, group_id, args, self.service.config.state_dir,
                     timezone_name=getattr(self.service.config, "group_digest_timezone", ""),
                     sender_id=sender_id, member_names=member_names,
+                    message_store=self.service.group_messages,
+                )
+            except ValueError as error:
+                return str(error)
+        if name == "待办改期":
+            account_id = str(binding.get("accountId") or "").strip()
+            group_id = str(binding.get("groupId") or "").strip()
+            if not account_id or not group_id:
+                return "⚠️ 此命令仅群聊可用；当前消息未携带群 ID。"
+            match = re.fullmatch(r"(\d+)\s+(.+)", args)
+            if match is None:
+                return _TODO_RESCHEDULE_USAGE
+            try:
+                return reschedule_group_todo(
+                    self.service.group_messages.list_for_group(account_id, group_id),
+                    account_id,
+                    group_id,
+                    int(match.group(1)),
+                    match.group(2),
+                    self.service.config.state_dir,
+                    timezone_name=getattr(self.service.config, "group_digest_timezone", ""),
+                    message_store=self.service.group_messages,
                 )
             except ValueError as error:
                 return str(error)

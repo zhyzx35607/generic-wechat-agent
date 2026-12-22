@@ -29,6 +29,7 @@ jobs:
       - run: python scripts/smoke_wechat_first_run_demo.py
       - run: python scripts/smoke_wechat_first_run.py
       - run: python scripts/smoke_wechat_todo_calendar.py
+      - run: python scripts/smoke_wechat_todo_reschedule.py
       - run: python scripts/smoke_conversation_followup.py
       - run: python scripts/smoke_conversation_export.py
       - run: python scripts/smoke_conversation_markdown_export.py
