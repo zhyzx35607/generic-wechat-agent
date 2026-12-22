@@ -1,0 +1,3 @@
+python scripts/smoke_wechat_current_todo_recovery.py
+exit_code=0
+verification_exit_code=0

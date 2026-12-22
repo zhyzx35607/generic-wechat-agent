@@ -1,0 +1,28 @@
+{
+  "kind": "local_workflow_execution_not_original_actions_log",
+  "source_commit_at_start": "c1163377c5f3ad3a869c3b30ee0e96f35f01123f",
+  "workflow": ".github/workflows/ci.yml",
+  "workflow_sha256": "296c84600dcb3e831c8663cbc2554a41742359a19f00d3a9649f69376da2056f",
+  "python": "Python 3.12.3",
+  "execution_environment": {
+    "python_venv": "/tmp/g4w-current-ci.c9JL3A/venv",
+    "network_policy": "Not firewalled; workflow commands run unchanged in order.",
+    "application_credentials": "Not used by replay scripts; this replay does not claim a fully isolated environment."
+  },
+  "started_at_utc": "2026-12-22T06:36:01Z",
+  "finished_at_utc": "2026-12-22T06:36:20Z",
+  "steps_expected": 32,
+  "steps_executed": 1,
+  "all_steps_passed": false,
+  "steps": [
+    {
+      "step": 1,
+      "command": "python -m pip install --upgrade pip 'setuptools>=77'",
+      "exit_code": 1,
+      "started_at_utc": "2026-12-22T06:36:01Z",
+      "duration_seconds": 19.47,
+      "stdout_stderr": "step-01.txt",
+      "raw_output_sha256": "e158fa9bc78f094eef1dc6e791296c9c2aa3619c5b1d5b9c59a72934d152c069"
+    }
+  ]
+}

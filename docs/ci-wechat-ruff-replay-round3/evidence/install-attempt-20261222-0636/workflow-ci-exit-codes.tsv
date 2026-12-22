@@ -1,0 +1,2 @@
+step	exit_code	command
+1	1	python -m pip install --upgrade pip 'setuptools>=77'

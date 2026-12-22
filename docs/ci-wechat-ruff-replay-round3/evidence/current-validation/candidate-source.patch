@@ -1,0 +1,39 @@
+diff --git a/scripts/smoke_wechat_current_todo_recovery.py b/scripts/smoke_wechat_current_todo_recovery.py
+index 85e87e6..147651b 100644
+--- a/scripts/smoke_wechat_current_todo_recovery.py
++++ b/scripts/smoke_wechat_current_todo_recovery.py
+@@ -186,8 +186,34 @@ def replay(root: Path) -> dict:
+                             message_id not in reply and task not in reply,
+                             f"回复混入筛选范围外消息：{message_id}",
+                         )
++                source_record = next(item for item in stored if item.get("messageId") == source_id)
++                queryable_after_creation = (
++                    source_record["groupId"] == case["group_id"]
++                    and source_record["text"] in listing
++                    and source_record["messageId"] in listing
++                )
++                lookup_matches_storage = (
++                    source_record["text"] in lookup and source_record["messageId"] in lookup
++                )
++                isolated_from_other_groups = all(
++                    marker not in reply
++                    for other_case in GROUP_CASES
++                    if other_case["group_id"] != case["group_id"]
++                    for marker in (other_case["group_id"], other_case["prefix"], other_case["label"])
++                    for reply in replies
++                )
++                require(queryable_after_creation, f"{case['label']}创建后未能查到持久化待办")
++                require(lookup_matches_storage, f"{case['label']}回查未命中持久化原文")
++                require(isolated_from_other_groups, f"{case['label']}查询或回查跨群泄漏")
+                 results.append({
+                     "群": case["label"],
++                    "实际断言": {
++                        "创建后可查询": queryable_after_creation,
++                        "回查命中持久化消息": lookup_matches_storage,
++                        "查询和回查均跨群隔离": isolated_from_other_groups,
++                        "持久化消息ID": source_record["messageId"],
++                        "持久化群ID": source_record["groupId"],
++                    },
+                     "筛选命令": COMMAND,
+                     "待办清单": listing.partition("📄 Markdown 导出路径：")[0].rstrip(),
+                     "回查命令": f"{COMMAND} 回查 1",

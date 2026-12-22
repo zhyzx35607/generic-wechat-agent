@@ -1,0 +1,337 @@
+===== step 01: python -m pip install --upgrade pip 'setuptools>=77' =====
+Looking in indexes: https://mirrors.aliyun.com/pypi/simple/
+Requirement already satisfied: pip in /tmp/g4w-current-ci-round3.6vkJsf/venv/lib/python3.12/site-packages (24.0)
+Collecting pip
+  Using cached https://mirrors.aliyun.com/pypi/packages/81/58/267b69da183283de67d6f1567dca30b7725f556a5a96451a096e426097e4/pip-26.3.1-py3-none-any.whl (2.0 MB)
+Collecting setuptools>=77
+  Using cached https://mirrors.aliyun.com/pypi/packages/ef/55/6dc6d6bb953bdfc52519a0059592c52b6e3b8ad51cf8256dffceb55b0610/setuptools-84.2.1-py3-none-any.whl (876 kB)
+Installing collected packages: setuptools, pip
+  Attempting uninstall: pip
+    Found existing installation: pip 24.0
+    Uninstalling pip-24.0:
+      Successfully uninstalled pip-24.0
+Successfully installed pip-26.3.1 setuptools-84.2.1
+
+exit_code=0
+
+===== step 02: pip install -e '.[dev]' =====
+Looking in indexes: https://mirrors.aliyun.com/pypi/simple/
+Obtaining file:///data/factory-workspaces/auto-20261223-wechat-current-ruff-root-repair
+  Installing build dependencies: started
+  Installing build dependencies: finished with status 'done'
+  Checking if build backend supports build_editable: started
+  Checking if build backend supports build_editable: finished with status 'done'
+  Getting requirements to build editable: started
+  Getting requirements to build editable: finished with status 'done'
+  Preparing editable metadata (pyproject.toml): started
+  Preparing editable metadata (pyproject.toml): finished with status 'done'
+Collecting numpy>=1.26 (from generic-wechat-agent==2.0.0)
+  Using cached numpy-2.5.5-cp312-cp312-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl (15.7 MB)
+Collecting requests>=2.31 (from generic-wechat-agent==2.0.0)
+  Using cached requests-2.34.2-py3-none-any.whl (73 kB)
+Collecting fastapi<0.116,>=0.115 (from generic-wechat-agent==2.0.0)
+  Using cached fastapi-0.115.14-py3-none-any.whl (95 kB)
+Collecting uvicorn>=0.30 (from uvicorn[standard]>=0.30->generic-wechat-agent==2.0.0)
+  Using cached uvicorn-0.58.0-py3-none-any.whl (89 kB)
+Collecting cryptography>=41 (from generic-wechat-agent==2.0.0)
+  Downloading cryptography-51.0.1-cp311-abi3-manylinux_2_34_x86_64.whl (4.9 MB)
+     ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 4.9/4.9 MB 178.0 kB/s  0:00:27
+Collecting qrcode>=7.4 (from generic-wechat-agent==2.0.0)
+  Downloading qrcode-8.3.1-py3-none-any.whl (68 kB)
+Collecting pytest>=8.0 (from generic-wechat-agent==2.0.0)
+  Using cached pytest-9.2.0-py3-none-any.whl (411 kB)
+Collecting pytest-asyncio>=0.23 (from generic-wechat-agent==2.0.0)
+  Downloading pytest_asyncio-1.5.0-py3-none-any.whl (17 kB)
+Collecting httpx>=0.27 (from generic-wechat-agent==2.0.0)
+  Using cached httpx-0.29.0-py3-none-any.whl (73 kB)
+Collecting icalendar>=6.1 (from generic-wechat-agent==2.0.0)
+  Downloading icalendar-7.3.3-py3-none-any.whl (542 kB)
+     ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 542.3/542.3 kB 230.0 kB/s  0:00:02
+Collecting ruff>=0.11 (from generic-wechat-agent==2.0.0)
+  Using cached ruff-0.17.8-py3-none-manylinux2014_x86_64.manylinux_2_17_x86_64.whl (10.7 MB)
+Collecting starlette<0.47.0,>=0.40.0 (from fastapi<0.116,>=0.115->generic-wechat-agent==2.0.0)
+  Using cached starlette-0.46.2-py3-none-any.whl (72 kB)
+Collecting pydantic!=1.8,!=1.8.1,!=2.0.0,!=2.0.1,!=2.1.0,<3.0.0,>=1.7.4 (from fastapi<0.116,>=0.115->generic-wechat-agent==2.0.0)
+  Using cached pydantic-2.14.4-py3-none-any.whl (494 kB)
+Collecting typing-extensions>=4.8.0 (from fastapi<0.116,>=0.115->generic-wechat-agent==2.0.0)
+  Using cached typing_extensions-4.16.0-py3-none-any.whl (45 kB)
+Collecting annotated-types>=0.6.0 (from pydantic!=1.8,!=1.8.1,!=2.0.0,!=2.0.1,!=2.1.0,<3.0.0,>=1.7.4->fastapi<0.116,>=0.115->generic-wechat-agent==2.0.0)
+  Using cached annotated_types-0.8.0-py3-none-any.whl (13 kB)
+Collecting pydantic-core==2.50.5 (from pydantic!=1.8,!=1.8.1,!=2.0.0,!=2.0.1,!=2.1.0,<3.0.0,>=1.7.4->fastapi<0.116,>=0.115->generic-wechat-agent==2.0.0)
+  Using cached pydantic_core-2.50.5-cp312-cp312-manylinux2014_x86_64.manylinux_2_17_x86_64.whl (2.3 MB)
+Collecting typing-inspection>=0.4.4 (from pydantic!=1.8,!=1.8.1,!=2.0.0,!=2.0.1,!=2.1.0,<3.0.0,>=1.7.4->fastapi<0.116,>=0.115->generic-wechat-agent==2.0.0)
+  Using cached typing_inspection-0.4.5-py3-none-any.whl (14 kB)
+Collecting anyio<5,>=3.6.2 (from starlette<0.47.0,>=0.40.0->fastapi<0.116,>=0.115->generic-wechat-agent==2.0.0)
+  Using cached anyio-4.16.0-py3-none-any.whl (134 kB)
+Collecting idna>=2.8 (from anyio<5,>=3.6.2->starlette<0.47.0,>=0.40.0->fastapi<0.116,>=0.115->generic-wechat-agent==2.0.0)
+  Using cached idna-3.22-py3-none-any.whl (70 kB)
+Collecting cffi>=2.0.0 (from cryptography>=41->generic-wechat-agent==2.0.0)
+  Downloading cffi-2.1.1-cp312-cp312-manylinux2014_x86_64.manylinux_2_17_x86_64.whl (221 kB)
+Collecting pycparser (from cffi>=2.0.0->cryptography>=41->generic-wechat-agent==2.0.0)
+  Downloading pycparser-3.12-py3-none-any.whl (62 kB)
+Collecting certifi (from httpx>=0.27->generic-wechat-agent==2.0.0)
+  Using cached certifi-2026.11.20-py3-none-any.whl (127 kB)
+Collecting httpcore==1.* (from httpx>=0.27->generic-wechat-agent==2.0.0)
+  Downloading httpcore-1.0.9-py3-none-any.whl (78 kB)
+Collecting h11>=0.16 (from httpcore==1.*->httpx>=0.27->generic-wechat-agent==2.0.0)
+  Using cached h11-0.16.0-py3-none-any.whl (37 kB)
+Collecting python-dateutil (from icalendar>=6.1->generic-wechat-agent==2.0.0)
+  Using cached python_dateutil-4.0.0-py3-none-any.whl (92 kB)
+Collecting tzdata>=2025.3 (from icalendar>=6.1->generic-wechat-agent==2.0.0)
+  Using cached tzdata-2026.6-py2.py3-none-any.whl (348 kB)
+Collecting iniconfig>=2 (from pytest>=8.0->generic-wechat-agent==2.0.0)
+  Using cached iniconfig-2.3.1-py3-none-any.whl (7.6 kB)
+Collecting packaging>=24 (from pytest>=8.0->generic-wechat-agent==2.0.0)
+  Using cached packaging-26.4-py3-none-any.whl (140 kB)
+Collecting pluggy<2,>=1.6 (from pytest>=8.0->generic-wechat-agent==2.0.0)
+  Using cached pluggy-1.7.0-py3-none-any.whl (27 kB)
+Collecting pygments>=2.15 (from pytest>=8.0->generic-wechat-agent==2.0.0)
+  Using cached pygments-2.21.0-py3-none-any.whl (1.3 MB)
+Collecting charset_normalizer<4,>=2 (from requests>=2.31->generic-wechat-agent==2.0.0)
+  Using cached charset_normalizer-3.5.3-cp312-cp312-manylinux1_x86_64.manylinux_2_28_x86_64.manylinux_2_5_x86_64.whl (257 kB)
+Collecting urllib3<3,>=1.26 (from requests>=2.31->generic-wechat-agent==2.0.0)
+  Using cached urllib3-2.8.1-py3-none-any.whl (137 kB)
+Collecting click>=7.0 (from uvicorn>=0.30->uvicorn[standard]>=0.30->generic-wechat-agent==2.0.0)
+  Using cached click-8.5.1-py3-none-any.whl (126 kB)
+Collecting httptools>=0.8.0 (from uvicorn[standard]>=0.30->generic-wechat-agent==2.0.0)
+  Using cached httptools-0.9.0-cp312-cp312-manylinux1_x86_64.manylinux_2_28_x86_64.manylinux_2_5_x86_64.whl (552 kB)
+Collecting python-dotenv>=0.13 (from uvicorn[standard]>=0.30->generic-wechat-agent==2.0.0)
+  Using cached python_dotenv-1.2.4-py3-none-any.whl (23 kB)
+Collecting pyyaml>=5.1 (from uvicorn[standard]>=0.30->generic-wechat-agent==2.0.0)
+  Using cached pyyaml-6.0.5-cp312-cp312-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl (848 kB)
+Collecting uvloop>=0.15.1 (from uvicorn[standard]>=0.30->generic-wechat-agent==2.0.0)
+  Using cached uvloop-0.24.0-cp312-cp312-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl (4.5 MB)
+Collecting watchfiles>=0.20 (from uvicorn[standard]>=0.30->generic-wechat-agent==2.0.0)
+  Using cached watchfiles-1.3.0-cp310-abi3-manylinux_2_17_x86_64.manylinux2014_x86_64.whl (458 kB)
+Collecting websockets>=13.0 (from uvicorn[standard]>=0.30->generic-wechat-agent==2.0.0)
+  Using cached websockets-17.4-cp312-cp312-manylinux1_x86_64.manylinux_2_28_x86_64.manylinux_2_5_x86_64.whl (226 kB)
+Building wheels for collected packages: generic-wechat-agent
+  Building editable for generic-wechat-agent (pyproject.toml): started
+  Building editable for generic-wechat-agent (pyproject.toml): finished with status 'done'
+  /tmp/g4w-current-ci-round3.6vkJsf/tmp/pip-build-env-qhdgxyr8/overlay/lib/python3.12/site-packages/setuptools/command/editable_wheel.py:354: BuildBackendWarning: Editable installation.
+  !!
+  
+          ********************************************************************************
+          Please be careful with folders in your working directory with the same
+          name as your package as they may take precedence during imports.
+          ********************************************************************************
+  
+  !!
+    with strategy, WheelFile(wheel_path, "w") as wheel_obj:
+  Created wheel for generic-wechat-agent: filename=generic_wechat_agent-2.0.0-0.editable-py3-none-any.whl size=38470 sha256=74ce9f92cc0d5b244f0634a9d31128c6c2ebe469031486cbe9c48cc3775b7271
+  Stored in directory: /tmp/g4w-current-ci-round3.6vkJsf/tmp/pip-ephem-wheel-cache-_olvd6r8/wheels/0b/c9/9d/0d2bcc81a9f197950c534e31f42881bc7e0092943c99ac98eb
+Successfully built generic-wechat-agent
+Installing collected packages: websockets, uvloop, urllib3, tzdata, typing-extensions, ruff, qrcode, pyyaml, python-dotenv, pygments, pycparser, pluggy, packaging, numpy, iniconfig, idna, httptools, h11, click, charset_normalizer, certifi, annotated-types, uvicorn, typing-inspection, requests, python-dateutil, pytest, pydantic-core, httpcore, cffi, anyio, watchfiles, starlette, pytest-asyncio, pydantic, icalendar, httpx, cryptography, fastapi, generic-wechat-agent
+
+Successfully installed annotated-types-0.8.0 anyio-4.16.0 certifi-2026.11.20 cffi-2.1.1 charset_normalizer-3.5.3 click-8.5.1 cryptography-51.0.1 fastapi-0.115.14 generic-wechat-agent-2.0.0 h11-0.16.0 httpcore-1.0.9 httptools-0.9.0 httpx-0.29.0 icalendar-7.3.3 idna-3.22 iniconfig-2.3.1 numpy-2.5.5 packaging-26.4 pluggy-1.7.0 pycparser-3.12 pydantic-2.14.4 pydantic-core-2.50.5 pygments-2.21.0 pytest-9.2.0 pytest-asyncio-1.5.0 python-dateutil-4.0.0 python-dotenv-1.2.4 pyyaml-6.0.5 qrcode-8.3.1 requests-2.34.2 ruff-0.17.8 starlette-0.46.2 typing-extensions-4.16.0 typing-inspection-0.4.5 tzdata-2026.6 urllib3-2.8.1 uvicorn-0.58.0 uvloop-0.24.0 watchfiles-1.3.0 websockets-17.4
+
+exit_code=0
+
+===== step 03: ruff check . =====
+All checks passed!
+
+exit_code=0
+
+===== step 04: python tools/check_public_tree.py =====
+Public checkout gate: 0 findings
+
+exit_code=0
+
+===== step 05: python scripts/smoke_reply_quote_context.py =====
+通过：非目标群消息静默；目标群引用正文与 2 个 @ 对象进入上下文；固定回复已投递。边界：本地 iLink/G4WService 回放与离线固定回复，未验证模型理解或真实微信投递。
+
+exit_code=0
+
+===== step 06: python scripts/replay_quoted_translation.py =====
+{
+  "status": "passed",
+  "cases": [
+    "default Chinese translation of a multiline quote with Chinese text and URL",
+    "explicit target-language translation",
+    "filtered group context persisted but not delivered to the model",
+    "different sender /help command kept out of the translation request",
+    "missing quote and quote without readable text avoid model calls",
+    "model HTTP 500 produces the standard translation failure reply"
+  ],
+  "modelRequests": [
+    {
+      "model": "offline-replay",
+      "targetLanguage": "中文",
+      "sourceText": "Please review the project update below.\n\n发布日期暂定为周五，若有变动会另行通知。\nhttps://example.com/releases?q=canary&lang=zh\n\nKeep the rollback checklist available."
+    },
+    {
+      "model": "offline-replay",
+      "targetLanguage": "法语",
+      "sourceText": "The maintenance window begins at 01:30 UTC."
+    },
+    {
+      "model": "offline-replay",
+      "targetLanguage": "日语",
+      "sourceText": "A synthetic model failure case."
+    }
+  ],
+  "filteredMessageRecorded": true,
+  "filteredMessageDispatched": false,
+  "replies": [
+    "🌐 中文译文：\n请查看以下项目更新。\n\n发布日期暂定为周五，如有变动将另行通知。\nhttps://example.com/releases?q=canary&lang=zh\n\n请保留回滚检查清单。",
+    "🌐 法语译文：\nLa fenêtre de maintenance commence à 01:30 UTC.",
+    "⚠️ 翻译暂时失败，请稍后重试。"
+  ],
+  "boundary": "Uses the real G4WService, command router, controller, translation runner, and iLink outbox. Only iLink and the model HTTP endpoint are local fixtures; no real WeChat or external model endpoint is contacted."
+}
+
+exit_code=0
+
+===== step 07: python scripts/smoke_wechat_group_poll.py =====
+PASS: group poll create, vote, duplicate refusal, results, and scope isolation
+
+exit_code=0
+
+===== step 08: python scripts/smoke_wechat_first_try.py =====
+{
+  "default": {
+    "messageCount": 4,
+    "sendCount": 6,
+    "defaultDigestVerified": true
+  },
+  "inputFile": {
+    "messageCount": 5,
+    "sendCount": 12,
+    "summarySegmentCount": 8,
+    "segmentLengths": [
+      2978,
+      2063,
+      2063,
+      2128,
+      1982,
+      1981,
+      1981,
+      2181
+    ],
+    "orderedActionsAndSourcesVerified": true,
+    "ownersAndConcreteDatesVerified": true,
+    "fullRawEvidencePairedWithinSegments": true
+  }
+}
+
+exit_code=0
+
+===== step 09: python scripts/smoke_wechat_first_run_demo.py =====
+
+=== 建立独立虚拟环境 ===
+工作目录：/tmp/g4w-current-ci-round3.6vkJsf/tmp/wechat-first-run-smoke-pu7hcuqz/workspace
+命令：["/tmp/g4w-current-ci-round3.6vkJsf/venv/bin/python", "-m", "venv", "/tmp/g4w-current-ci-round3.6vkJsf/tmp/wechat-first-run-smoke-pu7hcuqz/venv"]
+--- 标准输出 ---
+（无输出）
+--- 标准错误 ---
+（无输出）
+退出码：0
+
+=== 按项目 setuptools 配置安装非 editable 项目 ===
+工作目录：/tmp/g4w-current-ci-round3.6vkJsf/tmp/wechat-first-run-smoke-pu7hcuqz/workspace
+命令：["/tmp/g4w-current-ci-round3.6vkJsf/tmp/wechat-first-run-smoke-pu7hcuqz/venv/bin/python", "-m", "pip", "install", "--disable-pip-version-check", "--no-input", "/data/factory-workspaces/auto-20261223-wechat-current-ruff-root-repair"]
+--- 标准输出（超时前已捕获） ---
+Looking in indexes: https://mirrors.aliyun.com/pypi/simple/
+Processing /data/factory-workspaces/auto-20261223-wechat-current-ruff-root-repair
+  Installing build dependencies: started
+  Installing build dependencies: finished with status 'done'
+  Getting requirements to build wheel: started
+  Getting requirements to build wheel: finished with status 'done'
+  Preparing metadata (pyproject.toml): started
+  Preparing metadata (pyproject.toml): finished with status 'done'
+Collecting numpy>=1.26 (from generic-wechat-agent==2.0.0)
+  Downloading https://mirrors.aliyun.com/pypi/packages/99/61/522b973ba38987b22a4a71beaed2ea6ac9fd4f687baaa2bc9a45100625e0/numpy-2.5.5-cp312-cp312-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl (15.7 MB)
+     ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 15.7/15.7 MB 163.0 kB/s eta 0:00:00
+Collecting requests>=2.31 (from generic-wechat-agent==2.0.0)
+  Downloading https://mirrors.aliyun.com/pypi/packages/a0/f4/c67b0b3f1b9245e8d266f0f112c500d50e5b4e83cb6f3b71b6528104182a/requests-2.34.2-py3-none-any.whl (73 kB)
+     ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 73.1/73.1 kB 264.3 kB/s eta 0:00:00
+Collecting fastapi<0.116,>=0.115 (from generic-wechat-agent==2.0.0)
+  Downloading https://mirrors.aliyun.com/pypi/packages/53/50/b1222562c6d270fea83e9c9075b8e8600b8479150a18e4516a6138b980d1/fastapi-0.115.14-py3-none-any.whl (95 kB)
+     ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 95.5/95.5 kB 270.1 kB/s eta 0:00:00
+Collecting uvicorn>=0.30 (from uvicorn[standard]>=0.30->generic-wechat-agent==2.0.0)
+  Downloading https://mirrors.aliyun.com/pypi/packages/0c/91/6f86d2781c752382f77f9b7f1dbbbaafd5172e9cc7b36a9804f99a0d9007/uvicorn-0.58.0-py3-none-any.whl (89 kB)
+     ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 89.6/89.6 kB 367.4 kB/s eta 0:00:00
+Collecting cryptography>=41 (from generic-wechat-agent==2.0.0)
+  Downloading https://mirrors.aliyun.com/pypi/packages/fa/c2/26ca25185c0c1c42b6fbb1ec514c6fdf139be1d791c9071fd36d88987503/cryptography-51.0.1-cp311-abi3-manylinux_2_34_x86_64.whl (4.9 MB)
+     ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 4.9/4.9 MB 151.2 kB/s eta 0:00:00
+Collecting qrcode>=7.4 (from generic-wechat-agent==2.0.0)
+  Downloading https://mirrors.aliyun.com/pypi/packages/cb/3b/1d8a6af6db744ba52478a23957c081691a16276bd81543abf99635b64ad1/qrcode-8.3.1-py3-none-any.whl (68 kB)
+     ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 68.6/68.6 kB 281.0 kB/s eta 0:00:00
+Collecting cffi>=2.0.0 (from cryptography>=41->generic-wechat-agent==2.0.0)
+  Downloading https://mirrors.aliyun.com/pypi/packages/b1/db/dceb9dd5b231e1da801793f8acc9f3c52a7e1afe40bb1aae37e02b0faad5/cffi-2.1.1-cp312-cp312-manylinux2014_x86_64.manylinux_2_17_x86_64.whl (221 kB)
+     ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 221.8/221.8 kB 141.6 kB/s eta 0:00:00
+Collecting starlette<0.47.0,>=0.40.0 (from fastapi<0.116,>=0.115->generic-wechat-agent==2.0.0)
+  Downloading https://mirrors.aliyun.com/pypi/packages/8b/0c/9d30a4ebeb6db2b25a841afbb80f6ef9a854fc3b41be131d249a977b4959/starlette-0.46.2-py3-none-any.whl (72 kB)
+     ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 72.0/72.0 kB 289.0 kB/s eta 0:00:00
+Collecting pydantic!=1.8,!=1.8.1,!=2.0.0,!=2.0.1,!=2.1.0,<3.0.0,>=1.7.4 (from fastapi<0.116,>=0.115->generic-wechat-agent==2.0.0)
+  Downloading https://mirrors.aliyun.com/pypi/packages/8a/8c/824a686c4ba815ddb0722f9e66272088bccd4e1ae1d2f7015375e4a4fc7f/pydantic-2.14.4-py3-none-any.whl (494 kB)
+     ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 494.9/494.9 kB 179.5 kB/s eta 0:00:00
+Collecting typing-extensions>=4.8.0 (from fastapi<0.116,>=0.115->generic-wechat-agent==2.0.0)
+  Downloading https://mirrors.aliyun.com/pypi/packages/49/d3/b8441a820a491ddfc024b0b0cf0393375b75ea13866d9c66727e54c2fc80/typing_extensions-4.16.0-py3-none-any.whl (45 kB)
+     ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 45.6/45.6 kB 171.5 kB/s eta 0:00:00
+Collecting charset_normalizer<4,>=2 (from requests>=2.31->generic-wechat-agent==2.0.0)
+  Downloading https://mirrors.aliyun.com/pypi/packages/67/92/6db11254f4009dd980e17473a0ee4a4b54945df4d8346af4bef8999ab85a/charset_normalizer-3.5.3-cp312-cp312-manylinux1_x86_64.manylinux_2_28_x86_64.manylinux_2_5_x86_64.whl (257 kB)
+     ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 257.1/257.1 kB 209.2 kB/s eta 0:00:00
+Collecting idna<4,>=2.5 (from requests>=2.31->generic-wechat-agent==2.0.0)
+  Downloading https://mirrors.aliyun.com/pypi/packages/30/a7/caf58945e4b58d65a2e1600a58874c054186ed409c4ea39de423a0862dcb/idna-3.22-py3-none-any.whl (70 kB)
+     ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 70.7/70.7 kB 774.2 kB/s eta 0:00:00
+Collecting urllib3<3,>=1.26 (from requests>=2.31->generic-wechat-agent==2.0.0)
+  Downloading https://mirrors.aliyun.com/pypi/packages/2a/6c/4df62db7d535c9b55abf7dfc92f86f15234eb82f7f45ce9ffc2be9f70743/urllib3-2.8.1-py3-none-any.whl (137 kB)
+     ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 137.4/137.4 kB 205.7 kB/s eta 0:00:00
+Collecting certifi>=2023.5.7 (from requests>=2.31->generic-wechat-agent==2.0.0)
+  Downloading https://mirrors.aliyun.com/pypi/packages/6d/39/5eec3296860b94ac20bb8ed807725b88f6adfab3f343df592afd975f5f86/certifi-2026.11.20-py3-none-any.whl (127 kB)
+     ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 127.9/127.9 kB 402.3 kB/s eta 0:00:00
+Collecting click>=7.0 (from uvicorn>=0.30->uvicorn[standard]>=0.30->generic-wechat-agent==2.0.0)
+  Downloading https://mirrors.aliyun.com/pypi/packages/31/7d/164b7ffc8624fe9efb4221bf9af485d5c1e41b9ae118045d2b6dc5457d8b/click-8.5.1-py3-none-any.whl (126 kB)
+     ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 126.2/126.2 kB 218.2 kB/s eta 0:00:00
+Collecting h11>=0.8 (from uvicorn>=0.30->uvicorn[standard]>=0.30->generic-wechat-agent==2.0.0)
+  Downloading https://mirrors.aliyun.com/pypi/packages/04/4b/29cac41a4d98d144bf5f6d33995617b185d14b22401f75ca86f384e87ff1/h11-0.16.0-py3-none-any.whl (37 kB)
+Collecting httptools>=0.8.0 (from uvicorn[standard]>=0.30->generic-wechat-agent==2.0.0)
+  Downloading https://mirrors.aliyun.com/pypi/packages/85/3f/642113e9882f53158ecddf58003d25f18ded2c210ed23bf6eb663d4d51c3/httptools-0.9.0-cp312-cp312-manylinux1_x86_64.manylinux_2_28_x86_64.manylinux_2_5_x86_64.whl (552 kB)
+     ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 552.8/552.8 kB 164.0 kB/s eta 0:00:00
+Collecting python-dotenv>=0.13 (from uvicorn[standard]>=0.30->generic-wechat-agent==2.0.0)
+  Downloading https://mirrors.aliyun.com/pypi/packages/60/d1/38f3a3405989a89ac18390803e70c6ad7c7760da4f9b83cbeca0c44a0c72/python_dotenv-1.2.4-py3-none-any.whl (23 kB)
+Collecting pyyaml>=5.1 (from uvicorn[standard]>=0.30->generic-wechat-agent==2.0.0)
+  Downloading https://mirrors.aliyun.com/pypi/packages/04/ab/fceba584a2f90d2a598200c932c94f1c2ce6f01290a0b0a4971097e46004/pyyaml-6.0.5-cp312-cp312-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl (848 kB)
+     ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 848.8/848.8 kB 154.8 kB/s eta 0:00:00
+Collecting uvloop>=0.15.1 (from uvicorn[standard]>=0.30->generic-wechat-agent==2.0.0)
+  Downloading https://mirrors.aliyun.com/pypi/packages/73/a6/9095927cadc099ad7d101027e3a0a02e919d5c6a51ded17a8df5f857c828/uvloop-0.24.0-cp312-cp312-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl (4.5 MB)
+     ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 4.5/4.5 MB 142.9 kB/s eta 0:00:00
+Collecting watchfiles>=0.20 (from uvicorn[standard]>=0.30->generic-wechat-agent==2.0.0)
+  Downloading https://mirrors.aliyun.com/pypi/packages/8a/cf/e3ad894ed5909a7c44b0707e89bc25d19a3d78b3a7aec846119443b6ae56/watchfiles-1.3.0-cp310-abi3-manylinux_2_17_x86_64.manylinux2014_x86_64.whl (458 kB)
+     ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 458.4/458.4 kB 148.5 kB/s eta 0:00:00
+Collecting websockets>=13.0 (from uvicorn[standard]>=0.30->generic-wechat-agent==2.0.0)
+  Downloading https://mirrors.aliyun.com/pypi/packages/cb/18/6229d6583031ca81d092a0cd887a13a57b402fb555acc323d39b45967eb7/websockets-17.4-cp312-cp312-manylinux1_x86_64.manylinux_2_28_x86_64.manylinux_2_5_x86_64.whl (226 kB)
+     ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 226.3/226.3 kB 154.0 kB/s eta 0:00:00
+--- 标准错误（超时前已捕获） ---
+（无输出）
+Traceback (most recent call last):
+  File "/data/factory-workspaces/auto-20261223-wechat-current-ruff-root-repair/scripts/smoke_wechat_first_run_demo.py", line 41, in _run_command
+    process = subprocess.run(
+              ^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.12/subprocess.py", line 550, in run
+    stdout, stderr = process.communicate(input, timeout=timeout)
+                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.12/subprocess.py", line 1209, in communicate
+    stdout, stderr = self._communicate(input, endtime, timeout)
+                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.12/subprocess.py", line 2116, in _communicate
+    self._check_timeout(endtime, orig_timeout, stdout, stderr)
+  File "/usr/lib/python3.12/subprocess.py", line 1253, in _check_timeout
+    raise TimeoutExpired(
+subprocess.TimeoutExpired: Command '['/tmp/g4w-current-ci-round3.6vkJsf/tmp/wechat-first-run-smoke-pu7hcuqz/venv/bin/python', '-m', 'pip', 'install', '--disable-pip-version-check', '--no-input', '/data/factory-workspaces/auto-20261223-wechat-current-ruff-root-repair']' timed out after 240 seconds
+
+The above exception was the direct cause of the following exception:
+
+Traceback (most recent call last):
+  File "/data/factory-workspaces/auto-20261223-wechat-current-ruff-root-repair/scripts/smoke_wechat_first_run_demo.py", line 244, in <module>
+    raise SystemExit(main())
+                     ^^^^^^
+  File "/data/factory-workspaces/auto-20261223-wechat-current-ruff-root-repair/scripts/smoke_wechat_first_run_demo.py", line 199, in main
+    _run_command(
+  File "/data/factory-workspaces/auto-20261223-wechat-current-ruff-root-repair/scripts/smoke_wechat_first_run_demo.py", line 55, in _run_command
+    raise RuntimeError(
+RuntimeError: 子命令超过 240 秒：["/tmp/g4w-current-ci-round3.6vkJsf/tmp/wechat-first-run-smoke-pu7hcuqz/venv/bin/python", "-m", "pip", "install", "--disable-pip-version-check", "--no-input", "/data/factory-workspaces/auto-20261223-wechat-current-ruff-root-repair"]
+
+exit_code=1
+

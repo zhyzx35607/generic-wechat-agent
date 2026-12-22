@@ -1,0 +1,16 @@
+{
+  "default": {
+    "messageCount": 7,
+    "defaultSummaryVerified": true
+  },
+  "filteredExport": {
+    "exportedItemCount": 2,
+    "rawEvidenceVerified": true
+  },
+  "emptyResults": {
+    "emptyOwnerAndDateResultsVerified": true
+  },
+  "validation": {
+    "invalidArgumentsRejectedBeforeReplay": true
+  }
+}

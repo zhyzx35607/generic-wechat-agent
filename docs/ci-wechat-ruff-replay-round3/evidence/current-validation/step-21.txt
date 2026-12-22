@@ -1,0 +1,10 @@
+{
+  "smoke": "wechat_action_source_context",
+  "checks": [
+    "owner-filtered numbering resolves to the exact source action",
+    "reordered inputs keep chronological filtered numbering and source lookup aligned",
+    "lookup includes exact sender, timestamp, message ID, and adjacent messages",
+    "date-filtered lookup excludes messages outside the requested range",
+    "mixed-group input is rejected before replay"
+  ]
+}

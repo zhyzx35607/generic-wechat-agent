@@ -1,0 +1,25 @@
+{
+  "default": {
+    "messageCount": 4,
+    "sendCount": 6,
+    "defaultDigestVerified": true
+  },
+  "inputFile": {
+    "messageCount": 5,
+    "sendCount": 12,
+    "summarySegmentCount": 8,
+    "segmentLengths": [
+      2978,
+      2063,
+      2063,
+      2128,
+      1982,
+      1981,
+      1981,
+      2181
+    ],
+    "orderedActionsAndSourcesVerified": true,
+    "ownersAndConcreteDatesVerified": true,
+    "fullRawEvidencePairedWithinSegments": true
+  }
+}

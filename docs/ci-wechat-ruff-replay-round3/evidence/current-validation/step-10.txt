@@ -1,0 +1,489 @@
+
+=== Create temporary virtual environment ===
+cwd: /tmp/g4w-current-ci-round3-green.9KLCIS/tmp/wechat-first-run-local-3w18dk5a/workspace
+command: ['/tmp/g4w-current-ci-round3-green.9KLCIS/venv/bin/python', '-m', 'venv', '--system-site-packages', '/tmp/g4w-current-ci-round3-green.9KLCIS/tmp/wechat-first-run-local-3w18dk5a/venv']
+exit code: 0
+
+=== Install local project without network or dependency resolution ===
+cwd: /tmp/g4w-current-ci-round3-green.9KLCIS/tmp/wechat-first-run-local-3w18dk5a/workspace
+command: ['/tmp/g4w-current-ci-round3-green.9KLCIS/tmp/wechat-first-run-local-3w18dk5a/venv/bin/python', '-m', 'pip', 'install', '--disable-pip-version-check', '--no-input', '--no-index', '--no-deps', '--no-build-isolation', '/data/factory-workspaces/auto-20261223-wechat-current-ruff-root-repair']
+Processing /data/factory-workspaces/auto-20261223-wechat-current-ruff-root-repair
+  Preparing metadata (pyproject.toml): started
+  Preparing metadata (pyproject.toml): finished with status 'done'
+Building wheels for collected packages: generic-wechat-agent
+  Building wheel for generic-wechat-agent (pyproject.toml): started
+  Building wheel for generic-wechat-agent (pyproject.toml): finished with status 'done'
+  Created wheel for generic-wechat-agent: filename=generic_wechat_agent-2.0.0-py3-none-any.whl size=2907137 sha256=81242986de29ef18aa226650148224c117ad0c5d682ec8fd9f8afb75202e5aac
+  Stored in directory: /tmp/g4w-current-ci-round3-green.9KLCIS/tmp/wechat-first-run-local-3w18dk5a/home/.cache/pip/wheels/0b/c9/9d/0d2bcc81a9f197950c534e31f42881bc7e0092943c99ac98eb
+Successfully built generic-wechat-agent
+Installing collected packages: generic-wechat-agent
+  Attempting uninstall: generic-wechat-agent
+    Found existing installation: generic-wechat-agent 2.0.0
+    Not uninstalling generic-wechat-agent at /usr/local/lib/python3.12/dist-packages, outside environment /tmp/g4w-current-ci-round3-green.9KLCIS/tmp/wechat-first-run-local-3w18dk5a/venv
+    Can't uninstall 'generic-wechat-agent'. No files were found to uninstall.
+Successfully installed generic-wechat-agent-2.0.0
+exit code: 0
+
+=== Verify project import comes from temporary virtual environment ===
+cwd: /tmp/g4w-current-ci-round3-green.9KLCIS/tmp/wechat-first-run-local-3w18dk5a/workspace
+command: ['/tmp/g4w-current-ci-round3-green.9KLCIS/tmp/wechat-first-run-local-3w18dk5a/venv/bin/python', '-c', "from pathlib import Path\nimport sys, sysconfig\nimport G4W.wechat.group_digest as digest\nsite_packages = Path(sysconfig.get_paths()['purelib']).resolve()\nassert sys.prefix != sys.base_prefix, 'not running in a virtual environment'\nsource = Path(digest.__file__).resolve()\nassert source.is_relative_to(site_packages), f'project import is not installed in venv: {source}'\nprint(f'G4W.wechat.group_digest -> {source}')\n"]
+G4W.wechat.group_digest -> /tmp/g4w-current-ci-round3-green.9KLCIS/tmp/wechat-first-run-local-3w18dk5a/venv/lib/python3.12/site-packages/G4W/wechat/group_digest.py
+exit code: 0
+
+=== Run first-run demo from outside repository ===
+cwd: /tmp/g4w-current-ci-round3-green.9KLCIS/tmp/wechat-first-run-local-3w18dk5a/workspace
+command: ['/tmp/g4w-current-ci-round3-green.9KLCIS/tmp/wechat-first-run-local-3w18dk5a/venv/bin/python', '/tmp/g4w-current-ci-round3-green.9KLCIS/tmp/wechat-first-run-local-3w18dk5a/staging/scripts/demo_group_todos.py', '--workspace', '/tmp/g4w-current-ci-round3-green.9KLCIS/tmp/wechat-first-run-local-3w18dk5a/workspace']
+群聊待办首次体验｜合成数据，仅本机回放
+安全边界：不读取真实聊天、不登录微信、不向真实群聊发消息。
+隔离工作区：/tmp/g4w-current-ci-round3-green.9KLCIS/tmp/wechat-first-run-local-3w18dk5a/workspace
+
+合成群聊输入：
+[2026-12-18 08:00] synthetic-member-a：讨论：今天只核对演示环境里的准备事项，不代表任何线上发布状态。
+[2026-12-18 09:00] synthetic-member-b：行动项：整理支付迁移检查表。负责人：合成负责人甲。期限：明天。
+[2026-12-18 10:00] synthetic-member-a：行动项：复核数据回滚步骤。负责人：合成负责人乙。期限：后天。
+[2026-12-18 11:00] synthetic-member-b：补充：检查表要保留版本号和复核状态，方便后续成员交接。
+[2026-12-18 13:00] synthetic-member-c：行动项：提交灰度验收记录。负责人：合成负责人甲。期限：大后天。
+[2026-12-18 14:00] synthetic-member-a：确认：验收记录提交后，仍要回看来源消息及相邻上下文。
+[2026-12-19 09:00] synthetic-member-b：行动项：整理日期范围外的演示备注。负责人：合成负责人甲。期限：明天。
+
+本次实际筛选与输出参数：
+- 日期范围：2026-12-18 至 2026-12-18
+- 负责人筛选：姓名:合成负责人甲
+- 来源回查：2
+- Markdown 导出：/tmp/g4w-current-ci-round3-green.9KLCIS/tmp/wechat-first-run-local-3w18dk5a/workspace/runs/demo-outputs/群聊待办清单.md
+
+接下来调用现有 demo_wechat_actions.py，由正式群摘要链路处理并输出待办、来源和回查：
+$ /tmp/g4w-current-ci-round3-green.9KLCIS/tmp/wechat-first-run-local-3w18dk5a/venv/bin/python /tmp/g4w-current-ci-round3-green.9KLCIS/tmp/wechat-first-run-local-3w18dk5a/staging/scripts/demo_wechat_actions.py --workspace /tmp/g4w-current-ci-round3-green.9KLCIS/tmp/wechat-first-run-local-3w18dk5a/workspace --input /tmp/g4w-current-ci-round3-green.9KLCIS/tmp/wechat-first-run-local-3w18dk5a/staging/examples/group_todo_demo/messages.json --start-date 2026-12-18 --end-date 2026-12-18 --owner '姓名:合成负责人甲' --lookup-number 2 --export-markdown '/tmp/g4w-current-ci-round3-green.9KLCIS/tmp/wechat-first-run-local-3w18dk5a/workspace/runs/demo-outputs/群聊待办清单.md'
+
+本地微信待办试用（仅连接本机接收端；未登录或发送到真实微信）
+说明：所有消息均在本机回放；待办摘要由正式 /群摘要 命令及现有待办处理链路生成。普通消息离线应答使用演示后端。不会连接真实微信、调用外部模型或读取生产凭据；本地接收成功不代表微信平台投递成功。
+
+原始消息：
+
+[first-run-context-001] synthetic-member-a
+讨论：今天只核对演示环境里的准备事项，不代表任何线上发布状态。
+
+[first-run-action-002] synthetic-member-b
+行动项：整理支付迁移检查表。负责人：合成负责人甲。期限：明天。
+
+[first-run-action-003] synthetic-member-a
+行动项：复核数据回滚步骤。负责人：合成负责人乙。期限：后天。
+
+[first-run-context-004] synthetic-member-b
+补充：检查表要保留版本号和复核状态，方便后续成员交接。
+
+[first-run-action-005] synthetic-member-c
+行动项：提交灰度验收记录。负责人：合成负责人甲。期限：大后天。
+
+[first-run-context-006] synthetic-member-a
+确认：验收记录提交后，仍要回看来源消息及相邻上下文。
+
+[first-run-action-outside-date-007] synthetic-member-b
+行动项：整理日期范围外的演示备注。负责人：合成负责人甲。期限：明天。
+
+正式摘要命令：/群摘要 2026-12-18 2026-12-18 负责人 姓名:合成负责人甲
+正式来源回查命令：/群摘要 2026-12-18 2026-12-18 负责人 姓名:合成负责人甲 回查 2
+
+实际发送内容（按本机 /sendmessage 捕获顺序）：
+
+--- 发送 1 ---
+这是普通群消息的离线验证回复
+
+--- 发送 2 ---
+这是普通群消息的离线验证回复
+
+--- 发送 3 ---
+这是普通群消息的离线验证回复
+
+--- 发送 4 ---
+这是普通群消息的离线验证回复
+
+--- 发送 5 ---
+这是普通群消息的离线验证回复
+
+--- 发送 6 ---
+这是普通群消息的离线验证回复
+
+--- 发送 7 ---
+这是普通群消息的离线验证回复
+
+--- 发送 8 ---
+# 群聊待办：2026-12-18
+
+- 群 ID：`first-run-synthetic-group`
+- 负责人筛选：姓名:合成负责人甲
+- 日期时区：Asia/Shanghai；相对日期以原消息时间为准，不补充具体时刻。
+- 仅按负责人原文姓名精确匹配，无法确认成员身份或排除同名；建议明确填写平台成员 ID。
+- 匹配待办：2 条
+- 未分配事项：0 条；未归给任何成员，可不带负责人条件查看详情。
+- 身份待确认：3 条；包含同名或缺少可靠姓名映射的事项，不擅自归给提问者。
+
+## 待办事项
+
+- 整理支付迁移检查表；负责人：合成负责人甲；期限：明天（2026-12-19）（来源：2026-12-18 09:00:00 · synthetic-member-b · 消息 ID：`first-run-action-002`）
+  原文证据：
+  > 行动项：整理支付迁移检查表。负责人：合成负责人甲。期限：明天。
+  回查编号：1
+- 提交灰度验收记录；负责人：合成负责人甲；期限：大后天（2026-12-21）（来源：2026-12-18 13:00:00 · synthetic-member-c · 消息 ID：`first-run-action-005`）
+  原文证据：
+  > 行动项：提交灰度验收记录。负责人：合成负责人甲。期限：大后天。
+  回查编号：2
+📄 Markdown 导出路径：/tmp/g4w-current-ci-round3-green.9KLCIS/tmp/wechat-first-run-local-3w18dk5a/workspace/runs/run-kpoxopv9/state/group-digests/first-run-synthetic-group-b1c2ed148c-5f0d13f635-2026-12-18-2026-12-18-20261222-154502-183128.md
+
+--- 发送 9 ---
+# 群聊待办来源回查：2026-12-18
+
+- 群 ID：`first-run-synthetic-group`
+- 待办编号：2
+- 负责人筛选：姓名:合成负责人甲
+- 待办事项：提交灰度验收记录；负责人：合成负责人甲；期限：大后天（2026-12-21）
+- 来源：2026-12-18 13:00:00 · synthetic-member-c · 消息 ID：`first-run-action-005`
+
+## 原始消息
+
+### 待办事项：提交灰度验收记录；负责人：合成负责人甲；期限：大后天（2026-12-21）
+
+#### 2026-12-18 13:00:00 · synthetic-member-c · 消息 ID：`first-run-action-005`
+
+> 行动项：提交灰度验收记录。负责人：合成负责人甲。期限：大后天。
+
+## 相邻消息上下文
+
+### 上一条 · 2026-12-18 11:00:00 · synthetic-member-b · 消息 ID：`first-run-context-004`
+
+> 补充：检查表要保留版本号和复核状态，方便后续成员交接。
+
+### 下一条 · 2026-12-18 14:00:00 · synthetic-member-a · 消息 ID：`first-run-context-006`
+
+> 确认：验收记录提交后，仍要回看来源消息及相邻上下文。
+
+待办来源回查结果：
+# 群聊待办来源回查：2026-12-18
+
+- 群 ID：`first-run-synthetic-group`
+- 待办编号：2
+- 负责人筛选：姓名:合成负责人甲
+- 待办事项：提交灰度验收记录；负责人：合成负责人甲；期限：大后天（2026-12-21）
+- 来源：2026-12-18 13:00:00 · synthetic-member-c · 消息 ID：`first-run-action-005`
+
+## 原始消息
+
+### 待办事项：提交灰度验收记录；负责人：合成负责人甲；期限：大后天（2026-12-21）
+
+#### 2026-12-18 13:00:00 · synthetic-member-c · 消息 ID：`first-run-action-005`
+
+> 行动项：提交灰度验收记录。负责人：合成负责人甲。期限：大后天。
+
+## 相邻消息上下文
+
+### 上一条 · 2026-12-18 11:00:00 · synthetic-member-b · 消息 ID：`first-run-context-004`
+
+> 补充：检查表要保留版本号和复核状态，方便后续成员交接。
+
+### 下一条 · 2026-12-18 14:00:00 · synthetic-member-a · 消息 ID：`first-run-context-006`
+
+> 确认：验收记录提交后，仍要回看来源消息及相邻上下文。
+
+Markdown 待办清单已导出到：/tmp/g4w-current-ci-round3-green.9KLCIS/tmp/wechat-first-run-local-3w18dk5a/workspace/runs/demo-outputs/群聊待办清单.md（2 条）
+仅保存到本地，未自动转发；本地回放与导出成功不代表微信平台接受投递或用户端可见。
+
+回放完成：群聊待办摘要、筛选与已启用的回查和导出均已在本机执行。
+exit code: 0
+
+=== Verify installed first-run package and fixture ===
+cwd: /tmp/g4w-current-ci-round3-green.9KLCIS/tmp/wechat-first-run-local-3w18dk5a/first-run-workspace
+command: ['/tmp/g4w-current-ci-round3-green.9KLCIS/tmp/wechat-first-run-local-3w18dk5a/venv/bin/python', '-c', "from pathlib import Path\nimport sysconfig\nfrom G4W.wechat import first_run_demo\nsource = Path(first_run_demo.__file__).resolve()\nsite_packages = Path(sysconfig.get_paths()['purelib']).resolve()\nfixture = first_run_demo._fixture_path().resolve()\ninstalled_fixture = (Path(sysconfig.get_path('data')) / 'share' / 'generic-wechat-agent' / 'examples' / 'first_run' / 'group_messages.json').resolve()\nassert source.is_relative_to(site_packages), source\nassert fixture == installed_fixture, fixture\nprint('installed package and packaged fixture verified')\n"]
+installed package and packaged fixture verified
+exit code: 0
+
+=== Run installed first-run demo: default ===
+cwd: /tmp/g4w-current-ci-round3-green.9KLCIS/tmp/wechat-first-run-local-3w18dk5a/first-run-workspace
+command: ['/tmp/g4w-current-ci-round3-green.9KLCIS/tmp/wechat-first-run-local-3w18dk5a/venv/bin/g4w-wechat-todos-demo', '--offline']
+群聊待办首次体验｜本地演示模式（离线）
+样例说明：以下是仓库预置的合成消息，不是真实微信聊天，也不是模型提取结果。
+安全边界：不读取真实聊天、不登录或连接微信、不调用模型、不发送消息。
+样例文件：examples/first_run/group_messages.json
+本次筛选：群=全部样例群；负责人=全部负责人
+
+### 群：示例项目群
+查询参数：/群摘要 2026-12-21
+# 群聊摘要：2026-12-21
+
+- 群 ID：`示例项目群`
+- 消息数：4
+- 日期时区：未配置或无效，不换算相对日期；日期范围筛选仍按 Asia/Shanghai。
+
+## 讨论主题
+
+- 合成演示数据，仅用于本地首跑（来源：2026-12-21 09:00:00 · synthetic-member-a · 消息 ID：`first-run-ops-context-001`）
+
+## 已确认决定
+
+- 未找到明确标注的决定。
+
+## 明确标注的负责人和期限
+
+- 负责人：小林（来源：2026-12-21 09:15:00 · synthetic-member-b · 消息 ID：`first-run-ops-action-002`）
+- 期限：2026-12-23（来源：2026-12-21 09:15:00 · synthetic-member-b · 消息 ID：`first-run-ops-action-002`）
+- 负责人：合成负责人乙（来源：2026-12-21 09:30:00 · synthetic-member-c · 消息 ID：`first-run-ops-action-003`）
+- 期限：2026-12-24（来源：2026-12-21 09:30:00 · synthetic-member-c · 消息 ID：`first-run-ops-action-003`）
+
+## 待办事项
+
+- 整理合成演示检查清单；负责人：小林；期限：2026-12-23（来源：2026-12-21 09:15:00 · synthetic-member-b · 消息 ID：`first-run-ops-action-002`）
+  原文证据：
+  > 行动项：整理合成演示检查清单；负责人：小林；期限：2026-12-23。
+- 复核合成本地回滚步骤；负责人：合成负责人乙；期限：2026-12-24（来源：2026-12-21 09:30:00 · synthetic-member-c · 消息 ID：`first-run-ops-action-003`）
+  原文证据：
+  > 行动项：复核合成本地回滚步骤；负责人：合成负责人乙；期限：2026-12-24。
+
+## 原始消息
+
+### 2026-12-21
+
+### 09:00:00 · synthetic\-member\-a
+
+> 讨论主题：合成演示数据，仅用于本地首跑；只核对准备事项，不代表任何线上发布状态。
+
+### 09:15:00 · synthetic\-member\-b
+
+> 行动项：整理合成演示检查清单；负责人：小林；期限：2026-12-23。
+
+### 09:30:00 · synthetic\-member\-c
+
+> 行动项：复核合成本地回滚步骤；负责人：合成负责人乙；期限：2026-12-24。
+
+### 09:45:00 · synthetic\-member\-a
+
+> 补充：合成检查清单保留版本号，回滚步骤单独复核。
+📄 Markdown 导出路径：/tmp/g4w-current-ci-round3-green.9KLCIS/tmp/wechat-first-run-local-3w18dk5a/first-run-tmp/g4w-first-run-m3opip1k/group-digests/group-26decff433-43fd76356f-2026-12-21-2026-12-21-20261222-154504-265606.md
+### 群：示例讨论群
+查询参数：/群摘要 2026-12-21
+# 群聊摘要：2026-12-21
+
+- 群 ID：`示例讨论群`
+- 消息数：4
+- 日期时区：未配置或无效，不换算相对日期；日期范围筛选仍按 Asia/Shanghai。
+
+## 讨论主题
+
+- 合成本地演示中的交接记录与测试反馈整理（来源：2026-12-21 10:00:00 · synthetic-member-d · 消息 ID：`first-run-support-context-001`）
+
+## 已确认决定
+
+- 未找到明确标注的决定。
+
+## 明确标注的负责人和期限
+
+- 负责人：合成负责人丁（来源：2026-12-21 10:15:00 · synthetic-member-e · 消息 ID：`first-run-support-action-002`）
+- 期限：2026-12-23（来源：2026-12-21 10:15:00 · synthetic-member-e · 消息 ID：`first-run-support-action-002`）
+- 负责人：合成负责人丙（来源：2026-12-21 10:30:00 · synthetic-member-f · 消息 ID：`first-run-support-action-003`）
+- 期限：2026-12-25（来源：2026-12-21 10:30:00 · synthetic-member-f · 消息 ID：`first-run-support-action-003`）
+
+## 待办事项
+
+- 整理合成测试反馈；负责人：合成负责人丁；期限：2026-12-23（来源：2026-12-21 10:15:00 · synthetic-member-e · 消息 ID：`first-run-support-action-002`）
+  原文证据：
+  > 行动项：整理合成测试反馈；负责人：合成负责人丁；期限：2026-12-23。
+- 更新合成演示交接说明；负责人：合成负责人丙；期限：2026-12-25（来源：2026-12-21 10:30:00 · synthetic-member-f · 消息 ID：`first-run-support-action-003`）
+  原文证据：
+  > 行动项：更新合成演示交接说明；负责人：合成负责人丙；期限：2026-12-25。
+
+## 原始消息
+
+### 2026-12-21
+
+### 10:00:00 · synthetic\-member\-d
+
+> 讨论主题：合成本地演示中的交接记录与测试反馈整理。
+
+### 10:15:00 · synthetic\-member\-e
+
+> 行动项：整理合成测试反馈；负责人：合成负责人丁；期限：2026-12-23。
+
+### 10:30:00 · synthetic\-member\-f
+
+> 行动项：更新合成演示交接说明；负责人：合成负责人丙；期限：2026-12-25。
+
+### 10:45:00 · synthetic\-member\-d
+
+> 补充：以上事项均为合成演示数据，按来源消息分别跟进。
+📄 Markdown 导出路径：/tmp/g4w-current-ci-round3-green.9KLCIS/tmp/wechat-first-run-local-3w18dk5a/first-run-tmp/g4w-first-run-m3opip1k/group-digests/group-93b4631159-43fd76356f-2026-12-21-2026-12-21-20261222-154504-266335.md
+下一步：真实部署请查看 README.md「安装与快速启动」，按说明配置微信连接后再启动服务。
+本地演示已结束；未建立任何外部连接，也未修改默认业务数据库。
+exit code: 0
+
+=== Run installed first-run demo: group filter ===
+cwd: /tmp/g4w-current-ci-round3-green.9KLCIS/tmp/wechat-first-run-local-3w18dk5a/first-run-workspace
+command: ['/tmp/g4w-current-ci-round3-green.9KLCIS/tmp/wechat-first-run-local-3w18dk5a/venv/bin/g4w-wechat-todos-demo', '--offline', '--group', '示例项目群']
+群聊待办首次体验｜本地演示模式（离线）
+样例说明：以下是仓库预置的合成消息，不是真实微信聊天，也不是模型提取结果。
+安全边界：不读取真实聊天、不登录或连接微信、不调用模型、不发送消息。
+样例文件：examples/first_run/group_messages.json
+本次筛选：群=示例项目群；负责人=全部负责人
+
+### 群：示例项目群
+查询参数：/群摘要 2026-12-21
+# 群聊摘要：2026-12-21
+
+- 群 ID：`示例项目群`
+- 消息数：4
+- 日期时区：未配置或无效，不换算相对日期；日期范围筛选仍按 Asia/Shanghai。
+
+## 讨论主题
+
+- 合成演示数据，仅用于本地首跑（来源：2026-12-21 09:00:00 · synthetic-member-a · 消息 ID：`first-run-ops-context-001`）
+
+## 已确认决定
+
+- 未找到明确标注的决定。
+
+## 明确标注的负责人和期限
+
+- 负责人：小林（来源：2026-12-21 09:15:00 · synthetic-member-b · 消息 ID：`first-run-ops-action-002`）
+- 期限：2026-12-23（来源：2026-12-21 09:15:00 · synthetic-member-b · 消息 ID：`first-run-ops-action-002`）
+- 负责人：合成负责人乙（来源：2026-12-21 09:30:00 · synthetic-member-c · 消息 ID：`first-run-ops-action-003`）
+- 期限：2026-12-24（来源：2026-12-21 09:30:00 · synthetic-member-c · 消息 ID：`first-run-ops-action-003`）
+
+## 待办事项
+
+- 整理合成演示检查清单；负责人：小林；期限：2026-12-23（来源：2026-12-21 09:15:00 · synthetic-member-b · 消息 ID：`first-run-ops-action-002`）
+  原文证据：
+  > 行动项：整理合成演示检查清单；负责人：小林；期限：2026-12-23。
+- 复核合成本地回滚步骤；负责人：合成负责人乙；期限：2026-12-24（来源：2026-12-21 09:30:00 · synthetic-member-c · 消息 ID：`first-run-ops-action-003`）
+  原文证据：
+  > 行动项：复核合成本地回滚步骤；负责人：合成负责人乙；期限：2026-12-24。
+
+## 原始消息
+
+### 2026-12-21
+
+### 09:00:00 · synthetic\-member\-a
+
+> 讨论主题：合成演示数据，仅用于本地首跑；只核对准备事项，不代表任何线上发布状态。
+
+### 09:15:00 · synthetic\-member\-b
+
+> 行动项：整理合成演示检查清单；负责人：小林；期限：2026-12-23。
+
+### 09:30:00 · synthetic\-member\-c
+
+> 行动项：复核合成本地回滚步骤；负责人：合成负责人乙；期限：2026-12-24。
+
+### 09:45:00 · synthetic\-member\-a
+
+> 补充：合成检查清单保留版本号，回滚步骤单独复核。
+📄 Markdown 导出路径：/tmp/g4w-current-ci-round3-green.9KLCIS/tmp/wechat-first-run-local-3w18dk5a/first-run-tmp/g4w-first-run-f9ezpqqj/group-digests/group-26decff433-43fd76356f-2026-12-21-2026-12-21-20261222-154504-553226.md
+下一步：真实部署请查看 README.md「安装与快速启动」，按说明配置微信连接后再启动服务。
+本地演示已结束；未建立任何外部连接，也未修改默认业务数据库。
+exit code: 0
+
+=== Run installed first-run demo: assignee filter ===
+cwd: /tmp/g4w-current-ci-round3-green.9KLCIS/tmp/wechat-first-run-local-3w18dk5a/first-run-workspace
+command: ['/tmp/g4w-current-ci-round3-green.9KLCIS/tmp/wechat-first-run-local-3w18dk5a/venv/bin/g4w-wechat-todos-demo', '--offline', '--assignee', '小林']
+群聊待办首次体验｜本地演示模式（离线）
+样例说明：以下是仓库预置的合成消息，不是真实微信聊天，也不是模型提取结果。
+安全边界：不读取真实聊天、不登录或连接微信、不调用模型、不发送消息。
+样例文件：examples/first_run/group_messages.json
+本次筛选：群=全部样例群；负责人=小林
+
+### 群：示例项目群
+查询参数：/群摘要 2026-12-21 负责人 姓名:小林
+# 群聊待办：2026-12-21
+
+- 群 ID：`示例项目群`
+- 负责人筛选：姓名:小林
+- 日期时区：未配置或无效，不换算相对日期；日期范围筛选仍按 Asia/Shanghai。
+- 仅按负责人原文姓名精确匹配，无法确认成员身份或排除同名；建议明确填写平台成员 ID。
+- 匹配待办：1 条
+- 未分配事项：0 条；未归给任何成员，可不带负责人条件查看详情。
+- 身份待确认：2 条；包含同名或缺少可靠姓名映射的事项，不擅自归给提问者。
+
+## 待办事项
+
+- 整理合成演示检查清单；负责人：小林；期限：2026-12-23（来源：2026-12-21 09:15:00 · synthetic-member-b · 消息 ID：`first-run-ops-action-002`）
+  原文证据：
+  > 行动项：整理合成演示检查清单；负责人：小林；期限：2026-12-23。
+  回查编号：1
+📄 Markdown 导出路径：/tmp/g4w-current-ci-round3-green.9KLCIS/tmp/wechat-first-run-local-3w18dk5a/first-run-tmp/g4w-first-run-x2da5_mg/group-digests/group-26decff433-43fd76356f-2026-12-21-2026-12-21-20261222-154504-790766.md
+### 群：示例讨论群
+查询参数：/群摘要 2026-12-21 负责人 姓名:小林
+# 群聊待办：2026-12-21
+
+- 群 ID：`示例讨论群`
+- 负责人筛选：姓名:小林
+- 日期时区：未配置或无效，不换算相对日期；日期范围筛选仍按 Asia/Shanghai。
+- 仅按负责人原文姓名精确匹配，无法确认成员身份或排除同名；建议明确填写平台成员 ID。
+- 匹配待办：0 条
+- 未分配事项：0 条；未归给任何成员，可不带负责人条件查看详情。
+- 身份待确认：2 条；包含同名或缺少可靠姓名映射的事项，不擅自归给提问者。
+
+## 待办事项
+
+- 未找到该负责人匹配的待办事项。
+📄 Markdown 导出路径：/tmp/g4w-current-ci-round3-green.9KLCIS/tmp/wechat-first-run-local-3w18dk5a/first-run-tmp/g4w-first-run-x2da5_mg/group-digests/group-93b4631159-43fd76356f-2026-12-21-2026-12-21-20261222-154504-791341.md
+下一步：真实部署请查看 README.md「安装与快速启动」，按说明配置微信连接后再启动服务。
+本地演示已结束；未建立任何外部连接，也未修改默认业务数据库。
+exit code: 0
+
+=== Run installed first-run demo: combined filter ===
+cwd: /tmp/g4w-current-ci-round3-green.9KLCIS/tmp/wechat-first-run-local-3w18dk5a/first-run-workspace
+command: ['/tmp/g4w-current-ci-round3-green.9KLCIS/tmp/wechat-first-run-local-3w18dk5a/venv/bin/g4w-wechat-todos-demo', '--offline', '--group', '示例项目群', '--assignee', '小林']
+群聊待办首次体验｜本地演示模式（离线）
+样例说明：以下是仓库预置的合成消息，不是真实微信聊天，也不是模型提取结果。
+安全边界：不读取真实聊天、不登录或连接微信、不调用模型、不发送消息。
+样例文件：examples/first_run/group_messages.json
+本次筛选：群=示例项目群；负责人=小林
+
+### 群：示例项目群
+查询参数：/群摘要 2026-12-21 负责人 姓名:小林
+# 群聊待办：2026-12-21
+
+- 群 ID：`示例项目群`
+- 负责人筛选：姓名:小林
+- 日期时区：未配置或无效，不换算相对日期；日期范围筛选仍按 Asia/Shanghai。
+- 仅按负责人原文姓名精确匹配，无法确认成员身份或排除同名；建议明确填写平台成员 ID。
+- 匹配待办：1 条
+- 未分配事项：0 条；未归给任何成员，可不带负责人条件查看详情。
+- 身份待确认：2 条；包含同名或缺少可靠姓名映射的事项，不擅自归给提问者。
+
+## 待办事项
+
+- 整理合成演示检查清单；负责人：小林；期限：2026-12-23（来源：2026-12-21 09:15:00 · synthetic-member-b · 消息 ID：`first-run-ops-action-002`）
+  原文证据：
+  > 行动项：整理合成演示检查清单；负责人：小林；期限：2026-12-23。
+  回查编号：1
+📄 Markdown 导出路径：/tmp/g4w-current-ci-round3-green.9KLCIS/tmp/wechat-first-run-local-3w18dk5a/first-run-tmp/g4w-first-run-j5s4pufo/group-digests/group-26decff433-43fd76356f-2026-12-21-2026-12-21-20261222-154505-077022.md
+下一步：真实部署请查看 README.md「安装与快速启动」，按说明配置微信连接后再启动服务。
+本地演示已结束；未建立任何外部连接，也未修改默认业务数据库。
+exit code: 0
+
+=== Run installed first-run demo: non-matching combined filter ===
+cwd: /tmp/g4w-current-ci-round3-green.9KLCIS/tmp/wechat-first-run-local-3w18dk5a/first-run-workspace
+command: ['/tmp/g4w-current-ci-round3-green.9KLCIS/tmp/wechat-first-run-local-3w18dk5a/venv/bin/g4w-wechat-todos-demo', '--offline', '--group', '示例讨论群', '--assignee', '小林']
+群聊待办首次体验｜本地演示模式（离线）
+样例说明：以下是仓库预置的合成消息，不是真实微信聊天，也不是模型提取结果。
+安全边界：不读取真实聊天、不登录或连接微信、不调用模型、不发送消息。
+样例文件：examples/first_run/group_messages.json
+本次筛选：群=示例讨论群；负责人=小林
+
+### 群：示例讨论群
+查询参数：/群摘要 2026-12-21 负责人 姓名:小林
+# 群聊待办：2026-12-21
+
+- 群 ID：`示例讨论群`
+- 负责人筛选：姓名:小林
+- 日期时区：未配置或无效，不换算相对日期；日期范围筛选仍按 Asia/Shanghai。
+- 仅按负责人原文姓名精确匹配，无法确认成员身份或排除同名；建议明确填写平台成员 ID。
+- 匹配待办：0 条
+- 未分配事项：0 条；未归给任何成员，可不带负责人条件查看详情。
+- 身份待确认：2 条；包含同名或缺少可靠姓名映射的事项，不擅自归给提问者。
+
+## 待办事项
+
+- 未找到该负责人匹配的待办事项。
+📄 Markdown 导出路径：/tmp/g4w-current-ci-round3-green.9KLCIS/tmp/wechat-first-run-local-3w18dk5a/first-run-tmp/g4w-first-run-hs9qol_l/group-digests/group-93b4631159-43fd76356f-2026-12-21-2026-12-21-20261222-154505-356445.md
+下一步：真实部署请查看 README.md「安装与快速启动」，按说明配置微信连接后再启动服务。
+本地演示已结束；未建立任何外部连接，也未修改默认业务数据库。
+exit code: 0
+PASS: offline install, legacy first-run demo, installed offline entry, group/assignee filters, source lookup, temp cleanup, and fixture integrity.

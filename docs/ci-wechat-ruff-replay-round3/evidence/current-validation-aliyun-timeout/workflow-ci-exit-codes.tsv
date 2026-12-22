@@ -1,0 +1,10 @@
+step	exit_code	command
+1	0	python -m pip install --upgrade pip 'setuptools>=77'
+2	0	pip install -e '.[dev]'
+3	0	ruff check .
+4	0	python tools/check_public_tree.py
+5	0	python scripts/smoke_reply_quote_context.py
+6	0	python scripts/replay_quoted_translation.py
+7	0	python scripts/smoke_wechat_group_poll.py
+8	0	python scripts/smoke_wechat_first_try.py
+9	1	python scripts/smoke_wechat_first_run_demo.py

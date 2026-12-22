@@ -1,0 +1,453 @@
+
+=== 建立独立虚拟环境 ===
+工作目录：/tmp/g4w-current-ci-round3-green.9KLCIS/tmp/wechat-first-run-smoke-jb_70rzw/workspace
+命令：["/tmp/g4w-current-ci-round3-green.9KLCIS/venv/bin/python", "-m", "venv", "/tmp/g4w-current-ci-round3-green.9KLCIS/tmp/wechat-first-run-smoke-jb_70rzw/venv"]
+--- 标准输出 ---
+（无输出）
+--- 标准错误 ---
+（无输出）
+退出码：0
+
+=== 按项目 setuptools 配置安装非 editable 项目 ===
+工作目录：/tmp/g4w-current-ci-round3-green.9KLCIS/tmp/wechat-first-run-smoke-jb_70rzw/workspace
+命令：["/tmp/g4w-current-ci-round3-green.9KLCIS/tmp/wechat-first-run-smoke-jb_70rzw/venv/bin/python", "-m", "pip", "install", "--disable-pip-version-check", "--no-input", "/data/factory-workspaces/auto-20261223-wechat-current-ruff-root-repair"]
+--- 标准输出 ---
+Looking in indexes: https://mirrors.cloud.tencent.com/pypi/simple/
+Processing /data/factory-workspaces/auto-20261223-wechat-current-ruff-root-repair
+  Installing build dependencies: started
+  Installing build dependencies: finished with status 'done'
+  Getting requirements to build wheel: started
+  Getting requirements to build wheel: finished with status 'done'
+  Preparing metadata (pyproject.toml): started
+  Preparing metadata (pyproject.toml): finished with status 'done'
+Collecting numpy>=1.26 (from generic-wechat-agent==2.0.0)
+  Downloading https://mirrors.cloud.tencent.com/pypi/packages/99/61/522b973ba38987b22a4a71beaed2ea6ac9fd4f687baaa2bc9a45100625e0/numpy-2.5.5-cp312-cp312-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl (15.7 MB)
+     ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 15.7/15.7 MB 25.6 MB/s eta 0:00:00
+Collecting requests>=2.31 (from generic-wechat-agent==2.0.0)
+  Downloading https://mirrors.cloud.tencent.com/pypi/packages/a0/f4/c67b0b3f1b9245e8d266f0f112c500d50e5b4e83cb6f3b71b6528104182a/requests-2.34.2-py3-none-any.whl (73 kB)
+     ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 73.1/73.1 kB 1.4 MB/s eta 0:00:00
+Collecting fastapi<0.116,>=0.115 (from generic-wechat-agent==2.0.0)
+  Downloading https://mirrors.cloud.tencent.com/pypi/packages/53/50/b1222562c6d270fea83e9c9075b8e8600b8479150a18e4516a6138b980d1/fastapi-0.115.14-py3-none-any.whl (95 kB)
+     ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 95.5/95.5 kB 11.3 MB/s eta 0:00:00
+Collecting uvicorn>=0.30 (from uvicorn[standard]>=0.30->generic-wechat-agent==2.0.0)
+  Downloading https://mirrors.cloud.tencent.com/pypi/packages/0c/91/6f86d2781c752382f77f9b7f1dbbbaafd5172e9cc7b36a9804f99a0d9007/uvicorn-0.58.0-py3-none-any.whl (89 kB)
+     ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 89.6/89.6 kB 2.7 MB/s eta 0:00:00
+Collecting cryptography>=41 (from generic-wechat-agent==2.0.0)
+  Downloading https://mirrors.cloud.tencent.com/pypi/packages/fa/c2/26ca25185c0c1c42b6fbb1ec514c6fdf139be1d791c9071fd36d88987503/cryptography-51.0.1-cp311-abi3-manylinux_2_34_x86_64.whl (4.9 MB)
+     ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 4.9/4.9 MB 34.5 MB/s eta 0:00:00
+Collecting qrcode>=7.4 (from generic-wechat-agent==2.0.0)
+  Downloading https://mirrors.cloud.tencent.com/pypi/packages/cb/3b/1d8a6af6db744ba52478a23957c081691a16276bd81543abf99635b64ad1/qrcode-8.3.1-py3-none-any.whl (68 kB)
+     ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 68.6/68.6 kB 5.1 MB/s eta 0:00:00
+Collecting cffi>=2.0.0 (from cryptography>=41->generic-wechat-agent==2.0.0)
+  Downloading https://mirrors.cloud.tencent.com/pypi/packages/b1/db/dceb9dd5b231e1da801793f8acc9f3c52a7e1afe40bb1aae37e02b0faad5/cffi-2.1.1-cp312-cp312-manylinux2014_x86_64.manylinux_2_17_x86_64.whl (221 kB)
+     ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 221.8/221.8 kB 3.0 MB/s eta 0:00:00
+Collecting starlette<0.47.0,>=0.40.0 (from fastapi<0.116,>=0.115->generic-wechat-agent==2.0.0)
+  Downloading https://mirrors.cloud.tencent.com/pypi/packages/8b/0c/9d30a4ebeb6db2b25a841afbb80f6ef9a854fc3b41be131d249a977b4959/starlette-0.46.2-py3-none-any.whl (72 kB)
+     ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 72.0/72.0 kB 5.4 MB/s eta 0:00:00
+Collecting pydantic!=1.8,!=1.8.1,!=2.0.0,!=2.0.1,!=2.1.0,<3.0.0,>=1.7.4 (from fastapi<0.116,>=0.115->generic-wechat-agent==2.0.0)
+  Downloading https://mirrors.cloud.tencent.com/pypi/packages/8a/8c/824a686c4ba815ddb0722f9e66272088bccd4e1ae1d2f7015375e4a4fc7f/pydantic-2.14.4-py3-none-any.whl (494 kB)
+     ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 494.9/494.9 kB 7.4 MB/s eta 0:00:00
+Collecting typing-extensions>=4.8.0 (from fastapi<0.116,>=0.115->generic-wechat-agent==2.0.0)
+  Downloading https://mirrors.cloud.tencent.com/pypi/packages/49/d3/b8441a820a491ddfc024b0b0cf0393375b75ea13866d9c66727e54c2fc80/typing_extensions-4.16.0-py3-none-any.whl (45 kB)
+     ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 45.6/45.6 kB 7.0 MB/s eta 0:00:00
+Collecting charset_normalizer<4,>=2 (from requests>=2.31->generic-wechat-agent==2.0.0)
+  Downloading https://mirrors.cloud.tencent.com/pypi/packages/67/92/6db11254f4009dd980e17473a0ee4a4b54945df4d8346af4bef8999ab85a/charset_normalizer-3.5.3-cp312-cp312-manylinux1_x86_64.manylinux_2_28_x86_64.manylinux_2_5_x86_64.whl (257 kB)
+     ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 257.1/257.1 kB 6.2 MB/s eta 0:00:00
+Collecting idna<4,>=2.5 (from requests>=2.31->generic-wechat-agent==2.0.0)
+  Downloading https://mirrors.cloud.tencent.com/pypi/packages/30/a7/caf58945e4b58d65a2e1600a58874c054186ed409c4ea39de423a0862dcb/idna-3.22-py3-none-any.whl (70 kB)
+     ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 70.7/70.7 kB 6.0 MB/s eta 0:00:00
+Collecting urllib3<3,>=1.26 (from requests>=2.31->generic-wechat-agent==2.0.0)
+  Downloading https://mirrors.cloud.tencent.com/pypi/packages/2a/6c/4df62db7d535c9b55abf7dfc92f86f15234eb82f7f45ce9ffc2be9f70743/urllib3-2.8.1-py3-none-any.whl (137 kB)
+     ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 137.4/137.4 kB 2.4 MB/s eta 0:00:00
+Collecting certifi>=2023.5.7 (from requests>=2.31->generic-wechat-agent==2.0.0)
+  Downloading https://mirrors.cloud.tencent.com/pypi/packages/6d/39/5eec3296860b94ac20bb8ed807725b88f6adfab3f343df592afd975f5f86/certifi-2026.11.20-py3-none-any.whl (127 kB)
+     ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 127.9/127.9 kB 15.7 MB/s eta 0:00:00
+Collecting click>=7.0 (from uvicorn>=0.30->uvicorn[standard]>=0.30->generic-wechat-agent==2.0.0)
+  Downloading https://mirrors.cloud.tencent.com/pypi/packages/31/7d/164b7ffc8624fe9efb4221bf9af485d5c1e41b9ae118045d2b6dc5457d8b/click-8.5.1-py3-none-any.whl (126 kB)
+     ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 126.2/126.2 kB 8.7 MB/s eta 0:00:00
+Collecting h11>=0.8 (from uvicorn>=0.30->uvicorn[standard]>=0.30->generic-wechat-agent==2.0.0)
+  Downloading https://mirrors.cloud.tencent.com/pypi/packages/04/4b/29cac41a4d98d144bf5f6d33995617b185d14b22401f75ca86f384e87ff1/h11-0.16.0-py3-none-any.whl (37 kB)
+Collecting httptools>=0.8.0 (from uvicorn[standard]>=0.30->generic-wechat-agent==2.0.0)
+  Downloading https://mirrors.cloud.tencent.com/pypi/packages/85/3f/642113e9882f53158ecddf58003d25f18ded2c210ed23bf6eb663d4d51c3/httptools-0.9.0-cp312-cp312-manylinux1_x86_64.manylinux_2_28_x86_64.manylinux_2_5_x86_64.whl (552 kB)
+     ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 552.8/552.8 kB 11.8 MB/s eta 0:00:00
+Collecting python-dotenv>=0.13 (from uvicorn[standard]>=0.30->generic-wechat-agent==2.0.0)
+  Downloading https://mirrors.cloud.tencent.com/pypi/packages/60/d1/38f3a3405989a89ac18390803e70c6ad7c7760da4f9b83cbeca0c44a0c72/python_dotenv-1.2.4-py3-none-any.whl (23 kB)
+Collecting pyyaml>=5.1 (from uvicorn[standard]>=0.30->generic-wechat-agent==2.0.0)
+  Downloading https://mirrors.cloud.tencent.com/pypi/packages/04/ab/fceba584a2f90d2a598200c932c94f1c2ce6f01290a0b0a4971097e46004/pyyaml-6.0.5-cp312-cp312-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl (848 kB)
+     ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 848.8/848.8 kB 47.9 MB/s eta 0:00:00
+Collecting uvloop>=0.15.1 (from uvicorn[standard]>=0.30->generic-wechat-agent==2.0.0)
+  Downloading https://mirrors.cloud.tencent.com/pypi/packages/73/a6/9095927cadc099ad7d101027e3a0a02e919d5c6a51ded17a8df5f857c828/uvloop-0.24.0-cp312-cp312-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl (4.5 MB)
+     ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 4.5/4.5 MB 23.6 MB/s eta 0:00:00
+Collecting watchfiles>=0.20 (from uvicorn[standard]>=0.30->generic-wechat-agent==2.0.0)
+  Downloading https://mirrors.cloud.tencent.com/pypi/packages/8a/cf/e3ad894ed5909a7c44b0707e89bc25d19a3d78b3a7aec846119443b6ae56/watchfiles-1.3.0-cp310-abi3-manylinux_2_17_x86_64.manylinux2014_x86_64.whl (458 kB)
+     ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 458.4/458.4 kB 7.4 MB/s eta 0:00:00
+Collecting websockets>=13.0 (from uvicorn[standard]>=0.30->generic-wechat-agent==2.0.0)
+  Downloading https://mirrors.cloud.tencent.com/pypi/packages/cb/18/6229d6583031ca81d092a0cd887a13a57b402fb555acc323d39b45967eb7/websockets-17.4-cp312-cp312-manylinux1_x86_64.manylinux_2_28_x86_64.manylinux_2_5_x86_64.whl (226 kB)
+     ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 226.3/226.3 kB 14.4 MB/s eta 0:00:00
+Collecting pycparser (from cffi>=2.0.0->cryptography>=41->generic-wechat-agent==2.0.0)
+  Downloading https://mirrors.cloud.tencent.com/pypi/packages/b6/ae/315bbeee126a769cbde43cf4908acb4b40408d8bf8bbf334dd7368d8dadf/pycparser-3.12-py3-none-any.whl (62 kB)
+     ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 62.6/62.6 kB 9.2 MB/s eta 0:00:00
+Collecting annotated-types>=0.6.0 (from pydantic!=1.8,!=1.8.1,!=2.0.0,!=2.0.1,!=2.1.0,<3.0.0,>=1.7.4->fastapi<0.116,>=0.115->generic-wechat-agent==2.0.0)
+  Downloading https://mirrors.cloud.tencent.com/pypi/packages/99/91/8acff4f5e50511b911bbccb72b8628a49c68ce14148cd9f6431094859a90/annotated_types-0.8.0-py3-none-any.whl (13 kB)
+Collecting pydantic-core==2.50.5 (from pydantic!=1.8,!=1.8.1,!=2.0.0,!=2.0.1,!=2.1.0,<3.0.0,>=1.7.4->fastapi<0.116,>=0.115->generic-wechat-agent==2.0.0)
+  Downloading https://mirrors.cloud.tencent.com/pypi/packages/be/5b/897bf2e3cc5f65dc01507d90323c13cab659c0432cc3c70b353e5be40f2f/pydantic_core-2.50.5-cp312-cp312-manylinux2014_x86_64.manylinux_2_17_x86_64.whl (2.3 MB)
+     ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 2.3/2.3 MB 23.8 MB/s eta 0:00:00
+Collecting typing-inspection>=0.4.4 (from pydantic!=1.8,!=1.8.1,!=2.0.0,!=2.0.1,!=2.1.0,<3.0.0,>=1.7.4->fastapi<0.116,>=0.115->generic-wechat-agent==2.0.0)
+  Downloading https://mirrors.cloud.tencent.com/pypi/packages/de/0c/ea2544850a7c135e15033a5c7a8e7211136184b7ae63e2239d557c2b3019/typing_inspection-0.4.5-py3-none-any.whl (14 kB)
+Collecting anyio<5,>=3.6.2 (from starlette<0.47.0,>=0.40.0->fastapi<0.116,>=0.115->generic-wechat-agent==2.0.0)
+  Downloading https://mirrors.cloud.tencent.com/pypi/packages/a9/16/7757fb84c819accc7d7e9af5291b261e4abb8627ee040f99e7d35ef2457a/anyio-4.16.0-py3-none-any.whl (134 kB)
+     ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 134.5/134.5 kB 1.9 MB/s eta 0:00:00
+Building wheels for collected packages: generic-wechat-agent
+  Building wheel for generic-wechat-agent (pyproject.toml): started
+  Building wheel for generic-wechat-agent (pyproject.toml): finished with status 'done'
+  Created wheel for generic-wechat-agent: filename=generic_wechat_agent-2.0.0-py3-none-any.whl size=2907137 sha256=19800fffcf58806ad2d99effe4b2c5aaa61540432b6c4aec14e5a1830b9db890
+  Stored in directory: /tmp/g4w-current-ci-round3-green.9KLCIS/tmp/wechat-first-run-smoke-jb_70rzw/pip-cache/wheels/0b/c9/9d/0d2bcc81a9f197950c534e31f42881bc7e0092943c99ac98eb
+Successfully built generic-wechat-agent
+Installing collected packages: websockets, uvloop, urllib3, typing-extensions, qrcode, pyyaml, python-dotenv, pycparser, numpy, idna, httptools, h11, click, charset_normalizer, certifi, annotated-types, uvicorn, typing-inspection, requests, pydantic-core, cffi, anyio, watchfiles, starlette, pydantic, cryptography, fastapi, generic-wechat-agent
+Successfully installed annotated-types-0.8.0 anyio-4.16.0 certifi-2026.11.20 cffi-2.1.1 charset_normalizer-3.5.3 click-8.5.1 cryptography-51.0.1 fastapi-0.115.14 generic-wechat-agent-2.0.0 h11-0.16.0 httptools-0.9.0 idna-3.22 numpy-2.5.5 pycparser-3.12 pydantic-2.14.4 pydantic-core-2.50.5 python-dotenv-1.2.4 pyyaml-6.0.5 qrcode-8.3.1 requests-2.34.2 starlette-0.46.2 typing-extensions-4.16.0 typing-inspection-0.4.5 urllib3-2.8.1 uvicorn-0.58.0 uvloop-0.24.0 watchfiles-1.3.0 websockets-17.4
+--- 标准错误 ---
+（无输出）
+退出码：0
+
+=== 通过 venv 安装包预检导入位置 ===
+工作目录：/tmp/g4w-current-ci-round3-green.9KLCIS/tmp/wechat-first-run-smoke-jb_70rzw/workspace
+命令：["/tmp/g4w-current-ci-round3-green.9KLCIS/tmp/wechat-first-run-smoke-jb_70rzw/venv/bin/python", "-c", "from pathlib import Path\nimport sys, sysconfig\nimport G4W.wechat.group_digest as digest\nimport generic_wechat_agent.conversation_todos as todos\nsite_packages = Path(sysconfig.get_paths()['purelib']).resolve()\nassert sys.prefix != sys.base_prefix, '未使用独立虚拟环境'\nfor module in (digest, todos):\n    source = Path(module.__file__).resolve()\n    assert source.is_relative_to(site_packages), f'{module.__name__}: {source}'\n    print(f'{module.__name__} → {source}')\n"]
+--- 标准输出 ---
+G4W.wechat.group_digest → /tmp/g4w-current-ci-round3-green.9KLCIS/tmp/wechat-first-run-smoke-jb_70rzw/venv/lib/python3.12/site-packages/G4W/wechat/group_digest.py
+generic_wechat_agent.conversation_todos → /tmp/g4w-current-ci-round3-green.9KLCIS/tmp/wechat-first-run-smoke-jb_70rzw/venv/lib/python3.12/site-packages/generic_wechat_agent/conversation_todos.py
+--- 标准错误 ---
+（无输出）
+退出码：0
+
+=== 从临时工作目录运行首次体验演示（第 1 次，同一工作区） ===
+工作目录：/tmp/g4w-current-ci-round3-green.9KLCIS/tmp/wechat-first-run-smoke-jb_70rzw/workspace
+命令：["/tmp/g4w-current-ci-round3-green.9KLCIS/tmp/wechat-first-run-smoke-jb_70rzw/venv/bin/python", "/tmp/g4w-current-ci-round3-green.9KLCIS/tmp/wechat-first-run-smoke-jb_70rzw/staging/scripts/demo_group_todos.py", "--workspace", "/tmp/g4w-current-ci-round3-green.9KLCIS/tmp/wechat-first-run-smoke-jb_70rzw/workspace"]
+--- 标准输出 ---
+群聊待办首次体验｜合成数据，仅本机回放
+安全边界：不读取真实聊天、不登录微信、不向真实群聊发消息。
+隔离工作区：/tmp/g4w-current-ci-round3-green.9KLCIS/tmp/wechat-first-run-smoke-jb_70rzw/workspace
+
+合成群聊输入：
+[2026-12-18 08:00] synthetic-member-a：讨论：今天只核对演示环境里的准备事项，不代表任何线上发布状态。
+[2026-12-18 09:00] synthetic-member-b：行动项：整理支付迁移检查表。负责人：合成负责人甲。期限：明天。
+[2026-12-18 10:00] synthetic-member-a：行动项：复核数据回滚步骤。负责人：合成负责人乙。期限：后天。
+[2026-12-18 11:00] synthetic-member-b：补充：检查表要保留版本号和复核状态，方便后续成员交接。
+[2026-12-18 13:00] synthetic-member-c：行动项：提交灰度验收记录。负责人：合成负责人甲。期限：大后天。
+[2026-12-18 14:00] synthetic-member-a：确认：验收记录提交后，仍要回看来源消息及相邻上下文。
+[2026-12-19 09:00] synthetic-member-b：行动项：整理日期范围外的演示备注。负责人：合成负责人甲。期限：明天。
+
+本次实际筛选与输出参数：
+- 日期范围：2026-12-18 至 2026-12-18
+- 负责人筛选：姓名:合成负责人甲
+- 来源回查：2
+- Markdown 导出：/tmp/g4w-current-ci-round3-green.9KLCIS/tmp/wechat-first-run-smoke-jb_70rzw/workspace/runs/demo-outputs/群聊待办清单.md
+
+接下来调用现有 demo_wechat_actions.py，由正式群摘要链路处理并输出待办、来源和回查：
+$ /tmp/g4w-current-ci-round3-green.9KLCIS/tmp/wechat-first-run-smoke-jb_70rzw/venv/bin/python /tmp/g4w-current-ci-round3-green.9KLCIS/tmp/wechat-first-run-smoke-jb_70rzw/staging/scripts/demo_wechat_actions.py --workspace /tmp/g4w-current-ci-round3-green.9KLCIS/tmp/wechat-first-run-smoke-jb_70rzw/workspace --input /tmp/g4w-current-ci-round3-green.9KLCIS/tmp/wechat-first-run-smoke-jb_70rzw/staging/examples/group_todo_demo/messages.json --start-date 2026-12-18 --end-date 2026-12-18 --owner '姓名:合成负责人甲' --lookup-number 2 --export-markdown '/tmp/g4w-current-ci-round3-green.9KLCIS/tmp/wechat-first-run-smoke-jb_70rzw/workspace/runs/demo-outputs/群聊待办清单.md'
+
+本地微信待办试用（仅连接本机接收端；未登录或发送到真实微信）
+说明：所有消息均在本机回放；待办摘要由正式 /群摘要 命令及现有待办处理链路生成。普通消息离线应答使用演示后端。不会连接真实微信、调用外部模型或读取生产凭据；本地接收成功不代表微信平台投递成功。
+
+原始消息：
+
+[first-run-context-001] synthetic-member-a
+讨论：今天只核对演示环境里的准备事项，不代表任何线上发布状态。
+
+[first-run-action-002] synthetic-member-b
+行动项：整理支付迁移检查表。负责人：合成负责人甲。期限：明天。
+
+[first-run-action-003] synthetic-member-a
+行动项：复核数据回滚步骤。负责人：合成负责人乙。期限：后天。
+
+[first-run-context-004] synthetic-member-b
+补充：检查表要保留版本号和复核状态，方便后续成员交接。
+
+[first-run-action-005] synthetic-member-c
+行动项：提交灰度验收记录。负责人：合成负责人甲。期限：大后天。
+
+[first-run-context-006] synthetic-member-a
+确认：验收记录提交后，仍要回看来源消息及相邻上下文。
+
+[first-run-action-outside-date-007] synthetic-member-b
+行动项：整理日期范围外的演示备注。负责人：合成负责人甲。期限：明天。
+
+正式摘要命令：/群摘要 2026-12-18 2026-12-18 负责人 姓名:合成负责人甲
+正式来源回查命令：/群摘要 2026-12-18 2026-12-18 负责人 姓名:合成负责人甲 回查 2
+
+实际发送内容（按本机 /sendmessage 捕获顺序）：
+
+--- 发送 1 ---
+这是普通群消息的离线验证回复
+
+--- 发送 2 ---
+这是普通群消息的离线验证回复
+
+--- 发送 3 ---
+这是普通群消息的离线验证回复
+
+--- 发送 4 ---
+这是普通群消息的离线验证回复
+
+--- 发送 5 ---
+这是普通群消息的离线验证回复
+
+--- 发送 6 ---
+这是普通群消息的离线验证回复
+
+--- 发送 7 ---
+这是普通群消息的离线验证回复
+
+--- 发送 8 ---
+# 群聊待办：2026-12-18
+
+- 群 ID：`first-run-synthetic-group`
+- 负责人筛选：姓名:合成负责人甲
+- 日期时区：Asia/Shanghai；相对日期以原消息时间为准，不补充具体时刻。
+- 仅按负责人原文姓名精确匹配，无法确认成员身份或排除同名；建议明确填写平台成员 ID。
+- 匹配待办：2 条
+- 未分配事项：0 条；未归给任何成员，可不带负责人条件查看详情。
+- 身份待确认：3 条；包含同名或缺少可靠姓名映射的事项，不擅自归给提问者。
+
+## 待办事项
+
+- 整理支付迁移检查表；负责人：合成负责人甲；期限：明天（2026-12-19）（来源：2026-12-18 09:00:00 · synthetic-member-b · 消息 ID：`first-run-action-002`）
+  原文证据：
+  > 行动项：整理支付迁移检查表。负责人：合成负责人甲。期限：明天。
+  回查编号：1
+- 提交灰度验收记录；负责人：合成负责人甲；期限：大后天（2026-12-21）（来源：2026-12-18 13:00:00 · synthetic-member-c · 消息 ID：`first-run-action-005`）
+  原文证据：
+  > 行动项：提交灰度验收记录。负责人：合成负责人甲。期限：大后天。
+  回查编号：2
+📄 Markdown 导出路径：/tmp/g4w-current-ci-round3-green.9KLCIS/tmp/wechat-first-run-smoke-jb_70rzw/workspace/runs/run-i32mgdgr/state/group-digests/first-run-synthetic-group-b1c2ed148c-5f0d13f635-2026-12-18-2026-12-18-20261222-154324-177369.md
+
+--- 发送 9 ---
+# 群聊待办来源回查：2026-12-18
+
+- 群 ID：`first-run-synthetic-group`
+- 待办编号：2
+- 负责人筛选：姓名:合成负责人甲
+- 待办事项：提交灰度验收记录；负责人：合成负责人甲；期限：大后天（2026-12-21）
+- 来源：2026-12-18 13:00:00 · synthetic-member-c · 消息 ID：`first-run-action-005`
+
+## 原始消息
+
+### 待办事项：提交灰度验收记录；负责人：合成负责人甲；期限：大后天（2026-12-21）
+
+#### 2026-12-18 13:00:00 · synthetic-member-c · 消息 ID：`first-run-action-005`
+
+> 行动项：提交灰度验收记录。负责人：合成负责人甲。期限：大后天。
+
+## 相邻消息上下文
+
+### 上一条 · 2026-12-18 11:00:00 · synthetic-member-b · 消息 ID：`first-run-context-004`
+
+> 补充：检查表要保留版本号和复核状态，方便后续成员交接。
+
+### 下一条 · 2026-12-18 14:00:00 · synthetic-member-a · 消息 ID：`first-run-context-006`
+
+> 确认：验收记录提交后，仍要回看来源消息及相邻上下文。
+
+待办来源回查结果：
+# 群聊待办来源回查：2026-12-18
+
+- 群 ID：`first-run-synthetic-group`
+- 待办编号：2
+- 负责人筛选：姓名:合成负责人甲
+- 待办事项：提交灰度验收记录；负责人：合成负责人甲；期限：大后天（2026-12-21）
+- 来源：2026-12-18 13:00:00 · synthetic-member-c · 消息 ID：`first-run-action-005`
+
+## 原始消息
+
+### 待办事项：提交灰度验收记录；负责人：合成负责人甲；期限：大后天（2026-12-21）
+
+#### 2026-12-18 13:00:00 · synthetic-member-c · 消息 ID：`first-run-action-005`
+
+> 行动项：提交灰度验收记录。负责人：合成负责人甲。期限：大后天。
+
+## 相邻消息上下文
+
+### 上一条 · 2026-12-18 11:00:00 · synthetic-member-b · 消息 ID：`first-run-context-004`
+
+> 补充：检查表要保留版本号和复核状态，方便后续成员交接。
+
+### 下一条 · 2026-12-18 14:00:00 · synthetic-member-a · 消息 ID：`first-run-context-006`
+
+> 确认：验收记录提交后，仍要回看来源消息及相邻上下文。
+
+Markdown 待办清单已导出到：/tmp/g4w-current-ci-round3-green.9KLCIS/tmp/wechat-first-run-smoke-jb_70rzw/workspace/runs/demo-outputs/群聊待办清单.md（2 条）
+仅保存到本地，未自动转发；本地回放与导出成功不代表微信平台接受投递或用户端可见。
+
+回放完成：群聊待办摘要、筛选与已启用的回查和导出均已在本机执行。
+--- 标准错误 ---
+（无输出）
+退出码：0
+Markdown 清单：/tmp/g4w-current-ci-round3-green.9KLCIS/tmp/wechat-first-run-smoke-jb_70rzw/workspace/runs/demo-outputs/群聊待办清单.md
+Markdown 清单项数：2
+体验核验通过：正式回放、负责人和日期筛选、编号 2 原文与相邻消息回查。
+
+=== 从临时工作目录运行首次体验演示（第 2 次，同一工作区） ===
+工作目录：/tmp/g4w-current-ci-round3-green.9KLCIS/tmp/wechat-first-run-smoke-jb_70rzw/workspace
+命令：["/tmp/g4w-current-ci-round3-green.9KLCIS/tmp/wechat-first-run-smoke-jb_70rzw/venv/bin/python", "/tmp/g4w-current-ci-round3-green.9KLCIS/tmp/wechat-first-run-smoke-jb_70rzw/staging/scripts/demo_group_todos.py", "--workspace", "/tmp/g4w-current-ci-round3-green.9KLCIS/tmp/wechat-first-run-smoke-jb_70rzw/workspace"]
+--- 标准输出 ---
+群聊待办首次体验｜合成数据，仅本机回放
+安全边界：不读取真实聊天、不登录微信、不向真实群聊发消息。
+隔离工作区：/tmp/g4w-current-ci-round3-green.9KLCIS/tmp/wechat-first-run-smoke-jb_70rzw/workspace
+
+合成群聊输入：
+[2026-12-18 08:00] synthetic-member-a：讨论：今天只核对演示环境里的准备事项，不代表任何线上发布状态。
+[2026-12-18 09:00] synthetic-member-b：行动项：整理支付迁移检查表。负责人：合成负责人甲。期限：明天。
+[2026-12-18 10:00] synthetic-member-a：行动项：复核数据回滚步骤。负责人：合成负责人乙。期限：后天。
+[2026-12-18 11:00] synthetic-member-b：补充：检查表要保留版本号和复核状态，方便后续成员交接。
+[2026-12-18 13:00] synthetic-member-c：行动项：提交灰度验收记录。负责人：合成负责人甲。期限：大后天。
+[2026-12-18 14:00] synthetic-member-a：确认：验收记录提交后，仍要回看来源消息及相邻上下文。
+[2026-12-19 09:00] synthetic-member-b：行动项：整理日期范围外的演示备注。负责人：合成负责人甲。期限：明天。
+
+本次实际筛选与输出参数：
+- 日期范围：2026-12-18 至 2026-12-18
+- 负责人筛选：姓名:合成负责人甲
+- 来源回查：2
+- Markdown 导出：/tmp/g4w-current-ci-round3-green.9KLCIS/tmp/wechat-first-run-smoke-jb_70rzw/workspace/runs/demo-outputs/群聊待办清单.md
+
+接下来调用现有 demo_wechat_actions.py，由正式群摘要链路处理并输出待办、来源和回查：
+$ /tmp/g4w-current-ci-round3-green.9KLCIS/tmp/wechat-first-run-smoke-jb_70rzw/venv/bin/python /tmp/g4w-current-ci-round3-green.9KLCIS/tmp/wechat-first-run-smoke-jb_70rzw/staging/scripts/demo_wechat_actions.py --workspace /tmp/g4w-current-ci-round3-green.9KLCIS/tmp/wechat-first-run-smoke-jb_70rzw/workspace --input /tmp/g4w-current-ci-round3-green.9KLCIS/tmp/wechat-first-run-smoke-jb_70rzw/staging/examples/group_todo_demo/messages.json --start-date 2026-12-18 --end-date 2026-12-18 --owner '姓名:合成负责人甲' --lookup-number 2 --export-markdown '/tmp/g4w-current-ci-round3-green.9KLCIS/tmp/wechat-first-run-smoke-jb_70rzw/workspace/runs/demo-outputs/群聊待办清单.md'
+
+本地微信待办试用（仅连接本机接收端；未登录或发送到真实微信）
+说明：所有消息均在本机回放；待办摘要由正式 /群摘要 命令及现有待办处理链路生成。普通消息离线应答使用演示后端。不会连接真实微信、调用外部模型或读取生产凭据；本地接收成功不代表微信平台投递成功。
+
+原始消息：
+
+[first-run-context-001] synthetic-member-a
+讨论：今天只核对演示环境里的准备事项，不代表任何线上发布状态。
+
+[first-run-action-002] synthetic-member-b
+行动项：整理支付迁移检查表。负责人：合成负责人甲。期限：明天。
+
+[first-run-action-003] synthetic-member-a
+行动项：复核数据回滚步骤。负责人：合成负责人乙。期限：后天。
+
+[first-run-context-004] synthetic-member-b
+补充：检查表要保留版本号和复核状态，方便后续成员交接。
+
+[first-run-action-005] synthetic-member-c
+行动项：提交灰度验收记录。负责人：合成负责人甲。期限：大后天。
+
+[first-run-context-006] synthetic-member-a
+确认：验收记录提交后，仍要回看来源消息及相邻上下文。
+
+[first-run-action-outside-date-007] synthetic-member-b
+行动项：整理日期范围外的演示备注。负责人：合成负责人甲。期限：明天。
+
+正式摘要命令：/群摘要 2026-12-18 2026-12-18 负责人 姓名:合成负责人甲
+正式来源回查命令：/群摘要 2026-12-18 2026-12-18 负责人 姓名:合成负责人甲 回查 2
+
+实际发送内容（按本机 /sendmessage 捕获顺序）：
+
+--- 发送 1 ---
+这是普通群消息的离线验证回复
+
+--- 发送 2 ---
+这是普通群消息的离线验证回复
+
+--- 发送 3 ---
+这是普通群消息的离线验证回复
+
+--- 发送 4 ---
+这是普通群消息的离线验证回复
+
+--- 发送 5 ---
+这是普通群消息的离线验证回复
+
+--- 发送 6 ---
+这是普通群消息的离线验证回复
+
+--- 发送 7 ---
+这是普通群消息的离线验证回复
+
+--- 发送 8 ---
+# 群聊待办：2026-12-18
+
+- 群 ID：`first-run-synthetic-group`
+- 负责人筛选：姓名:合成负责人甲
+- 日期时区：Asia/Shanghai；相对日期以原消息时间为准，不补充具体时刻。
+- 仅按负责人原文姓名精确匹配，无法确认成员身份或排除同名；建议明确填写平台成员 ID。
+- 匹配待办：2 条
+- 未分配事项：0 条；未归给任何成员，可不带负责人条件查看详情。
+- 身份待确认：3 条；包含同名或缺少可靠姓名映射的事项，不擅自归给提问者。
+
+## 待办事项
+
+- 整理支付迁移检查表；负责人：合成负责人甲；期限：明天（2026-12-19）（来源：2026-12-18 09:00:00 · synthetic-member-b · 消息 ID：`first-run-action-002`）
+  原文证据：
+  > 行动项：整理支付迁移检查表。负责人：合成负责人甲。期限：明天。
+  回查编号：1
+- 提交灰度验收记录；负责人：合成负责人甲；期限：大后天（2026-12-21）（来源：2026-12-18 13:00:00 · synthetic-member-c · 消息 ID：`first-run-action-005`）
+  原文证据：
+  > 行动项：提交灰度验收记录。负责人：合成负责人甲。期限：大后天。
+  回查编号：2
+📄 Markdown 导出路径：/tmp/g4w-current-ci-round3-green.9KLCIS/tmp/wechat-first-run-smoke-jb_70rzw/workspace/runs/run-y1qljctz/state/group-digests/first-run-synthetic-group-b1c2ed148c-5f0d13f635-2026-12-18-2026-12-18-20261222-154335-493340.md
+
+--- 发送 9 ---
+# 群聊待办来源回查：2026-12-18
+
+- 群 ID：`first-run-synthetic-group`
+- 待办编号：2
+- 负责人筛选：姓名:合成负责人甲
+- 待办事项：提交灰度验收记录；负责人：合成负责人甲；期限：大后天（2026-12-21）
+- 来源：2026-12-18 13:00:00 · synthetic-member-c · 消息 ID：`first-run-action-005`
+
+## 原始消息
+
+### 待办事项：提交灰度验收记录；负责人：合成负责人甲；期限：大后天（2026-12-21）
+
+#### 2026-12-18 13:00:00 · synthetic-member-c · 消息 ID：`first-run-action-005`
+
+> 行动项：提交灰度验收记录。负责人：合成负责人甲。期限：大后天。
+
+## 相邻消息上下文
+
+### 上一条 · 2026-12-18 11:00:00 · synthetic-member-b · 消息 ID：`first-run-context-004`
+
+> 补充：检查表要保留版本号和复核状态，方便后续成员交接。
+
+### 下一条 · 2026-12-18 14:00:00 · synthetic-member-a · 消息 ID：`first-run-context-006`
+
+> 确认：验收记录提交后，仍要回看来源消息及相邻上下文。
+
+待办来源回查结果：
+# 群聊待办来源回查：2026-12-18
+
+- 群 ID：`first-run-synthetic-group`
+- 待办编号：2
+- 负责人筛选：姓名:合成负责人甲
+- 待办事项：提交灰度验收记录；负责人：合成负责人甲；期限：大后天（2026-12-21）
+- 来源：2026-12-18 13:00:00 · synthetic-member-c · 消息 ID：`first-run-action-005`
+
+## 原始消息
+
+### 待办事项：提交灰度验收记录；负责人：合成负责人甲；期限：大后天（2026-12-21）
+
+#### 2026-12-18 13:00:00 · synthetic-member-c · 消息 ID：`first-run-action-005`
+
+> 行动项：提交灰度验收记录。负责人：合成负责人甲。期限：大后天。
+
+## 相邻消息上下文
+
+### 上一条 · 2026-12-18 11:00:00 · synthetic-member-b · 消息 ID：`first-run-context-004`
+
+> 补充：检查表要保留版本号和复核状态，方便后续成员交接。
+
+### 下一条 · 2026-12-18 14:00:00 · synthetic-member-a · 消息 ID：`first-run-context-006`
+
+> 确认：验收记录提交后，仍要回看来源消息及相邻上下文。
+
+Markdown 待办清单已导出到：/tmp/g4w-current-ci-round3-green.9KLCIS/tmp/wechat-first-run-smoke-jb_70rzw/workspace/runs/demo-outputs/群聊待办清单.md（2 条）
+仅保存到本地，未自动转发；本地回放与导出成功不代表微信平台接受投递或用户端可见。
+
+回放完成：群聊待办摘要、筛选与已启用的回查和导出均已在本机执行。
+--- 标准错误 ---
+（无输出）
+退出码：0
+Markdown 清单：/tmp/g4w-current-ci-round3-green.9KLCIS/tmp/wechat-first-run-smoke-jb_70rzw/workspace/runs/demo-outputs/群聊待办清单.md
+Markdown 清单项数：2
+体验核验通过：正式回放、负责人和日期筛选、编号 2 原文与相邻消息回查。
+PASS：干净 venv 安装与微信群待办首次体验演示冒烟验证通过。

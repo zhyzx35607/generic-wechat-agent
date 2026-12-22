@@ -1,0 +1,430 @@
+{
+  "command": "/查找 会议",
+  "startup": {
+    "command": [
+      "python",
+      "scripts/smoke_wechat_digest.py",
+      "--work-dir",
+      "[临时目录]",
+      "--service",
+      "http://127.0.0.1:[动态端口]"
+    ],
+    "service": "真实 G4WService",
+    "status": "已就绪并正常退出"
+  },
+  "输入记录": [
+    {
+      "消息 ID": "conversation-search-a-older",
+      "会话": "会话 A（合成）",
+      "正文": "SMOKE-CONVERSATION-SEARCH-A-OLDER-31D9：中文关键词「会议」讨论安排，方案链接 https://example.com/会议/方案?from=微信，会议时间 09:15。"
+    },
+    {
+      "消息 ID": "conversation-search-a-newer",
+      "会话": "会话 A（合成）",
+      "正文": "SMOKE-CONVERSATION-SEARCH-A-NEWER-76B2：会议 最新会议安排，记录链接 https://example.com/会议/纪要，确认时间 14:35。"
+    },
+    {
+      "消息 ID": "conversation-search-b-only",
+      "会话": "会话 B（合成）",
+      "正文": "SMOKE-CONVERSATION-SEARCH-B-ISOLATED-4F08：会议 只存在于另一个一对一会话。"
+    },
+    {
+      "消息 ID": "conversation-search-a-command",
+      "会话": "会话 A（合成）",
+      "正文": "/查找 会议"
+    },
+    {
+      "消息 ID": "conversation-context-b-before-search",
+      "会话": "会话 B（合成）",
+      "正文": "/上下文 1"
+    },
+    {
+      "消息 ID": "conversation-context-a-command",
+      "会话": "会话 A（合成）",
+      "正文": "/上下文 1"
+    },
+    {
+      "消息 ID": "conversation-context-b-command",
+      "会话": "会话 B（合成）",
+      "正文": "/上下文 1"
+    },
+    {
+      "消息 ID": "conversation-context-a-invalidated-command",
+      "会话": "会话 A（合成）",
+      "正文": "/上下文 1"
+    },
+    {
+      "消息 ID": "conversation-search-a-repeat-command",
+      "会话": "会话 A（合成）",
+      "正文": "/查找 会议"
+    },
+    {
+      "消息 ID": "conversation-search-b-command",
+      "会话": "会话 B（合成）",
+      "正文": "/查找 会议"
+    },
+    {
+      "消息 ID": "conversation-search-a-no-match-command",
+      "会话": "会话 A（合成）",
+      "正文": "/查找 不存在的离线检索词"
+    }
+  ],
+  "发送请求记录": [
+    {
+      "对应输入": "conversation-search-a-older",
+      "路径": "/ilink/bot/sendmessage",
+      "接收方": "smoke-wechat-search-user-a",
+      "上下文令牌": "[合成令牌已脱敏]",
+      "实际发送文本": "这是普通群消息的离线验证回复",
+      "HTTP 状态": 200,
+      "协议响应": {
+        "ret": 0
+      }
+    },
+    {
+      "对应输入": "conversation-search-a-newer",
+      "路径": "/ilink/bot/sendmessage",
+      "接收方": "smoke-wechat-search-user-a",
+      "上下文令牌": "[合成令牌已脱敏]",
+      "实际发送文本": "这是普通群消息的离线验证回复",
+      "HTTP 状态": 200,
+      "协议响应": {
+        "ret": 0
+      }
+    },
+    {
+      "对应输入": "conversation-search-b-only",
+      "路径": "/ilink/bot/sendmessage",
+      "接收方": "smoke-wechat-search-user-b",
+      "上下文令牌": "[合成令牌已脱敏]",
+      "实际发送文本": "这是普通群消息的离线验证回复",
+      "HTTP 状态": 200,
+      "协议响应": {
+        "ret": 0
+      }
+    },
+    {
+      "对应输入": "conversation-search-a-command",
+      "路径": "/ilink/bot/sendmessage",
+      "接收方": "smoke-wechat-search-user-a",
+      "上下文令牌": "[合成令牌已脱敏]",
+      "实际发送文本": "🔎 当前会话查找结果（按时间倒序）：\n匹配消息：2 条\n仅检索机器人已接收并仍保留的当前会话用户消息，不包含未留存或其他会话内容",
+      "HTTP 状态": 200,
+      "协议响应": {
+        "ret": 0
+      }
+    },
+    {
+      "对应输入": "conversation-search-a-command",
+      "路径": "/ilink/bot/sendmessage",
+      "接收方": "smoke-wechat-search-user-a",
+      "上下文令牌": "[合成令牌已脱敏]",
+      "实际发送文本": "发送 /上下文 <编号> 可展开命中消息的前后文",
+      "HTTP 状态": 200,
+      "协议响应": {
+        "ret": 0
+      }
+    },
+    {
+      "对应输入": "conversation-search-a-command",
+      "路径": "/ilink/bot/sendmessage",
+      "接收方": "smoke-wechat-search-user-a",
+      "上下文令牌": "[合成令牌已脱敏]",
+      "实际发送文本": "[1] [2026-12-18 14:35:00] 你：SMOKE-CONVERSATION-SEARCH-A-NEWER-76B2：会议 最新会议安排，记录链接 https://example.com/会议/纪要，确认时间 14:35",
+      "HTTP 状态": 200,
+      "协议响应": {
+        "ret": 0
+      }
+    },
+    {
+      "对应输入": "conversation-search-a-command",
+      "路径": "/ilink/bot/sendmessage",
+      "接收方": "smoke-wechat-search-user-a",
+      "上下文令牌": "[合成令牌已脱敏]",
+      "实际发送文本": "[2] [2026-12-17 09:15:00] 你：SMOKE-CONVERSATION-SEARCH-A-OLDER-31D9：中文关键词「会议」讨论安排，方案链接 https://example.com/会议/方案?",
+      "HTTP 状态": 200,
+      "协议响应": {
+        "ret": 0
+      }
+    },
+    {
+      "对应输入": "conversation-search-a-command",
+      "路径": "/ilink/bot/sendmessage",
+      "接收方": "smoke-wechat-search-user-a",
+      "上下文令牌": "[合成令牌已脱敏]",
+      "实际发送文本": "from=微信，会议时间 09:15",
+      "HTTP 状态": 200,
+      "协议响应": {
+        "ret": 0
+      }
+    },
+    {
+      "对应输入": "conversation-context-b-before-search",
+      "路径": "/ilink/bot/sendmessage",
+      "接收方": "smoke-wechat-search-user-b",
+      "上下文令牌": "[合成令牌已脱敏]",
+      "实际发送文本": "当前会话没有最近查找结果，请先发送 /查找 <关键词>",
+      "HTTP 状态": 200,
+      "协议响应": {
+        "ret": 0
+      }
+    },
+    {
+      "对应输入": "conversation-context-a-command",
+      "路径": "/ilink/bot/sendmessage",
+      "接收方": "smoke-wechat-search-user-a",
+      "上下文令牌": "[合成令牌已脱敏]",
+      "实际发送文本": "🧩 当前会话查找结果 [1] 的上下文（前后各 2 条）：\n仅展示当前会话已留存、且机器人已接收的消息；不包含其他账号、发送者、群聊或未留存的微信历史",
+      "HTTP 状态": 200,
+      "协议响应": {
+        "ret": 0
+      }
+    },
+    {
+      "对应输入": "conversation-context-a-command",
+      "路径": "/ilink/bot/sendmessage",
+      "接收方": "smoke-wechat-search-user-a",
+      "上下文令牌": "[合成令牌已脱敏]",
+      "实际发送文本": "记录边缘：后文不足 2 条（仅有 1 条）",
+      "HTTP 状态": 200,
+      "协议响应": {
+        "ret": 0
+      }
+    },
+    {
+      "对应输入": "conversation-context-a-command",
+      "路径": "/ilink/bot/sendmessage",
+      "接收方": "smoke-wechat-search-user-a",
+      "上下文令牌": "[合成令牌已脱敏]",
+      "实际发送文本": "[前文] [2026-12-17 09:15:00] 你：SMOKE-CONVERSATION-SEARCH-A-OLDER-31D9：中文关键词「会议」讨论安排，方案链接 https://example.com/会议/方案?",
+      "HTTP 状态": 200,
+      "协议响应": {
+        "ret": 0
+      }
+    },
+    {
+      "对应输入": "conversation-context-a-command",
+      "路径": "/ilink/bot/sendmessage",
+      "接收方": "smoke-wechat-search-user-a",
+      "上下文令牌": "[合成令牌已脱敏]",
+      "实际发送文本": "from=微信，会议时间 09:15",
+      "HTTP 状态": 200,
+      "协议响应": {
+        "ret": 0
+      }
+    },
+    {
+      "对应输入": "conversation-context-a-command",
+      "路径": "/ilink/bot/sendmessage",
+      "接收方": "smoke-wechat-search-user-a",
+      "上下文令牌": "[合成令牌已脱敏]",
+      "实际发送文本": "[前文] [2026-12-22 15:47:32] 助手：这是普通群消息的离线验证回复\n[命中] [2026-12-18 14:35:00] 你：SMOKE-CONVERSATION-SEARCH-A-NEWER-76B2：会议 最新会议安排，记录链接 https://example.com/会议/纪要，确认时间 14:35",
+      "HTTP 状态": 200,
+      "协议响应": {
+        "ret": 0
+      }
+    },
+    {
+      "对应输入": "conversation-context-a-command",
+      "路径": "/ilink/bot/sendmessage",
+      "接收方": "smoke-wechat-search-user-a",
+      "上下文令牌": "[合成令牌已脱敏]",
+      "实际发送文本": "[后文] [2026-12-22 15:47:33] 助手：这是普通群消息的离线验证回复",
+      "HTTP 状态": 200,
+      "协议响应": {
+        "ret": 0
+      }
+    },
+    {
+      "对应输入": "conversation-search-a-repeat-command",
+      "路径": "/ilink/bot/sendmessage",
+      "接收方": "smoke-wechat-search-user-a",
+      "上下文令牌": "[合成令牌已脱敏]",
+      "实际发送文本": "🔎 当前会话查找结果（按时间倒序）：\n匹配消息：2 条\n仅检索机器人已接收并仍保留的当前会话用户消息，不包含未留存或其他会话内容",
+      "HTTP 状态": 200,
+      "协议响应": {
+        "ret": 0
+      }
+    },
+    {
+      "对应输入": "conversation-search-a-repeat-command",
+      "路径": "/ilink/bot/sendmessage",
+      "接收方": "smoke-wechat-search-user-a",
+      "上下文令牌": "[合成令牌已脱敏]",
+      "实际发送文本": "发送 /上下文 <编号> 可展开命中消息的前后文",
+      "HTTP 状态": 200,
+      "协议响应": {
+        "ret": 0
+      }
+    },
+    {
+      "对应输入": "conversation-search-a-repeat-command",
+      "路径": "/ilink/bot/sendmessage",
+      "接收方": "smoke-wechat-search-user-a",
+      "上下文令牌": "[合成令牌已脱敏]",
+      "实际发送文本": "[1] [2026-12-18 14:35:00] 你：SMOKE-CONVERSATION-SEARCH-A-NEWER-76B2：会议 最新会议安排，记录链接 https://example.com/会议/纪要，确认时间 14:35",
+      "HTTP 状态": 200,
+      "协议响应": {
+        "ret": 0
+      }
+    },
+    {
+      "对应输入": "conversation-search-a-repeat-command",
+      "路径": "/ilink/bot/sendmessage",
+      "接收方": "smoke-wechat-search-user-a",
+      "上下文令牌": "[合成令牌已脱敏]",
+      "实际发送文本": "[2] [2026-12-17 09:15:00] 你：SMOKE-CONVERSATION-SEARCH-A-OLDER-31D9：中文关键词「会议」讨论安排，方案链接 https://example.com/会议/方案?",
+      "HTTP 状态": 200,
+      "协议响应": {
+        "ret": 0
+      }
+    },
+    {
+      "对应输入": "conversation-search-a-repeat-command",
+      "路径": "/ilink/bot/sendmessage",
+      "接收方": "smoke-wechat-search-user-a",
+      "上下文令牌": "[合成令牌已脱敏]",
+      "实际发送文本": "from=微信，会议时间 09:15",
+      "HTTP 状态": 200,
+      "协议响应": {
+        "ret": 0
+      }
+    },
+    {
+      "对应输入": "conversation-search-b-command",
+      "路径": "/ilink/bot/sendmessage",
+      "接收方": "smoke-wechat-search-user-b",
+      "上下文令牌": "[合成令牌已脱敏]",
+      "实际发送文本": "🔎 当前会话查找结果（按时间倒序）：\n匹配消息：1 条\n仅检索机器人已接收并仍保留的当前会话用户消息，不包含未留存或其他会话内容",
+      "HTTP 状态": 200,
+      "协议响应": {
+        "ret": 0
+      }
+    },
+    {
+      "对应输入": "conversation-search-b-command",
+      "路径": "/ilink/bot/sendmessage",
+      "接收方": "smoke-wechat-search-user-b",
+      "上下文令牌": "[合成令牌已脱敏]",
+      "实际发送文本": "发送 /上下文 <编号> 可展开命中消息的前后文",
+      "HTTP 状态": 200,
+      "协议响应": {
+        "ret": 0
+      }
+    },
+    {
+      "对应输入": "conversation-search-b-command",
+      "路径": "/ilink/bot/sendmessage",
+      "接收方": "smoke-wechat-search-user-b",
+      "上下文令牌": "[合成令牌已脱敏]",
+      "实际发送文本": "[1] [2026-12-18 10:00:00] 你：SMOKE-CONVERSATION-SEARCH-B-ISOLATED-4F08：会议 只存在于另一个一对一会话",
+      "HTTP 状态": 200,
+      "协议响应": {
+        "ret": 0
+      }
+    },
+    {
+      "对应输入": "conversation-context-b-command",
+      "路径": "/ilink/bot/sendmessage",
+      "接收方": "smoke-wechat-search-user-b",
+      "上下文令牌": "[合成令牌已脱敏]",
+      "实际发送文本": "🧩 当前会话查找结果 [1] 的上下文（前后各 2 条）：\n仅展示当前会话已留存、且机器人已接收的消息；不包含其他账号、发送者、群聊或未留存的微信历史",
+      "HTTP 状态": 200,
+      "协议响应": {
+        "ret": 0
+      }
+    },
+    {
+      "对应输入": "conversation-context-b-command",
+      "路径": "/ilink/bot/sendmessage",
+      "接收方": "smoke-wechat-search-user-b",
+      "上下文令牌": "[合成令牌已脱敏]",
+      "实际发送文本": "记录边缘：前文不足 2 条（仅有 0 条）",
+      "HTTP 状态": 200,
+      "协议响应": {
+        "ret": 0
+      }
+    },
+    {
+      "对应输入": "conversation-context-b-command",
+      "路径": "/ilink/bot/sendmessage",
+      "接收方": "smoke-wechat-search-user-b",
+      "上下文令牌": "[合成令牌已脱敏]",
+      "实际发送文本": "记录边缘：后文不足 2 条（仅有 1 条）",
+      "HTTP 状态": 200,
+      "协议响应": {
+        "ret": 0
+      }
+    },
+    {
+      "对应输入": "conversation-context-b-command",
+      "路径": "/ilink/bot/sendmessage",
+      "接收方": "smoke-wechat-search-user-b",
+      "上下文令牌": "[合成令牌已脱敏]",
+      "实际发送文本": "[命中] [2026-12-18 10:00:00] 你：SMOKE-CONVERSATION-SEARCH-B-ISOLATED-4F08：会议 只存在于另一个一对一会话",
+      "HTTP 状态": 200,
+      "协议响应": {
+        "ret": 0
+      }
+    },
+    {
+      "对应输入": "conversation-context-b-command",
+      "路径": "/ilink/bot/sendmessage",
+      "接收方": "smoke-wechat-search-user-b",
+      "上下文令牌": "[合成令牌已脱敏]",
+      "实际发送文本": "[后文] [2026-12-22 15:47:34] 助手：这是普通群消息的离线验证回复",
+      "HTTP 状态": 200,
+      "协议响应": {
+        "ret": 0
+      }
+    },
+    {
+      "对应输入": "conversation-search-a-no-match-command",
+      "路径": "/ilink/bot/sendmessage",
+      "接收方": "smoke-wechat-search-user-a",
+      "上下文令牌": "[合成令牌已脱敏]",
+      "实际发送文本": "当前会话没有找到包含关键词「不存在的离线检索词」的用户消息",
+      "HTTP 状态": 200,
+      "协议响应": {
+        "ret": 0
+      }
+    },
+    {
+      "对应输入": "conversation-search-a-no-match-command",
+      "路径": "/ilink/bot/sendmessage",
+      "接收方": "smoke-wechat-search-user-a",
+      "上下文令牌": "[合成令牌已脱敏]",
+      "实际发送文本": "仅检索机器人已接收并仍保留的当前会话用户消息，不包含未留存或其他会话内容",
+      "HTTP 状态": 200,
+      "协议响应": {
+        "ret": 0
+      }
+    },
+    {
+      "对应输入": "conversation-context-a-invalidated-command",
+      "路径": "/ilink/bot/sendmessage",
+      "接收方": "smoke-wechat-search-user-a",
+      "上下文令牌": "[合成令牌已脱敏]",
+      "实际发送文本": "最近一次查找没有匹配结果，请先发送 /查找 <关键词>",
+      "HTTP 状态": 200,
+      "协议响应": {
+        "ret": 0
+      }
+    }
+  ],
+  "assertions": {
+    "oneToOneSessionsIsolated": true,
+    "chineseKeywordLinksAndTimesReturned": true,
+    "matchesOrderedNewestFirst": true,
+    "noMatchReported": true,
+    "searchCommandExcludedFromResults": true,
+    "repeatSearchDidNotIndexItsOwnCommand": true,
+    "crossSessionContentExcluded": true,
+    "contextExpansion": true,
+    "contextSearchResultsAreSessionScoped": true,
+    "contextResultsInvalidatedByNewSearch": true,
+    "outboundProtocolRequestsObserved": 31
+  },
+  "boundary": "仅验证本地合成消息经真实 G4WService、iLink 协议夹具和发件箱的离线回放；不代表真实微信平台接受或验收。",
+  "smoke": "wechat_search_context"
+}

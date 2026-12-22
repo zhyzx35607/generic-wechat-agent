@@ -1,0 +1,329 @@
+{
+  "kind": "local_workflow_execution_not_original_actions_log",
+  "base_commit_at_start": "28c07c27f201c81a93797ca5e0a974a026299232",
+  "candidate_source_patch": "candidate-source.patch",
+  "source_manifest": "source-manifest.tsv",
+  "source_manifest_sha256": "14ddf6646b9ceee64a7051dd6495db64d7dde1a40c79b940d308a831cff6039b",
+  "workflow": ".github/workflows/ci.yml",
+  "workflow_sha256": "296c84600dcb3e831c8663cbc2554a41742359a19f00d3a9649f69376da2056f",
+  "python": "Python 3.12.3",
+  "working_directory": "/data/factory-workspaces/auto-20261223-wechat-current-ruff-root-repair",
+  "isolation": {
+    "python": "Fresh Python 3.12 venv, without system site packages",
+    "environment": {
+      "PATH": "/tmp/g4w-current-ci-round3-green.9KLCIS/venv/bin:/usr/local/bin:/usr/bin:/bin",
+      "HOME": "/tmp/g4w-current-ci-round3-green.9KLCIS/home",
+      "TMPDIR": "/tmp/g4w-current-ci-round3-green.9KLCIS/tmp",
+      "XDG_CONFIG_HOME": "/tmp/g4w-current-ci-round3-green.9KLCIS/config",
+      "XDG_DATA_HOME": "/tmp/g4w-current-ci-round3-green.9KLCIS/home/data",
+      "XDG_CACHE_HOME": "/tmp/g4w-current-ci-round3-green.9KLCIS/cache",
+      "LANG": "C.UTF-8",
+      "LC_ALL": "C.UTF-8",
+      "TZ": "UTC",
+      "PYTHONNOUSERSITE": "1",
+      "PIP_DISABLE_PIP_VERSION_CHECK": "1",
+      "PIP_NO_INPUT": "1",
+      "PIP_INDEX_URL": "https://mirrors.cloud.tencent.com/pypi/simple/",
+      "PIP_CACHE_DIR": "/data/goal-cache/pip",
+      "NO_COLOR": "1"
+    },
+    "environment_policy": "Only the recorded allowlist is passed; no inherited application or GitHub credentials.",
+    "network_policy": "Not firewalled; dependency downloads use the recorded public mirror and shared pip cache. Synthetic message replay uses loopback fixtures.",
+    "checkout": "Current candidate working tree, not an independent checkout; source hashes and patch recorded."
+  },
+  "started_at_utc": "2026-12-22T07:40:01Z",
+  "steps_expected": 32,
+  "steps_executed": 32,
+  "all_steps_passed": true,
+  "steps": [
+    {
+      "step": 1,
+      "command": "python -m pip install --upgrade pip 'setuptools>=77'",
+      "exit_code": 0,
+      "started_at_utc": "2026-12-22T07:40:01Z",
+      "duration_seconds": 11.09,
+      "stdout_stderr": "step-01.txt",
+      "raw_output_sha256": "e94db28f33714394928191e6e6b93b49fc3d898a94b9a5b31284c643609021c1"
+    },
+    {
+      "step": 2,
+      "command": "pip install -e '.[dev]'",
+      "exit_code": 0,
+      "started_at_utc": "2026-12-22T07:40:12Z",
+      "duration_seconds": 66.296,
+      "stdout_stderr": "step-02.txt",
+      "raw_output_sha256": "cae20b95034b6fae7bf422e573bdba496dccde32c8f4c693c5d4feb49afe054a"
+    },
+    {
+      "step": 3,
+      "command": "ruff check .",
+      "exit_code": 0,
+      "started_at_utc": "2026-12-22T07:41:18Z",
+      "duration_seconds": 0.101,
+      "stdout_stderr": "step-03.txt",
+      "raw_output_sha256": "82b3e6a6c090a57601d22943bd23fca9218d1031dbe5a7b754092f9a156b4f18"
+    },
+    {
+      "step": 4,
+      "command": "python tools/check_public_tree.py",
+      "exit_code": 0,
+      "started_at_utc": "2026-12-22T07:41:18Z",
+      "duration_seconds": 4.374,
+      "stdout_stderr": "step-04.txt",
+      "raw_output_sha256": "94e414d1eb161910d7fd269420c50a0cbb563be41ea68b880d62daf1e1256e44"
+    },
+    {
+      "step": 5,
+      "command": "python scripts/smoke_reply_quote_context.py",
+      "exit_code": 0,
+      "started_at_utc": "2026-12-22T07:41:22Z",
+      "duration_seconds": 2.96,
+      "stdout_stderr": "step-05.txt",
+      "raw_output_sha256": "64484ab1298638e4127a631f8f6eebd640cca8f64a24119da0c79626ccde7103"
+    },
+    {
+      "step": 6,
+      "command": "python scripts/replay_quoted_translation.py",
+      "exit_code": 0,
+      "started_at_utc": "2026-12-22T07:41:25Z",
+      "duration_seconds": 9.209,
+      "stdout_stderr": "step-06.txt",
+      "raw_output_sha256": "ea7104fe36892271d0c4f3befcdc551be78fd45c2720263baea99a72a461dc32"
+    },
+    {
+      "step": 7,
+      "command": "python scripts/smoke_wechat_group_poll.py",
+      "exit_code": 0,
+      "started_at_utc": "2026-12-22T07:41:35Z",
+      "duration_seconds": 5.023,
+      "stdout_stderr": "step-07.txt",
+      "raw_output_sha256": "531224157ae61e31a5e60753458f832da134ba35e87658ab646bfa0dd0a3bc90"
+    },
+    {
+      "step": 8,
+      "command": "python scripts/smoke_wechat_first_try.py",
+      "exit_code": 0,
+      "started_at_utc": "2026-12-22T07:41:40Z",
+      "duration_seconds": 13.42,
+      "stdout_stderr": "step-08.txt",
+      "raw_output_sha256": "92cf59feac2a05684aac77deebf9709fa5a813f74e47be6501009aea58b99f48"
+    },
+    {
+      "step": 9,
+      "command": "python scripts/smoke_wechat_first_run_demo.py",
+      "exit_code": 0,
+      "started_at_utc": "2026-12-22T07:41:53Z",
+      "duration_seconds": 106.498,
+      "stdout_stderr": "step-09.txt",
+      "raw_output_sha256": "3dbba4c6b50aa641de027aa4c865d5b649778e3e53f5fe82a00a6879a11cd885"
+    },
+    {
+      "step": 10,
+      "command": "python scripts/smoke_wechat_first_run.py",
+      "exit_code": 0,
+      "started_at_utc": "2026-12-22T07:43:39Z",
+      "duration_seconds": 85.583,
+      "stdout_stderr": "step-10.txt",
+      "raw_output_sha256": "3ea91b9875937895a10a48a69cf59455e2569e5e72a888fdf515d769286950ef"
+    },
+    {
+      "step": 11,
+      "command": "python scripts/smoke_wechat_todo_calendar.py",
+      "exit_code": 0,
+      "started_at_utc": "2026-12-22T07:45:05Z",
+      "duration_seconds": 9.714,
+      "stdout_stderr": "step-11.txt",
+      "raw_output_sha256": "f312eecfc67363eb5bbd04d095118098ef28df2e53550c6231a0c4a74529b55d"
+    },
+    {
+      "step": 12,
+      "command": "python scripts/smoke_conversation_followup.py",
+      "exit_code": 0,
+      "started_at_utc": "2026-12-22T07:45:15Z",
+      "duration_seconds": 10.824,
+      "stdout_stderr": "step-12.txt",
+      "raw_output_sha256": "65a5129bd44687eefe93d078e074740d5db420e93ca73ed1f5111f472a52ad0d"
+    },
+    {
+      "step": 13,
+      "command": "python scripts/smoke_conversation_export.py",
+      "exit_code": 0,
+      "started_at_utc": "2026-12-22T07:45:26Z",
+      "duration_seconds": 4.391,
+      "stdout_stderr": "step-13.txt",
+      "raw_output_sha256": "a0db7e9706980e9f03febfc21aef9cd493a6174bce192c65f250091cccf12364"
+    },
+    {
+      "step": 14,
+      "command": "python scripts/smoke_conversation_markdown_export.py",
+      "exit_code": 0,
+      "started_at_utc": "2026-12-22T07:45:30Z",
+      "duration_seconds": 4.152,
+      "stdout_stderr": "step-14.txt",
+      "raw_output_sha256": "3f8115ae7fc0ffe0720bfb62107a3e63c840e73a5ed6bcbcc6312b7b5f0f6969"
+    },
+    {
+      "step": 15,
+      "command": "python scripts/smoke_conversation_search.py",
+      "exit_code": 0,
+      "started_at_utc": "2026-12-22T07:45:34Z",
+      "duration_seconds": 4.058,
+      "stdout_stderr": "step-15.txt",
+      "raw_output_sha256": "e2f57a94c23d7203a31a20f6a83060a7e13dcc18465271e1a2f7d76a5258782c"
+    },
+    {
+      "step": 16,
+      "command": "python scripts/smoke_conversation_message_search.py",
+      "exit_code": 0,
+      "started_at_utc": "2026-12-22T07:45:38Z",
+      "duration_seconds": 4.005,
+      "stdout_stderr": "step-16.txt",
+      "raw_output_sha256": "d5eed628d576186d751ec9fe435c5171fa32c437c86ea0667f8ec7867bc502b0"
+    },
+    {
+      "step": 17,
+      "command": "python scripts/smoke_conversation_daily_digest.py",
+      "exit_code": 0,
+      "started_at_utc": "2026-12-22T07:45:42Z",
+      "duration_seconds": 1.018,
+      "stdout_stderr": "step-17.txt",
+      "raw_output_sha256": "783c411528715f1c13b9874d3923c19def1cd40a77ed2ec21b1383f6940858b7"
+    },
+    {
+      "step": 18,
+      "command": "python scripts/smoke_wechat_chat_digest.py",
+      "exit_code": 0,
+      "started_at_utc": "2026-12-22T07:45:43Z",
+      "duration_seconds": 7.882,
+      "stdout_stderr": "step-18.txt",
+      "raw_output_sha256": "9a5b7fc6058ec7c4a2b88a4ce54108bbdd9c034eeca3cee8802c599b2b488a72"
+    },
+    {
+      "step": 19,
+      "command": "python scripts/smoke_wechat_action_dates.py",
+      "exit_code": 0,
+      "started_at_utc": "2026-12-22T07:45:51Z",
+      "duration_seconds": 15.191,
+      "stdout_stderr": "step-19.txt",
+      "raw_output_sha256": "9d72d7f9557ea6995293a6619bc4d7dd240b658855033230db44bf7d9ad59d84"
+    },
+    {
+      "step": 20,
+      "command": "python scripts/smoke_wechat_owner_action_filter.py",
+      "exit_code": 0,
+      "started_at_utc": "2026-12-22T07:46:06Z",
+      "duration_seconds": 25.512,
+      "stdout_stderr": "step-20.txt",
+      "raw_output_sha256": "14443e32d8f3ce11502a230bb7fc0029ea4cbaf0c0660a695f32da5efe0f796b"
+    },
+    {
+      "step": 21,
+      "command": "python scripts/smoke_wechat_action_source_context.py",
+      "exit_code": 0,
+      "started_at_utc": "2026-12-22T07:46:32Z",
+      "duration_seconds": 23.983,
+      "stdout_stderr": "step-21.txt",
+      "raw_output_sha256": "be772fdbb918877805fe5fa4dec165c0da3e3f7c4da04aa67274fe65fbc2d125"
+    },
+    {
+      "step": 22,
+      "command": "python scripts/smoke_wechat_action_markdown_export.py",
+      "exit_code": 0,
+      "started_at_utc": "2026-12-22T07:46:56Z",
+      "duration_seconds": 25.051,
+      "stdout_stderr": "step-22.txt",
+      "raw_output_sha256": "94a7bdb0d474a8e3dab13a8279358a8464f59c9bd7ecd4c8db65082b7b3281e1"
+    },
+    {
+      "step": 23,
+      "command": "python scripts/smoke_wechat_session_markdown_export.py",
+      "exit_code": 0,
+      "started_at_utc": "2026-12-22T07:47:21Z",
+      "duration_seconds": 1.578,
+      "stdout_stderr": "step-23.txt",
+      "raw_output_sha256": "9c58f35ec42598cf0db2823c9af8172d8da53edccccc6832039a7f17ea958c47"
+    },
+    {
+      "step": 24,
+      "command": "python scripts/smoke_wechat_conversation_search.py",
+      "exit_code": 0,
+      "started_at_utc": "2026-12-22T07:47:23Z",
+      "duration_seconds": 8.876,
+      "stdout_stderr": "step-24.txt",
+      "raw_output_sha256": "5bb206291852e63ddb35305c38a3e462f604a66e3612562f39294ba62f1ce001"
+    },
+    {
+      "step": 25,
+      "command": "python scripts/smoke_wechat_search_context.py",
+      "exit_code": 0,
+      "started_at_utc": "2026-12-22T07:47:31Z",
+      "duration_seconds": 15.063,
+      "stdout_stderr": "step-25.txt",
+      "raw_output_sha256": "fb827dd0b37d1b0fa850337cb069670f891c3b0f348faf15b2334e6079f0fa7f"
+    },
+    {
+      "step": 26,
+      "command": "python scripts/smoke_message_bookmarks.py",
+      "exit_code": 0,
+      "started_at_utc": "2026-12-22T07:47:46Z",
+      "duration_seconds": 2.17,
+      "stdout_stderr": "step-26.txt",
+      "raw_output_sha256": "c9c00dbb22e1c78803a01aa42dcd9fb59679162e879e46b1a2245f82abaecbf9"
+    },
+    {
+      "step": 27,
+      "command": "python scripts/smoke_conversation_message_bookmarks.py",
+      "exit_code": 0,
+      "started_at_utc": "2026-12-22T07:47:49Z",
+      "duration_seconds": 3.979,
+      "stdout_stderr": "step-27.txt",
+      "raw_output_sha256": "cb9d321269705c1004fdde07d3161f46c090b926c2d05cf7ebbf45991ba02220"
+    },
+    {
+      "step": 28,
+      "command": "python scripts/smoke_conversation_notes.py",
+      "exit_code": 0,
+      "started_at_utc": "2026-12-22T07:47:53Z",
+      "duration_seconds": 2.255,
+      "stdout_stderr": "step-28.txt",
+      "raw_output_sha256": "97b3d978fa96c38225a71bd823f08b37cc5cf402e4989117b85df609ad58ba88"
+    },
+    {
+      "step": 29,
+      "command": "python scripts/smoke_handoff_export.py",
+      "exit_code": 0,
+      "started_at_utc": "2026-12-22T07:47:55Z",
+      "duration_seconds": 2.665,
+      "stdout_stderr": "step-29.txt",
+      "raw_output_sha256": "e187f8ee43f6990239dcd16963737e46203adb708e95e1969898f9dc7268bcba"
+    },
+    {
+      "step": 30,
+      "command": "python scripts/smoke_unanswered_triage.py",
+      "exit_code": 0,
+      "started_at_utc": "2026-12-22T07:47:58Z",
+      "duration_seconds": 2.311,
+      "stdout_stderr": "step-30.txt",
+      "raw_output_sha256": "8a71a31b8ad7760fc7e51162bcdf9773b2cf679ec50e7c9fc3979ab20781baff"
+    },
+    {
+      "step": 31,
+      "command": "pytest -v",
+      "exit_code": 0,
+      "started_at_utc": "2026-12-22T07:48:00Z",
+      "duration_seconds": 117.827,
+      "stdout_stderr": "step-31.txt",
+      "raw_output_sha256": "ccb9ae42a9fa7e809d543676f660f94fbabefb7804c0511b9c0fcd08394764d3"
+    },
+    {
+      "step": 32,
+      "command": "python -m benchmarks.long_horizon_eval --check",
+      "exit_code": 0,
+      "started_at_utc": "2026-12-22T07:49:58Z",
+      "duration_seconds": 18.601,
+      "stdout_stderr": "step-32.txt",
+      "raw_output_sha256": "4bc4e9734308cd48ec3c90b187021a69161fc2629c718df61487aa5f73094314"
+    }
+  ],
+  "finished_at_utc": "2026-12-22T07:50:16Z"
+}
