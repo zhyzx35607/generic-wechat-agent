@@ -451,6 +451,64 @@ def _apply_todo_overrides(
     return updated
 
 
+def _validated_reschedule_deadline(value: str) -> str:
+    value = str(value or "").strip()
+    if _DATE_PATTERN.fullmatch(value):
+        try:
+            date.fromisoformat(value)
+        except ValueError as error:
+            raise ValueError("新截止时间无效，请使用 YYYY-MM-DD 或 YYYY-MM-DD HH:MM[:SS] 格式。") from error
+        return value
+    if not _RESCHEDULE_DATETIME_PATTERN.fullmatch(value):
+        raise ValueError("新截止时间无效，请使用 YYYY-MM-DD 或 YYYY-MM-DD HH:MM[:SS] 格式。")
+    try:
+        deadline = datetime.fromisoformat(value.replace("Z", "+00:00").replace("z", "+00:00"))
+    except ValueError as error:
+        raise ValueError("新截止时间无效，请使用 YYYY-MM-DD 或 YYYY-MM-DD HH:MM[:SS] 格式。") from error
+    offset = deadline.utcoffset()
+    if offset is not None and abs(offset) > timedelta(hours=14):
+        raise ValueError("新截止时间无效，请使用 YYYY-MM-DD 或 YYYY-MM-DD HH:MM[:SS] 格式。")
+    return value
+
+
+def reschedule_group_todo(
+    records: list[dict], account_id: str, group_id: str, number: int, deadline: str, state_dir: Path,
+    *, timezone_name: str = "", message_store: GroupMessageStore | None = None,
+) -> str:
+    account_id = str(account_id or "").strip()
+    group_id = str(group_id or "").strip()
+    if not account_id or not group_id:
+        raise ValueError("⚠️ 此命令仅群聊可用；当前消息未携带群 ID。")
+    if number < 1:
+        raise ValueError("待办编号必须是大于零的整数。")
+    deadline = _validated_reschedule_deadline(deadline)
+    store = message_store or GroupMessageStore(Path(state_dir) / "group-messages.json")
+    snapshot = store.get_todo_snapshot(account_id, group_id)
+    if snapshot is None:
+        raise ValueError("请先在本群生成一次 /群摘要 待办列表，再按列表编号改期。")
+    todo = next(
+        (item for item in snapshot.get("todos", []) if item.get("number") == number),
+        None,
+    )
+    if todo is None:
+        raise ValueError(f"没有待办编号 {number}，无法改期。请先查看本群最近一次 /群摘要 列表。")
+    task = str(todo.get("task") or "").strip()
+    if todo.get("completed"):
+        raise ValueError(f"待办事项「{task}」已完成，不能改期。")
+    message_id = str(todo.get("messageId") or "").strip()
+    task_index = todo.get("taskIndex")
+    if not task or not message_id or not isinstance(task_index, int) or task_index < 1:
+        raise ValueError(f"待办编号 {number} 未关联可唯一定位的原始事项，无法改期。")
+    previous_deadlines = tuple(
+        str(item) for item in todo.get("deadlines", []) if isinstance(item, str) and item
+    )
+    store.set_todo_deadline_override(
+        account_id, group_id, message_id, task_index, previous_deadlines, deadline,
+    )
+    previous_label = "、".join(previous_deadlines) or "未明确标注"
+    return f"✅ 已改期：{task}；截止时间：{previous_label} → {deadline}。"
+
+
 def _safe_inline(value: str) -> str:
     return re.sub(r"[\r\n\t\x00-\x1f\x7f\u0085\u2028\u2029]+", " ", value).strip()
 
@@ -725,6 +783,7 @@ def _collect_owner_actions(
                     message_id=message_id,
                     task_index=first_task_index + task_offset,
                     detail=detail,
+                    completed=_task_is_completed(evidence, task, len(fields["task"])),
                 ))
     return (
         target_id, selected_name, names, todos,
@@ -854,6 +913,7 @@ def create_group_digest(
     timezone_name: str = "",
     sender_id: str = "",
     member_names: dict[str, str] | None = None,
+    message_store: GroupMessageStore | None = None,
 ) -> str:
     start, end, selector, lookup_number, export_calendar = _parse_digest_request(arguments)
     if selector == "自己" and not sender_id:
@@ -883,6 +943,7 @@ def create_group_digest(
             )[3]
         else:
             todos = _collect_digest_todos(messages, target_timezone, timezone_name)
+        todos = _apply_todo_overrides(todos, message_store, account_id, group_id)
         return _render_todo_lookup(
             messages, todos, lookup_number, start, end, group_id, selector, timezone_name,
         )
@@ -908,6 +969,7 @@ def create_group_digest(
         todos = _collect_digest_todos(
             messages, target_timezone, timezone_name, display_timezone=target_timezone or SHANGHAI,
         )
+        todos = _apply_todo_overrides(todos, message_store, account_id, group_id)
         markdown = render_markdown(
             group_id, start, end, messages, timezone_name=timezone_name, todos=todos,
         )
@@ -921,6 +983,8 @@ def create_group_digest(
     filename = f"{group_label}-{group_hash}-{account_hash}-{start.isoformat()}-{end.isoformat()}-{generated_at}.md"
     destination = export_dir / filename
     destination.write_text(markdown, encoding="utf-8")
+    if message_store is not None:
+        message_store.save_todo_snapshot(account_id, group_id, start, end, selector, todos)
     reply = f"{markdown}📄 Markdown 导出路径：{destination}"
     if not export_calendar:
         return reply
