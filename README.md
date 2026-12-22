@@ -72,6 +72,14 @@ uv run python scripts/demo_wechat_todos.py --offline --group 示例项目群 --a
 
 下面保留原有的详细群聊待办回放、Markdown 与日历导出示例；这些示例使用 `scripts/demo_group_todos.py` 或 `scripts/demo_wechat_actions.py`，与上述简化的首次体验入口分开。
 
+安装基础依赖后，也可运行独立的当前群聊待办链路回放：
+
+```bash
+python scripts/smoke_wechat_current_todo_recovery.py
+```
+
+该回放通过正式 `G4WService` 消息与命令分发，向本机 iLink 接收端送入双群合成消息，并在临时目录中验证实际持久化、日期和负责人筛选、同群待办原文与相邻上下文回查，以及不同群之间的隔离；验证不符时命令会以非零状态退出。回放无需登录微信账号，不调用在线模型或其他外部业务服务；本机协议成功不代表消息已送达真实微信平台。
+
 #### 导出待办日历（.ics）
 
 此前本地待办入口仅支持 Markdown，没有 `.ics` 导出；现在可在同一正式群摘要链路追加日历导出，原有 Markdown、负责人筛选、原文回查及最近的回查标题修复均保留。安装基础依赖后，在仓库根目录复制运行：
