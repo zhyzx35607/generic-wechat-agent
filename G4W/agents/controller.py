@@ -1451,8 +1451,10 @@ class G4WController:
         self._require_owned_worker(sender_id, worker_id)
         return self.workers.detail(worker_id)
 
-    def export_worker_report(self, sender_id: str, worker_id: str) -> str:
-        self._require_owned_worker(sender_id, worker_id)
+    def export_worker_report(self, sender_id: str, worker_id: str, binding_key: str) -> str:
+        item = self._require_owned_worker(sender_id, worker_id)
+        if not binding_key or item.get("bindingKey") != binding_key:
+            raise PermissionError("worker does not belong to this conversation")
         return self.workers.export_report(worker_id)
 
     def review_worker(self, sender_id: str, worker_id: str, run_index: int, decision: str, note: str = "") -> dict:

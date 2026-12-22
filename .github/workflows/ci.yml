@@ -40,6 +40,7 @@ jobs:
       - run: python scripts/smoke_wechat_owner_action_filter.py
       - run: python scripts/smoke_wechat_action_source_context.py
       - run: python scripts/smoke_wechat_action_markdown_export.py
+      - run: python scripts/smoke_wechat_session_export.py
       - run: python scripts/smoke_wechat_session_markdown_export.py
       - run: python scripts/smoke_wechat_conversation_search.py
       - run: python scripts/smoke_wechat_search_context.py

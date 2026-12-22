@@ -467,4 +467,5 @@ def test_command_is_listed_in_help_without_removing_translation_help():
 
     assert "/对话整理" in help_message
     assert "/查找 <关键词>" in help_message
+    assert "/workers" in help_message
     assert "/翻译 <目标语言> [原文]" in help_message

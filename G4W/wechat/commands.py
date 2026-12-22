@@ -58,6 +58,7 @@ COMMAND_GROUPS = [
         ("🗜️", "/l4compress", "手动触发 L4 长程记忆深压"),
         ("📚", "/kb list|remove 编号|rebuild", "管理独立知识库文档"),
         ("🧲", "/vector status|on|off|meta|rebuild", "向量外挂总闸；meta 指纹；rebuild 后台从 L4 重建索引"),
+        ("🧵", "/workers", "列出当前会话的 Worker ID、状态和进度"),
         ("🧵", "/worker <id> [导出]", "查看 Worker 详细 JSON，或导出 Worker 报告为 Markdown"),
     ]),
 ]
@@ -887,7 +888,7 @@ class CommandRouter:
             if export_match:
                 worker_id = export_match.group(1)
                 try:
-                    report = self.service.controller.export_worker_report(sender_id, worker_id)
+                    report = self.service.controller.export_worker_report(sender_id, worker_id, binding_key)
                 except PermissionError:
                     return "⚠️ 该 Worker 不属于当前会话或不存在，无法导出报告。"
                 except Exception as error:
