@@ -58,6 +58,7 @@ COMMAND_GROUPS = [
         ("🗜️", "/l4compress", "手动触发 L4 长程记忆深压"),
         ("📚", "/kb list|remove 编号|rebuild", "管理独立知识库文档"),
         ("🧲", "/vector status|on|off|meta|rebuild", "向量外挂总闸；meta 指纹；rebuild 后台从 L4 重建索引"),
+        ("🧵", "/worker <id> [导出]", "查看 Worker 详细 JSON，或导出 Worker 报告为 Markdown"),
     ]),
 ]
 
@@ -882,8 +883,23 @@ class CommandRouter:
                 for item in workers
             )
         if name == "worker":
+            export_match = re.fullmatch(r"(\S+)\s+导出", args)
+            if export_match:
+                worker_id = export_match.group(1)
+                try:
+                    report = self.service.controller.export_worker_report(sender_id, worker_id)
+                except PermissionError:
+                    return "⚠️ 该 Worker 不属于当前会话或不存在，无法导出报告。"
+                except Exception as error:
+                    detail = str(error or "").casefold()
+                    if "running" in detail or "运行中" in detail or "仍在运行" in detail:
+                        return "⏳ Worker 仍在运行，完成后再导出报告。"
+                    if any(value in detail for value in ("not completed", "not complete", "not finished", "尚未完成", "未完成")):
+                        return "⚠️ Worker 尚未完成，暂时无法导出报告。"
+                    return "⚠️ Worker 报告导出失败，请确认任务状态后重试。"
+                return SessionMarkdownExport(report)
             if not args:
-                return "用法：/worker <id>"
+                return "用法：/worker <id> [导出]"
             try:
                 detail = self.service.controller.get_worker(sender_id, args)
             except Exception as error:

@@ -634,6 +634,50 @@ class WorkerManager:
             }
         return report
 
+    def export_report(self, worker_id: str) -> str:
+        item = self.get(worker_id)
+        if not item:
+            raise KeyError(f"worker not found: {worker_id}")
+
+        status = item.get("status")
+        completed = status == "completed" or (
+            status == "sleeping" and item.get("lifecycle") == "persistent"
+        )
+        if not completed:
+            raise RuntimeError("Worker run is not completed")
+
+        result = item.get("result")
+        if not isinstance(result, dict) or result.get("status") != "completed":
+            raise RuntimeError("Worker run has no completed result")
+
+        worker_dir_value = str(item.get("dir") or "").strip()
+        if not worker_dir_value:
+            raise ValueError("Worker directory is missing")
+        worker_dir = Path(worker_dir_value).resolve(strict=True)
+
+        def resolve_artifact(value, label: str) -> Path:
+            if not isinstance(value, str) or not value.strip():
+                raise ValueError(f"{label} path is missing")
+            path = Path(value).resolve(strict=True)
+            try:
+                path.relative_to(worker_dir)
+            except ValueError as error:
+                raise ValueError(f"{label} path is outside the Worker directory") from error
+            if not path.is_file():
+                raise FileNotFoundError(f"{label} file not found: {path}")
+            return path
+
+        result_file = resolve_artifact(item.get("currentResultFile"), "result")
+        try:
+            current_result = json.loads(result_file.read_text(encoding="utf-8"))
+        except (json.JSONDecodeError, UnicodeDecodeError) as error:
+            raise ValueError("Worker run result is invalid") from error
+        if not isinstance(current_result, dict) or current_result.get("status") != "completed":
+            raise RuntimeError("Worker run result is not completed")
+
+        report_file = resolve_artifact(item.get("currentReportFile"), "report")
+        return report_file.read_text(encoding="utf-8")
+
     def review(self, worker_id: str, run_index: int, decision: str, note: str = "") -> dict:
         if decision not in ("accept", "revise", "needs_input", "reject"):
             raise ValueError("invalid review decision")
