@@ -34,6 +34,7 @@ COMMAND_GROUPS = [
         ("🧩", "/chunk <number>", "调整微信短回复合并的最小字符数"),
     ]),
     ("👤", "个人配置", [
+        ("🎭", "/角色 [描述] | /角色 set <描述> | /角色 重置或reset", "查看、设置或重置当前私聊或群聊的自定义对话角色"),
         ("👤", "/name <userName>", "设置或查看用户名字"),
         ("🎭", "/identity <identity>", "设置或查看用户身份/日常称呼"),
         ("👤", "/gender <female|male|neutral>", "设置或查看用户性别"),
@@ -670,6 +671,43 @@ class CommandRouter:
             profile = profile_reader(sender_id) if callable(profile_reader) else {}
             sender_name = str(profile.get("userName") or "你") if isinstance(profile, dict) else "你"
             return _format_conversation_context(result_number, history, message_index, sender_name)
+        if name == "角色":
+            account_id = str(binding.get("accountId") or "").strip()
+            sender_id = str(binding.get("senderId") or "").strip()
+            group_id = str(binding.get("groupId") or "").strip()
+            if not account_id or (not group_id and not sender_id):
+                return "无法确定当前会话，请从微信会话重新发送 /角色。"
+
+            action, _, description = args.partition(" ")
+            if action.casefold() in ("reset", "重置"):
+                if description.strip():
+                    return "用法：/角色 查看当前设置，/角色 <描述> 或 /角色 set <描述> 设置角色，/角色 重置 或 /角色 reset 清除角色。"
+                self.service.chat_personas.reset(account_id, sender_id, group_id=group_id)
+                return "✅ 已清除当前会话的自定义角色。"
+            if action.casefold() == "set":
+                description = description.strip()
+                if not description:
+                    return "用法：/角色 <描述> 或 /角色 set <描述> 设置角色，/角色 重置 或 /角色 reset 清除角色。"
+            else:
+                description = args.strip()
+
+            if not description:
+                current = self.service.chat_personas.get(account_id, sender_id, group_id=group_id)
+                return (
+                    f"🎭 当前会话角色：\n{current}"
+                    if current
+                    else "当前会话未设置自定义角色。"
+                )
+            try:
+                self.service.chat_personas.set(
+                    account_id,
+                    sender_id,
+                    description,
+                    group_id=group_id,
+                )
+            except ValueError as error:
+                return f"⚠️ {error}"
+            return f"✅ 已设置当前会话的角色描述：\n{description}"
         sender_id = binding["senderId"]
         binding_key = self.service.conversations.binding_key(binding["accountId"], sender_id)
         if name == "help":

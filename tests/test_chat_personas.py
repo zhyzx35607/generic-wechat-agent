@@ -25,6 +25,8 @@ def service_runtime(tmp_path, monkeypatch):
         workspace_root=tmp_path,
         checkin_enabled=False,
     )
+    config.operations_file.parent.mkdir(parents=True, exist_ok=True)
+    config.operations_file.write_text("Temporary test operations SOP.\n", encoding="utf-8")
     service = G4WService(config, session_factory=lambda *_args: SimpleNamespace())
     try:
         yield service

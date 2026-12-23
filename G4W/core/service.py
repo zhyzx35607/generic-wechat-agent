@@ -30,6 +30,7 @@ from ..wechat.weixin import WeixinChannel
 from ..wechat.group_trigger_config import GroupTriggerStore
 from ..wechat.group_digest import GroupMessageStore
 from ..wechat.group_polls import GroupPollStore
+from ..wechat.chat_personas import ChatPersonaStore
 from ..agents.workers import WorkerManager
 from ..features.xiaoyi import XiaoyiService
 from generic_wechat_agent.resource_pickup.store import ResourcePickupStore
@@ -50,6 +51,7 @@ class G4WService:
         self.group_triggers = GroupTriggerStore(config.state_dir)
         self.group_messages = GroupMessageStore(config.state_dir / "group-messages.json")
         self.group_polls = GroupPollStore(config.state_dir / "group-polls.json")
+        self.chat_personas = ChatPersonaStore(config.state_dir / "chat-personas.json")
         self.delivery_lock = threading.RLock()
         self._file_delivery_slots = threading.BoundedSemaphore(2)
         self._outbox_thread_lock = threading.RLock()
@@ -152,6 +154,7 @@ class G4WService:
             sop_catalog=self.sop_catalog,
             events=self.events,
             short_path_mirror=self.short_path_mirror,
+            chat_personas=self.chat_personas,
         )
         self.channel = channel or WeixinChannel(config)
         self.commands = CommandRouter(self)

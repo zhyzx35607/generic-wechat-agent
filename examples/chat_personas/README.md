@@ -1,21 +1,13 @@
-# Chat-persona command example
+# 微信对话角色示例
 
-Run from the repository root:
+在仓库根目录运行：
 
 ```bash
 python examples/chat_personas/demo_chat_personas.py
 ```
 
-The script is a deterministic, credential-free example of `/角色`,
-`/角色 <描述>`, and `/角色 重置` flows. It uses synthetic account, sender,
-and group IDs with an in-memory implementation of the
-`service.chat_personas.get(account_id, sender_id, group_id='')` lookup
-contract; it does not connect to WeChat or start the live service.
+脚本直接使用生产代码中的 `ChatPersonaStore` 和 `CommandRouter`，以合成账号、发送者和群 ID 演示 `/角色`、`/角色 <描述>` 与 `/角色 重置`。角色数据写入系统临时目录中的 JSON 文件，脚本结束后自动清理。示例不需要微信凭据，也不会启动在线服务；它只为命令路由提供 `conversations.binding_key()` 所需的轻量替身。
 
-The walkthrough begins with no saved role, then sets a concise librarian role
-for a private chat and a playful guide role for a group chat. It shows that
-private roles are scoped by account and sender, while group roles are scoped
-by account and group (so group members see the same group role). Resetting one
-scope leaves the other unchanged. The displayed prompt fragment uses
-`# 当前会话对话角色`. This demonstrates persona-setting isolation only; it makes
-no claim about transcript or conversation-history isolation.
+未设置自定义角色时，`/角色` 返回“当前会话未设置自定义角色。”运行时不会注入会话专属角色段落，基础助手指令照常生效。设置后，生产控制器会把角色描述作为 `# 当前会话专属角色` 加入当前会话的指令。
+
+运行过程会展示同一账号下 Alice 和 Bob 各自独立的私聊角色、群内不同发送者共享的群角色、不同账号和不同群之间的隔离，以及重置一个群角色后其他范围仍保留设置。它也会重新打开 JSON 存储并确认角色仍可读取。该示例验证的是角色设置范围，不涉及聊天记录或模型上下文的隔离。

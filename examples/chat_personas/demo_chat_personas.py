@@ -1,151 +1,160 @@
-"""Demonstrate scoped /角色 commands with synthetic data and no services."""
+"""Run production /角色 commands against a temporary persona store."""
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field
+from pathlib import Path
+import sys
+from tempfile import TemporaryDirectory
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+
+from G4W.wechat.chat_personas import ChatPersonaStore
+from G4W.wechat.commands import CommandRouter
 
 
-DEFAULT_ROLE = "未设置自定义角色，使用默认助手行为。"
-LIBRARIAN_ROLE = "简洁的图书管理员：准确作答，优先给出简短建议。"
-GROUP_GUIDE_ROLE = "活泼的群聊向导：热情交流，给出实用建议。"
+ALICE_ROLE = "简洁的图书管理员：准确作答，优先给出简短建议。"
+BOB_ROLE = "耐心的语言教练：用例句解释词语和语法。"
+GROUP_ROLE = "活泼的群聊向导：热情交流，给出实用建议。"
+OTHER_ACCOUNT_ROLE = "只用于另一个账号的群角色。"
+UNSET_REPLY = "当前会话未设置自定义角色。"
 
 
-@dataclass
-class LocalChatPersonas:
-    values: dict[tuple[str, str, str], str] = field(default_factory=dict)
+class DemoConversations:
+    """Provide the binding-key method CommandRouter needs before dispatch."""
 
-    def get(self, account_id: str, sender_id: str, group_id: str = "") -> str:
-        if group_id:
-            return self.values.get((account_id, "group", group_id), "")
-        return self.values.get((account_id, "sender", sender_id), "")
-
-    def set(
-        self,
-        account_id: str,
-        sender_id: str,
-        persona: str,
-        group_id: str = "",
-    ) -> None:
-        scope = (account_id, "group", group_id) if group_id else (
-            account_id,
-            "sender",
-            sender_id,
-        )
-        self.values[scope] = persona
-
-    def reset(self, account_id: str, sender_id: str, group_id: str = "") -> None:
-        scope = (account_id, "group", group_id) if group_id else (
-            account_id,
-            "sender",
-            sender_id,
-        )
-        self.values.pop(scope, None)
+    @staticmethod
+    def binding_key(account_id: str, sender_id: str) -> str:
+        return f"{account_id}:{sender_id}"
 
 
-def role_command(
-    personas: LocalChatPersonas,
-    account_id: str,
-    sender_id: str,
-    group_id: str,
-    command: str,
-) -> str:
-    if command == "/角色":
-        return personas.get(account_id, sender_id, group_id) or DEFAULT_ROLE
-
-    if command == "/角色 重置":
-        personas.reset(account_id, sender_id, group_id)
-        return personas.get(account_id, sender_id, group_id) or DEFAULT_ROLE
-
-    prefix = "/角色 "
-    if command.startswith(prefix):
-        persona = command[len(prefix) :].strip()
-        if persona:
-            personas.set(account_id, sender_id, persona, group_id)
-            return persona
-
-    raise ValueError(f"unsupported local demo command: {command}")
+class DemoService:
+    def __init__(self, persona_path: Path) -> None:
+        self.chat_personas = ChatPersonaStore(persona_path)
+        self.conversations = DemoConversations()
 
 
-def show_chat(
-    personas: LocalChatPersonas,
+def run_command(
+    router: CommandRouter,
     title: str,
     account_id: str,
     sender_id: str,
-    group_id: str,
     command: str,
+    group_id: str = "",
 ) -> str:
-    result = role_command(personas, account_id, sender_id, group_id, command)
-    scope = "private" if not group_id else f"group {group_id}"
-    print(f"[{title} | {scope}] {command} -> {result}")
+    binding = {
+        "accountId": account_id,
+        "senderId": sender_id,
+        "groupId": group_id,
+    }
+    result = router.execute(binding, command)
+    assert isinstance(result, str)
+    scope = f"group {group_id}" if group_id else "private"
+    print(f"[{title} | account {account_id} | {scope}] {command} -> {result}")
     return result
 
 
-def prompt_section(persona: str) -> str:
-    return f"# 当前会话对话角色\n{persona or DEFAULT_ROLE}"
-
-
 def main() -> None:
-    personas = LocalChatPersonas()
-    account_id = "demo-account"
-    sender_id = "demo-private-sender"
-    group_setter_id = "demo-group-sender"
-    group_member_id = "demo-group-member"
-    group_id = "demo-group"
+    with TemporaryDirectory(prefix="chat-personas-demo-") as temporary_directory:
+        persona_path = Path(temporary_directory) / "chat-personas.json"
+        router = CommandRouter(DemoService(persona_path))
 
-    initial_private = show_chat(
-        personas, "private", account_id, sender_id, "", "/角色"
-    )
-    assert initial_private == DEFAULT_ROLE
+        account_a = "demo-account-a"
+        account_b = "demo-account-b"
+        alice = "demo-alice"
+        bob = "demo-bob"
+        group_member = "demo-group-member"
+        shared_group = "demo-shared-group"
+        other_group = "demo-other-group"
 
-    private_role = show_chat(
-        personas,
-        "private",
-        account_id,
-        sender_id,
-        "",
-        f"/角色 {LIBRARIAN_ROLE}",
-    )
-    assert private_role == LIBRARIAN_ROLE
+        alice_initial = run_command(router, "Alice", account_a, alice, "/角色")
+        bob_initial = run_command(router, "Bob", account_a, bob, "/角色")
+        group_initial = run_command(
+            router, "Group member", account_a, group_member, "/角色", shared_group
+        )
+        assert alice_initial == bob_initial == group_initial == UNSET_REPLY
 
-    group_before_set = show_chat(
-        personas, "group", account_id, group_setter_id, group_id, "/角色"
-    )
-    assert group_before_set == DEFAULT_ROLE
+        run_command(router, "Alice", account_a, alice, f"/角色 {ALICE_ROLE}")
+        run_command(router, "Bob", account_a, bob, f"/角色 {BOB_ROLE}")
+        alice_role = run_command(router, "Alice", account_a, alice, "/角色")
+        bob_role = run_command(router, "Bob", account_a, bob, "/角色")
+        assert alice_role.endswith(ALICE_ROLE)
+        assert bob_role.endswith(BOB_ROLE)
+        assert ALICE_ROLE not in bob_role
+        assert BOB_ROLE not in alice_role
 
-    group_role = show_chat(
-        personas,
-        "group",
-        account_id,
-        group_setter_id,
-        group_id,
-        f"/角色 {GROUP_GUIDE_ROLE}",
-    )
-    assert group_role == GROUP_GUIDE_ROLE
+        run_command(
+            router,
+            "Group setter",
+            account_a,
+            alice,
+            f"/角色 {GROUP_ROLE}",
+            shared_group,
+        )
+        group_member_role = run_command(
+            router, "Group member", account_a, group_member, "/角色", shared_group
+        )
+        assert group_member_role.endswith(GROUP_ROLE)
 
-    private_after_group_set = show_chat(
-        personas, "private", account_id, sender_id, "", "/角色"
-    )
-    group_after_private_set = show_chat(
-        personas, "group", account_id, group_member_id, group_id, "/角色"
-    )
-    assert private_after_group_set == LIBRARIAN_ROLE
-    assert group_after_private_set == GROUP_GUIDE_ROLE
-    print(prompt_section(group_after_private_set))
+        other_account_initial = run_command(
+            router, "Other account", account_b, group_member, "/角色", shared_group
+        )
+        other_group_initial = run_command(
+            router, "Other group", account_a, group_member, "/角色", other_group
+        )
+        assert other_account_initial == other_group_initial == UNSET_REPLY
 
-    reset_group = show_chat(
-        personas, "group", account_id, group_member_id, group_id, "/角色 重置"
-    )
-    private_after_reset = show_chat(
-        personas, "private", account_id, sender_id, "", "/角色"
-    )
-    group_after_reset = show_chat(
-        personas, "group", account_id, group_setter_id, group_id, "/角色"
-    )
-    assert reset_group == DEFAULT_ROLE
-    assert group_after_reset == DEFAULT_ROLE
-    assert private_after_reset == LIBRARIAN_ROLE
+        run_command(
+            router,
+            "Other account",
+            account_b,
+            group_member,
+            f"/角色 {OTHER_ACCOUNT_ROLE}",
+            shared_group,
+        )
+        account_a_group_role = run_command(
+            router, "Group member", account_a, group_member, "/角色", shared_group
+        )
+        account_b_group_role = run_command(
+            router, "Other account", account_b, group_member, "/角色", shared_group
+        )
+        assert account_a_group_role.endswith(GROUP_ROLE)
+        assert account_b_group_role.endswith(OTHER_ACCOUNT_ROLE)
 
-    print("Persona-setting scope checks passed.")
+        # Reopening the store confirms the production JSON persistence path.
+        reopened_router = CommandRouter(DemoService(persona_path))
+        persisted_role = run_command(
+            reopened_router,
+            "Reloaded store",
+            account_a,
+            group_member,
+            "/角色",
+            shared_group,
+        )
+        assert persisted_role.endswith(GROUP_ROLE)
+
+        reset_group = run_command(
+            router,
+            "Group member",
+            account_a,
+            group_member,
+            "/角色 重置",
+            shared_group,
+        )
+        group_after_reset = run_command(
+            router, "Group member", account_a, group_member, "/角色", shared_group
+        )
+        account_b_after_reset = run_command(
+            router, "Other account", account_b, group_member, "/角色", shared_group
+        )
+        alice_after_reset = run_command(router, "Alice", account_a, alice, "/角色")
+        bob_after_reset = run_command(router, "Bob", account_a, bob, "/角色")
+        assert reset_group == "✅ 已清除当前会话的自定义角色。"
+        assert group_after_reset == UNSET_REPLY
+        assert account_b_after_reset.endswith(OTHER_ACCOUNT_ROLE)
+        assert alice_after_reset.endswith(ALICE_ROLE)
+        assert bob_after_reset.endswith(BOB_ROLE)
+
+    print("Production chat-persona command checks passed.")
 
 
 if __name__ == "__main__":

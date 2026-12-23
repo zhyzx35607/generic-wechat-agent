@@ -120,6 +120,7 @@ class ConductorSession:
         self.agent.G4W_input_sink = lambda value: controller.record_input_snapshot(sender_id, value)
         self.agent.G4W_input_context = {}
         self.agent.G4W_input_turn = 0
+        self.agent.G4W_active_binding = {}
         self.agent.G4W_intervention_lock = self.intervention_lock
         self.agent.G4W_intervene_path = str(self.intervene_path)
         self.agent.G4W_intervention_ack_sink = self._ack_interventions
@@ -549,6 +550,7 @@ class ConductorSession:
                 self.active_round_id = round_id or f"round-{time.time_ns()}"
                 self.active_delivery_kind = str(delivery_kind or "plain_reply")
                 self.active_binding = dict(resolved_binding)
+                self.agent.G4W_active_binding = dict(resolved_binding)
                 self.round_user_intervened = False
                 self.intervention_closing = False
                 self.active_output_path = None
@@ -631,6 +633,7 @@ class ConductorSession:
                     self.active_round_id = ""
                     self.active_delivery_kind = "plain_reply"
                     self.active_binding = {}
+                    self.agent.G4W_active_binding = {}
                 failure = last_done or f"[G4W] Conductor round failed: {error}"
                 round_logs.finish(output_path, failure)
                 with state_lock:
@@ -648,6 +651,7 @@ class ConductorSession:
                 self.active_round_id = ""
                 self.active_delivery_kind = "plain_reply"
                 self.active_binding = {}
+                self.agent.G4W_active_binding = {}
                 self.round_user_intervened = False
             round_logs.finish(output_path, last_done, cancelled=cancelled)
             with state_lock:
@@ -673,7 +677,7 @@ class ConductorSession:
 
 
 class G4WController:
-    def __init__(self, config, conversations, capabilities, workers, schedules=None, diary=None, timeline=None, timeline_publisher=None, outbox=None, xiaoyi=None, locations=None, l4=None, supervision=None, checkins=None, profiles=None, turn_progress=None, cache_metrics=None, input_capture=None, wechat_maintenance=None, intermediate_sink=None, session_factory=None, sop_catalog=None, events=None, short_path_mirror=None):
+    def __init__(self, config, conversations, capabilities, workers, schedules=None, diary=None, timeline=None, timeline_publisher=None, outbox=None, xiaoyi=None, locations=None, l4=None, supervision=None, checkins=None, profiles=None, turn_progress=None, cache_metrics=None, input_capture=None, wechat_maintenance=None, intermediate_sink=None, session_factory=None, sop_catalog=None, events=None, short_path_mirror=None, chat_personas=None):
         self.config = config
         self.conversations = conversations
         self.capabilities = capabilities
@@ -695,6 +699,7 @@ class G4WController:
         self.wechat_maintenance = wechat_maintenance
         self.sop_catalog = sop_catalog
         self.events = events
+        self.chat_personas = chat_personas
         self.intermediate_sink = intermediate_sink
         self.session_factory = session_factory or ConductorSession
         self.sessions: dict[str, ConductorSession] = {}
@@ -724,7 +729,7 @@ class G4WController:
         if clean_start:
             self.conversations.reset_clean_history(sender_id)
 
-    def build_system_prompt(self, sender_id: str, agent=None) -> str:
+    def build_system_prompt(self, sender_id: str, agent=None, binding: dict | None = None) -> str:
         # Keep system memory stable; this-round retrieval hits live in round context.
         inject_query = ""
         if agent is not None:
@@ -735,10 +740,19 @@ class G4WController:
                     sender_id, query=inject_query or None
                 )
         memory = self.conversations.read_memory(sender_id)
-        try:
-            binding = self._binding_for_sender(sender_id) if sender_id else {}
-        except KeyError:
-            binding = {}
+        active_binding = binding if isinstance(binding, dict) and binding else None
+        if not active_binding and agent is not None:
+            candidate_binding = getattr(agent, "G4W_active_binding", None)
+            if isinstance(candidate_binding, dict) and candidate_binding:
+                active_binding = candidate_binding
+        if not active_binding:
+            try:
+                active_binding = self._binding_for_sender(sender_id) if sender_id else {}
+            except KeyError:
+                active_binding = {}
+        active_sender_id = str(active_binding.get("senderId") or sender_id or "").strip()
+        active_account_id = str(active_binding.get("accountId") or "").strip()
+        active_group_id = str(active_binding.get("groupId") or "").strip()
         # Package-local ENV is the single identity authority.  The per-sender
         # profile is only a mirror for diagnostics and future multi-user work.
         user_name = str(self.config.user_name)
@@ -749,6 +763,11 @@ class G4WController:
             user_name=user_name, user_identity=user_identity,
             user_gender=user_gender, bot_name=bot_name,
         )
+        chat_persona = ""
+        if self.chat_personas is not None:
+            chat_persona = self.chat_personas.get(
+                active_account_id, active_sender_id, group_id=active_group_id,
+            )
         policy = render_instruction_template(
             self.policy, user_name=user_name, user_identity=user_identity,
             user_gender=user_gender, bot_name=bot_name,
@@ -756,6 +775,7 @@ class G4WController:
         return "\n\n".join(filter(None, [
             policy,
             persona,
+            "# 当前会话专属角色\n" + chat_persona if chat_persona else "",
             operations,
             "# 工具所有权\n"
             "G4W专用模型工具只负责Worker管理与必要Conductor控制。\n"
@@ -769,7 +789,7 @@ class G4WController:
                 f"用户身份/称呼：{user_identity or user_name or '未设置'}",
                 f"用户性别：{user_gender}",
                 f"助手名字：{bot_name or '未设置'}",
-                f"工作区：{binding.get('workspaceRoot', str(self.config.workspace_root))}",
+                f"工作区：{active_binding.get('workspaceRoot', str(self.config.workspace_root))}",
             ]),
             "# G4W能力与任务路由注册表\n" + self.capabilities.prompt_summary(),
             self._sop_prompt_index(sender_id),
