@@ -1,163 +1,151 @@
-"""Show persona loading and sender isolation without contacting any service."""
+"""Demonstrate scoped /角色 commands with synthetic data and no services."""
 
 from __future__ import annotations
 
-import sys
-from pathlib import Path
-from tempfile import TemporaryDirectory
+from dataclasses import dataclass, field
 
 
-REPOSITORY_ROOT = Path(__file__).resolve().parents[2]
-if str(REPOSITORY_ROOT) not in sys.path:
-    sys.path.insert(0, str(REPOSITORY_ROOT))
-
-from G4W.core.config import Config
-from G4W.memory.conversation import ConversationStore
-from G4W.memory.instructions import InstructionManager
+DEFAULT_ROLE = "未设置自定义角色，使用默认助手行为。"
+LIBRARIAN_ROLE = "简洁的图书管理员：准确作答，优先给出简短建议。"
+GROUP_GUIDE_ROLE = "活泼的群聊向导：热情交流，给出实用建议。"
 
 
-LIBRARIAN_MARKER = "demo-persona: concise-librarian"
-COACH_MARKER = "demo-persona: playful-coach"
+@dataclass
+class LocalChatPersonas:
+    values: dict[tuple[str, str, str], str] = field(default_factory=dict)
 
-LIBRARIAN_PERSONA = """# Offline persona A
+    def get(self, account_id: str, sender_id: str, group_id: str = "") -> str:
+        if group_id:
+            return self.values.get((account_id, "group", group_id), "")
+        return self.values.get((account_id, "sender", sender_id), "")
 
-Persona marker: demo-persona: concise-librarian
-Address {{USER_NAME}} as {{USER_IDENTITY}}.
-Behavior: keep each answer to one sentence and prefer a calm, precise tone.
-"""
+    def set(
+        self,
+        account_id: str,
+        sender_id: str,
+        persona: str,
+        group_id: str = "",
+    ) -> None:
+        scope = (account_id, "group", group_id) if group_id else (
+            account_id,
+            "sender",
+            sender_id,
+        )
+        self.values[scope] = persona
 
-COACH_PERSONA = """# Offline persona B
-
-Persona marker: demo-persona: playful-coach
-Address {{USER_NAME}} as {{USER_IDENTITY}}.
-Behavior: use an upbeat tone and finish with one motivating question.
-"""
-
-
-def _config_with_persona(state_dir: Path, persona_text: str) -> Config:
-    config = Config(state_dir=state_dir)
-    config.persona_file.parent.mkdir(parents=True, exist_ok=True)
-    config.persona_file.write_text(persona_text, encoding="utf-8")
-    return config
-
-
-def _load_custom_persona(state_dir: Path, persona_text: str) -> tuple[Config, str]:
-    config = _config_with_persona(state_dir, persona_text)
-    manager = InstructionManager(config)
-    rendered_persona, operations = manager.load(
-        user_name="Synthetic Reader",
-        user_identity="reader",
-        user_gender="neutral",
-        bot_name="Offline Demo",
-    )
-    assert operations
-    assert "Synthetic Reader" in rendered_persona
-    assert "{{USER_NAME}}" not in rendered_persona
-    return config, rendered_persona
+    def reset(self, account_id: str, sender_id: str, group_id: str = "") -> None:
+        scope = (account_id, "group", group_id) if group_id else (
+            account_id,
+            "sender",
+            sender_id,
+        )
+        self.values.pop(scope, None)
 
 
-def _demonstrate_personas(root: Path) -> None:
-    librarian_config, librarian = _load_custom_persona(
-        root / "librarian-state", LIBRARIAN_PERSONA
-    )
-    coach_config, coach = _load_custom_persona(root / "coach-state", COACH_PERSONA)
+def role_command(
+    personas: LocalChatPersonas,
+    account_id: str,
+    sender_id: str,
+    group_id: str,
+    command: str,
+) -> str:
+    if command == "/角色":
+        return personas.get(account_id, sender_id, group_id) or DEFAULT_ROLE
 
-    assert librarian_config.persona_file != coach_config.persona_file
-    assert LIBRARIAN_MARKER in librarian
-    assert COACH_MARKER not in librarian
-    assert COACH_MARKER in coach
-    assert LIBRARIAN_MARKER not in coach
-    assert librarian != coach
+    if command == "/角色 重置":
+        personas.reset(account_id, sender_id, group_id)
+        return personas.get(account_id, sender_id, group_id) or DEFAULT_ROLE
 
-    print(f"Persona A rendered instruction: {LIBRARIAN_MARKER}")
-    print(f"Persona B rendered instruction: {COACH_MARKER}")
-    print("  Different persona files produce different instruction text.")
+    prefix = "/角色 "
+    if command.startswith(prefix):
+        persona = command[len(prefix) :].strip()
+        if persona:
+            personas.set(account_id, sender_id, persona, group_id)
+            return persona
 
-
-def _demonstrate_default_persona(root: Path) -> None:
-    config = Config(state_dir=root / "default-state")
-    assert not config.persona_file.exists()
-
-    manager = InstructionManager(config)
-    assert config.persona_file.is_file()
-    packaged_text = config.persona_template_file.read_text(encoding="utf-8-sig")
-    runtime_text = config.persona_file.read_text(encoding="utf-8-sig")
-    assert runtime_text == packaged_text
-
-    rendered_persona, _ = manager.load(
-        user_name="Default Reader",
-        user_identity="reader",
-        user_gender="neutral",
-        bot_name="Default Demo",
-    )
-    assert "# 写给未来的自己" in rendered_persona
-    assert "Default Reader" in rendered_persona
-    assert "Default Demo" in rendered_persona
-    assert "{{USER_NAME}}" not in rendered_persona
-
-    print("Default persona: copied from the packaged template when none exists.")
+    raise ValueError(f"unsupported local demo command: {command}")
 
 
-def _demonstrate_sender_isolation(root: Path) -> None:
-    store = ConversationStore(
-        root=root / "conversation-store",
-        memory_root=root / "shared-memory",
-    )
-    alice = "synthetic-alice"
-    bob = "synthetic-bob"
+def show_chat(
+    personas: LocalChatPersonas,
+    title: str,
+    account_id: str,
+    sender_id: str,
+    group_id: str,
+    command: str,
+) -> str:
+    result = role_command(personas, account_id, sender_id, group_id, command)
+    scope = "private" if not group_id else f"group {group_id}"
+    print(f"[{title} | {scope}] {command} -> {result}")
+    return result
 
-    assert store.append(
-        alice,
-        "User",
-        "Alice-only message",
-        timestamp="2026-12-23T01:00:00+00:00",
-    )
-    assert store.append(
-        alice,
-        "Assistant",
-        "Alice-only reply",
-        timestamp="2026-12-23T01:01:00+00:00",
-    )
-    assert store.append(
-        bob,
-        "User",
-        "Bob-only message",
-        timestamp="2026-12-23T01:02:00+00:00",
-    )
-    assert store.append(
-        bob,
-        "Assistant",
-        "Bob-only reply",
-        timestamp="2026-12-23T01:03:00+00:00",
-    )
 
-    alice_transcript = store.read_transcript(alice)
-    bob_transcript = store.read_transcript(bob)
-    assert "Alice-only message" in alice_transcript
-    assert "Alice-only reply" in alice_transcript
-    assert "Bob-only message" not in alice_transcript
-    assert "Bob-only reply" not in alice_transcript
-    assert "Bob-only message" in bob_transcript
-    assert "Bob-only reply" in bob_transcript
-    assert "Alice-only message" not in bob_transcript
-    assert "Alice-only reply" not in bob_transcript
-    assert store.transcript_path(alice) != store.transcript_path(bob)
-    assert store.conversation_dir(alice).parent == store.root
-    assert store.conversation_dir(bob).parent == store.root
-
-    print(
-        "Sender isolation: synthetic-alice and synthetic-bob have separate transcripts."
-    )
+def prompt_section(persona: str) -> str:
+    return f"# 当前会话对话角色\n{persona or DEFAULT_ROLE}"
 
 
 def main() -> None:
-    with TemporaryDirectory(prefix="g4w-chat-personas-") as temporary_root:
-        root = Path(temporary_root)
-        _demonstrate_personas(root)
-        _demonstrate_default_persona(root)
-        _demonstrate_sender_isolation(root)
+    personas = LocalChatPersonas()
+    account_id = "demo-account"
+    sender_id = "demo-private-sender"
+    group_setter_id = "demo-group-sender"
+    group_member_id = "demo-group-member"
+    group_id = "demo-group"
 
-    print("All offline chat-persona assertions passed.")
+    initial_private = show_chat(
+        personas, "private", account_id, sender_id, "", "/角色"
+    )
+    assert initial_private == DEFAULT_ROLE
+
+    private_role = show_chat(
+        personas,
+        "private",
+        account_id,
+        sender_id,
+        "",
+        f"/角色 {LIBRARIAN_ROLE}",
+    )
+    assert private_role == LIBRARIAN_ROLE
+
+    group_before_set = show_chat(
+        personas, "group", account_id, group_setter_id, group_id, "/角色"
+    )
+    assert group_before_set == DEFAULT_ROLE
+
+    group_role = show_chat(
+        personas,
+        "group",
+        account_id,
+        group_setter_id,
+        group_id,
+        f"/角色 {GROUP_GUIDE_ROLE}",
+    )
+    assert group_role == GROUP_GUIDE_ROLE
+
+    private_after_group_set = show_chat(
+        personas, "private", account_id, sender_id, "", "/角色"
+    )
+    group_after_private_set = show_chat(
+        personas, "group", account_id, group_member_id, group_id, "/角色"
+    )
+    assert private_after_group_set == LIBRARIAN_ROLE
+    assert group_after_private_set == GROUP_GUIDE_ROLE
+    print(prompt_section(group_after_private_set))
+
+    reset_group = show_chat(
+        personas, "group", account_id, group_member_id, group_id, "/角色 重置"
+    )
+    private_after_reset = show_chat(
+        personas, "private", account_id, sender_id, "", "/角色"
+    )
+    group_after_reset = show_chat(
+        personas, "group", account_id, group_setter_id, group_id, "/角色"
+    )
+    assert reset_group == DEFAULT_ROLE
+    assert group_after_reset == DEFAULT_ROLE
+    assert private_after_reset == LIBRARIAN_ROLE
+
+    print("Persona-setting scope checks passed.")
 
 
 if __name__ == "__main__":
