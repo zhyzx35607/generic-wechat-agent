@@ -4,9 +4,11 @@
 from __future__ import annotations
 
 import json
+import os
 from pathlib import Path
 import subprocess
 import sys
+import tempfile
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -28,6 +30,10 @@ def main() -> int:
         <= {item["message_id"] for item in source_messages},
         "输入必须同时包含日期排除项、其他负责人项与目标项",
     )
+    temp_root = Path(os.environ.get("TMPDIR") or tempfile.gettempdir())
+    temp_root.mkdir(parents=True, exist_ok=True)
+    environment = os.environ.copy()
+    environment["TMPDIR"] = str(temp_root)
     completed = subprocess.run(
         [
             sys.executable,
@@ -49,6 +55,7 @@ def main() -> int:
         capture_output=True,
         text=True,
         encoding="utf-8",
+        env=environment,
     )
     result = json.loads(completed.stdout)
     messages = result["messages"]
@@ -110,9 +117,9 @@ def main() -> int:
     print("\n原文上下文（正式回复）：")
     print(lookup_reply)
     print()
-    print("PASS: real local G4W demo replayed the checked-in group events.")
-    print(f"PASS: owner {OWNER} and dates {START_DATE}..{END_DATE} select only source-008.")
-    print("PASS: todo lookup exposes its source text and in-range neighboring context.")
+    print("通过：真实本地 G4W 演示已回放仓库内群聊事件。")
+    print(f"通过：负责人 {OWNER} 和日期 {START_DATE}..{END_DATE} 仅筛出 source-008。")
+    print("通过：待办回查包含来源原文及日期范围内的相邻上下文。")
     return 0
 
 
