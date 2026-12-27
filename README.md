@@ -131,6 +131,8 @@ tests/test_wechat_todo_source_context.py:155: AssertionError
 python scripts/smoke_wechat_ci_recovery.py
 ```
 
+烟测会在 `$TMPDIR` 下创建本地临时会话目录；即使指定的临时根目录尚不存在，也会先创建它，退出后清理本次会话数据。
+
 脚本会打印逐条实际事件输入、正式筛选和回查命令、筛选结果以及可核对的原文上下文。成功输出包含：
 
 ```text
@@ -151,9 +153,9 @@ python scripts/smoke_wechat_ci_recovery.py
 > 讨论：昨天的检查结果已单独记录，今天确认新的清单状态。
 ### 下一条 · 2026-12-20 11:00:00 · synthetic-member-b · 消息 ID：`synthetic-action-context-009`
 > 补充：本条核对结果只关联今天的来源消息。
-PASS: real local G4W demo replayed the checked-in group events.
-PASS: owner 姓名:合成负责人甲 and dates 2026-12-19..2026-12-20 select only source-008.
-PASS: todo lookup exposes its source text and in-range neighboring context.
+通过：真实本地 G4W 演示已回放仓库内群聊事件。
+通过：负责人 姓名:合成负责人甲 和日期 2026-12-19..2026-12-20 仅筛出 source-008。
+通过：待办回查包含来源原文及日期范围内的相邻上下文。
 ```
 
 以上为成功输出节选，不是预置回复。`source-002`（同负责人但原消息在 12 月 18 日）被日期条件排除，`source-005`（12 月 19 日但负责人乙）被负责人条件排除；仅 `source-008` 入选。相对期限“后天”从原消息的 12 月 20 日换算为 12 月 22 日，而不是从运行日期换算。脚本使用显式 `require()` 校验，结果不符会抛出 `AssertionError` 并以非零状态退出，即使启用 `python -O` 也不会跳过；入口失败通过 `subprocess.run(check=True)` 同样导致非零退出。成功及本地 `sent` 只证明本机回放通过，不代表真实微信投递成功。
